@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>product-pattern-book · 非专业人士的产品设计模式库</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <style>
+    .page {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: var(--space-8) var(--space-5) 64px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-8);
+    }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      padding-bottom: var(--space-6);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero__top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .hero__subtitle {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 15px;
+      max-width: 680px;
+    }
+
+    .hero__links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .section__head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+    }
+
+    .section__head h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .section__desc {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .switcher {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .canvas-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+
+    .wb-top-split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .wb-mid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .wb-span-7 { grid-column: span 7; }
+    .wb-span-6 { grid-column: span 6; }
+    .wb-span-5 {
+      grid-column: span 5;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .wb-block {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: var(--space-3);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .wb-block--hero {
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface-hero);
+      min-height: 184px;
+    }
+
+    .wb-block--m {
+      flex: 1 1 auto;
+      min-height: 110px;
+    }
+
+    .wb-block--xs {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      border-style: dashed;
+      background: var(--bg);
+    }
+
+    .wb-block--hub {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+    }
+
+    .wb-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .wb-pills {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .wb-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .wb-slot {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      background: var(--surface);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .wb-note {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .wb-queue-cap {
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .module-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: var(--space-3);
+    }
+
+    .module-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+
+    .module-card__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .module-card__title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .module-card__body {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .module-card__foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding-top: var(--space-2);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .footer {
+      padding-top: var(--space-5);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 640px) {
+      .wb-top-split,
+      .wb-mid,
+      .wb-mini-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .wb-span-7,
+      .wb-span-6,
+      .wb-span-5 {
+        grid-column: span 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div class="hero__top">
+        <h1>product-pattern-book</h1>
+        <div class="hero__links">
+          <a class="btn" href="https://github.com/ZLC721/product-pattern-book" target="_blank" rel="noreferrer">GitHub 仓库</a>
+          <a class="btn btn--primary" href="https://github.com/ZLC721/product-pattern-book/discussions" target="_blank" rel="noreferrer">去讨论区交流</a>
+        </div>
+      </div>
+      <p class="hero__subtitle">
+        非专业人士的产品设计模式库。每个模块沉淀「设计原则 + 最小数据契约 + 零构建活 Demo」，边用边攒，即取即拼。
+      </p>
+    </header>
+
+    <section class="section" aria-labelledby="workbench-title">
+      <div class="section__head">
+        <div>
+          <h2 id="workbench-title">场景 01 · 工作台（Workbench）比例与三态让渡</h2>
+          <p class="section__desc">核心不是“放左还是放右”，而是 L / M / S / XS 四级体量在不同状态下的弹性重分配。</p>
+        </div>
+        <div class="switcher" role="group" aria-label="切换工作台状态">
+          <button type="button" class="btn" data-state="active" aria-pressed="true">行动态（有触发）</button>
+          <button type="button" class="btn" data-state="calm" aria-pressed="false">静默态（零触发）</button>
+          <button type="button" class="btn" data-state="cap" aria-pressed="false">过载态（并发封顶）</button>
+        </div>
+      </div>
+
+      <div class="canvas-card" data-panel="active">
+        <div class="wb-block wb-block--xs">
+          <div class="wb-pills">
+            <strong>01 个人状态</strong>
+            <span class="badge">XS · 8%</span>
+          </div>
+          <span class="wb-note">连续天数 · 阶段目标 · 轻量陪伴不抢戏</span>
+        </div>
+
+        <div class="wb-mid">
+          <div class="wb-block wb-block--hero wb-span-7">
+            <div class="wb-head">
+              <strong>03 触发待办（主舞台）</strong>
+              <div class="wb-pills">
+                <span class="badge badge--warn">第一主角</span>
+                <span class="badge">L · 42%</span>
+              </div>
+            </div>
+            <div class="wb-mini-grid">
+              <div class="wb-slot">触发依据与阈值偏差</div>
+              <div class="wb-slot">历史同类选择与结果</div>
+            </div>
+            <span class="wb-note">充足留白承载决策上下文与直接操作区，未清零前保持醒目</span>
+          </div>
+
+          <div class="wb-span-5">
+            <div class="wb-block wb-block--m">
+              <div class="wb-head">
+                <strong>02 核心态势</strong>
+                <span class="badge">M · 25%</span>
+              </div>
+              <div class="wb-mini-grid">
+                <div class="wb-slot">关键指标 A</div>
+                <div class="wb-slot">健康标签 B</div>
+              </div>
+              <span class="wb-note">3 秒看结论 · 点击浮窗或带参下钻</span>
+            </div>
+
+            <div class="wb-block">
+              <div class="wb-head">
+                <strong>04 定期待办</strong>
+                <span class="badge">S · 10%</span>
+              </div>
+              <span class="wb-note">暂退次席 · 待触发项清零后接棒</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="wb-block wb-block--hub">
+          <div class="wb-pills">
+            <strong>05 快捷入口</strong>
+            <span class="badge">S · 15%</span>
+          </div>
+          <div class="wb-pills">
+            <span class="wb-slot">上次访问胶囊</span>
+            <span class="wb-slot">固定模块磁贴</span>
+            <span class="wb-slot">高频轻操作</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="canvas-card" data-panel="calm" hidden>
+        <div class="wb-top-split">
+          <div class="wb-block wb-block--xs">
+            <div class="wb-pills">
+              <strong>03 触发待办（已塌缩）</strong>
+              <span class="badge badge--success">零信号确认</span>
+              <span class="badge">XS · 8%</span>
+            </div>
+            <span class="wb-note">笃定安心确认 · 释放主舞台面积</span>
+          </div>
+
+          <div class="wb-block wb-block--xs">
+            <div class="wb-pills">
+              <strong>01 个人状态</strong>
+              <span class="badge">XS · 8%</span>
+            </div>
+            <span class="wb-note">连续天数 · 阶段里程碑</span>
+          </div>
+        </div>
+
+        <div class="wb-mid">
+          <div class="wb-block wb-block--hero wb-span-6">
+            <div class="wb-head">
+              <strong>04 定期待办（接棒主位）</strong>
+              <div class="wb-pills">
+                <span class="badge badge--accent">接棒焦点</span>
+                <span class="badge">L · 36%</span>
+              </div>
+            </div>
+            <div class="wb-mini-grid">
+              <div class="wb-slot">周期轻复盘</div>
+              <div class="wb-slot">例行观察单巡检</div>
+            </div>
+            <span class="wb-note">吸收触发区释放的面积 · 引导固定周期习惯</span>
+          </div>
+
+          <div class="wb-block wb-block--m wb-span-6">
+            <div class="wb-head">
+              <strong>02 核心态势（舒展展示）</strong>
+              <span class="badge">M · 33%</span>
+            </div>
+            <div class="wb-mini-grid">
+              <div class="wb-slot">核心结论 1</div>
+              <div class="wb-slot">核心结论 2</div>
+              <div class="wb-slot">安全线偏离度</div>
+              <div class="wb-slot">迷你趋势摘要</div>
+            </div>
+            <span class="wb-note">无警报干扰时支持更从容的全局扫视</span>
+          </div>
+        </div>
+
+        <div class="wb-block wb-block--hub">
+          <div class="wb-pills">
+            <strong>05 快捷入口</strong>
+            <span class="badge">S · 15%</span>
+          </div>
+          <div class="wb-pills">
+            <span class="wb-slot">上次访问胶囊</span>
+            <span class="wb-slot">固定模块磁贴</span>
+            <span class="wb-slot">高频轻操作</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="canvas-card" data-panel="cap" hidden>
+        <div class="wb-block wb-block--xs">
+          <div class="wb-pills">
+            <strong>01 个人状态</strong>
+            <span class="badge">XS · 8%</span>
+          </div>
+          <span class="wb-note">保持轻量恒定</span>
+        </div>
+
+        <div class="wb-mid">
+          <div class="wb-block wb-block--hero wb-span-7">
+            <div class="wb-head">
+              <strong>03 触发待办（面积封顶）</strong>
+              <div class="wb-pills">
+                <span class="badge badge--warn">高度上限</span>
+                <span class="badge">L · 45%</span>
+              </div>
+            </div>
+            <div class="wb-mini-grid">
+              <div class="wb-slot">最高优待办 #1（完整展开）</div>
+              <div class="wb-slot">高优待办 #2（完整展开）</div>
+            </div>
+            <div class="wb-queue-cap">
+              <span class="wb-note">折叠队列：其余 6 项按优先级排队</span>
+              <span class="badge">防撑爆首屏</span>
+            </div>
+          </div>
+
+          <div class="wb-span-5">
+            <div class="wb-block wb-block--m">
+              <div class="wb-head">
+                <strong>02 核心态势</strong>
+                <span class="badge">M · 24%</span>
+              </div>
+              <div class="wb-mini-grid">
+                <div class="wb-slot">关键指标 A</div>
+                <div class="wb-slot">健康标签 B</div>
+              </div>
+              <span class="wb-note">守住全局视野 · 不被长列表挤出首屏</span>
+            </div>
+
+            <div class="wb-block wb-block--xs">
+              <strong>04 定期待办</strong>
+              <span class="badge">XS · 8%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="wb-block wb-block--hub">
+          <div class="wb-pills">
+            <strong>05 快捷入口</strong>
+            <span class="badge">S · 15%</span>
+          </div>
+          <div class="wb-pills">
+            <span class="wb-slot">上次访问胶囊</span>
+            <span class="wb-slot">固定模块磁贴</span>
+            <span class="wb-slot">高频轻操作</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="modules-title">
+      <div class="section__head">
+        <div>
+          <h2 id="modules-title">工作台五大模块积木清单</h2>
+          <p class="section__desc">按「原则 + 数据契约 + 活 Demo」逐个沉淀，不求一次性填满，做一块扎实一块。</p>
+        </div>
+        <a class="btn" href="https://github.com/ZLC721/product-pattern-book/blob/main/patterns/workbench/README.md" target="_blank" rel="noreferrer">阅读完整设计总纲</a>
+      </div>
+
+      <div class="module-grid">
+        <article class="module-card">
+          <div>
+            <div class="module-card__head">
+              <h3 class="module-card__title">01 个人状态（看人）</h3>
+              <span class="badge badge--accent">下一块打磨</span>
+            </div>
+            <p class="module-card__body">积分、连续天数、操作次数、个人阶段目标与等级。提供温润的身份确认与正向反馈。</p>
+          </div>
+          <div class="module-card__foot">
+            <span>默认体量：XS / S</span>
+            <span>待建 Demo</span>
+          </div>
+        </article>
+
+        <article class="module-card">
+          <div>
+            <div class="module-card__head">
+              <h3 class="module-card__title">02 核心态势（看事）</h3>
+              <span class="badge">规划中</span>
+            </div>
+            <p class="module-card__body">核心数字、状态文字、健康标签。3 秒扫视判断业务是否正常，支持浮窗详情与带参下钻。</p>
+          </div>
+          <div class="module-card__foot">
+            <span>默认体量：M</span>
+            <span>待建 Demo</span>
+          </div>
+        </article>
+
+        <article class="module-card">
+          <div>
+            <div class="module-card__head">
+              <h3 class="module-card__title">03 触发待办（应急）</h3>
+              <span class="badge">规划中</span>
+            </div>
+            <p class="module-card__body">规则或事件触发的待办与警报。带优先级、触发依据与历史同类决策参照，清零后塌缩。</p>
+          </div>
+          <div class="module-card__foot">
+            <span>默认体量：L ↔ XS</span>
+            <span>待建 Demo</span>
+          </div>
+        </article>
+
+        <article class="module-card">
+          <div>
+            <div class="module-card__head">
+              <h3 class="module-card__title">04 定期待办（例行）</h3>
+              <span class="badge">规划中</span>
+            </div>
+            <p class="module-card__body">固定周期执行的习惯性任务。行动态退居次席，零触发静默态下接棒第一视觉主角。</p>
+          </div>
+          <div class="module-card__foot">
+            <span>默认体量：S ↔ L</span>
+            <span>待建 Demo</span>
+          </div>
+        </article>
+
+        <article class="module-card">
+          <div>
+            <div class="module-card__head">
+              <h3 class="module-card__title">05 快捷入口（枢纽）</h3>
+              <span class="badge">规划中</span>
+            </div>
+            <p class="module-card__body">固定常用模块 + 上次访问记录 + 高频主动轻操作，配合顺畅的一键回流工作台闭环。</p>
+          </div>
+          <div class="module-card__foot">
+            <span>默认体量：S</span>
+            <span>待建 Demo</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>MIT License · Built with zero dependencies</span>
+      <a href="https://github.com/ZLC721/product-pattern-book" target="_blank" rel="noreferrer">github.com/ZLC721/product-pattern-book</a>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const buttons = document.querySelectorAll('.switcher button[data-state]');
+      const panels = document.querySelectorAll('.canvas-card[data-panel]');
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-state');
+          buttons.forEach((b) => {
+            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+          });
+          panels.forEach((panel) => {
+            panel.hidden = panel.getAttribute('data-panel') !== target;
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
