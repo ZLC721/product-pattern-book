@@ -1,13 +1,25 @@
-/* product-pattern-book · 极简语义视觉变量
- * 只定义结构、层级与语义状态，不绑定具体产品品牌皮肤。
- * 复用积木到具体项目时，只需覆写这里的变量即可完成换皮。
+/* product-pattern-book · 灰阶白模视觉变量（Wireframe Tokens）
+ *
+ * 全库视觉铁律：
+ * 1. 先不上品牌色，整体仅用深浅灰阶拉开结构、层级与主次；
+ * 2. 仅在需要强聚焦、达成里程碑或突出连续节奏时，克制地使用单一亮色（绿）；
+ * 3. 复用积木到具体业务产品时，只需覆写这里的语义变量即可完成换皮。
  */
 
 :root {
-  --bg: #f7f7f5;
+  /* 灰阶结构色（白 → 极浅灰 → 浅灰 → 中灰 → 深炭灰） */
+  --bg: #f6f6f5;
   --surface: #ffffff;
-  --surface-subtle: #f1f1ee;
-  --surface-hero: #f4f4f1;
+  --surface-subtle: #f0f0ee;
+  --surface-hero: #f3f3f1;
+
+  --gray-100: #f4f4f5;
+  --gray-200: #e4e4e7;
+  --gray-300: #d4d4d8;
+  --gray-400: #a1a1aa;
+  --gray-500: #71717a;
+  --gray-700: #3f3f46;
+  --gray-900: #18181b;
 
   --text-primary: #18181b;
   --text-secondary: #52525b;
@@ -16,9 +28,17 @@
   --border: #e4e4e7;
   --border-strong: #27272a;
 
-  --accent: #2563eb;
-  --accent-soft: #eff6ff;
-  --accent-text: #1d4ed8;
+  /* 唯一必要亮色（突出连续、达成与正向亮点） */
+  --highlight: #16a34a;
+  --highlight-mid: #4ade80;
+  --highlight-light: #bbf7d0;
+  --highlight-soft: #f0fdf4;
+  --highlight-text: #15803d;
+
+  /* 兼容别名（语义克制保留，待办告警模块按需启用） */
+  --accent: #18181b;
+  --accent-soft: #f4f4f5;
+  --accent-text: #18181b;
 
   --success: #15803d;
   --success-soft: #f0fdf4;
@@ -29,6 +49,7 @@
   --danger: #b91c1c;
   --danger-soft: #fef2f2;
 
+  /* 圆角与间距 */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -42,6 +63,7 @@
   --space-6: 24px;
   --space-8: 32px;
 
+  /* 字体 */
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -61,17 +83,23 @@ body {
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
 a {
-  color: var(--accent-text);
-  text-decoration: none;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--gray-300);
 }
 
 a:hover {
-  text-decoration: underline;
+  text-decoration-color: var(--text-primary);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
 }
 
 .badge {
@@ -90,15 +118,15 @@ a:hover {
 }
 
 .badge--accent {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  border-color: transparent;
+  background: var(--gray-900);
+  color: #ffffff;
+  border-color: var(--gray-900);
 }
 
 .badge--success {
-  background: var(--success-soft);
-  color: var(--success);
-  border-color: transparent;
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
+  border-color: var(--highlight-light);
 }
 
 .badge--warn {
@@ -118,7 +146,7 @@ a:hover {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 5px 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
@@ -126,26 +154,39 @@ a:hover {
   font: inherit;
   font-size: 13px;
   font-weight: 500;
+  text-decoration: none;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .btn:hover {
   background: var(--surface-subtle);
+  text-decoration: none;
 }
 
 .btn--primary {
-  background: var(--text-primary);
+  background: var(--gray-900);
   color: #ffffff;
-  border-color: var(--text-primary);
+  border-color: var(--gray-900);
 }
 
 .btn--primary:hover {
-  background: #27272a;
+  background: var(--gray-700);
+}
+
+.btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.btn--ghost:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
 }
 
 .btn[aria-pressed="true"] {
-  background: var(--text-primary);
+  background: var(--gray-900);
   color: #ffffff;
-  border-color: var(--text-primary);
+  border-color: var(--gray-900);
 }
