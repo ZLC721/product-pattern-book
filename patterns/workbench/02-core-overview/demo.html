@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>02 核心态势 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <style>
+    .page {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: var(--space-6) var(--space-5) 72px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      padding-bottom: var(--space-4);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .crumb strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .intro h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .intro p {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+      max-width: 760px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .toolbar__group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toolbar__hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .demo-note {
+      border: 1px dashed var(--gray-300);
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    .demo-note strong {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* 工作台舞台示意 */
+    .stage {
+      padding: 20px;
+      border: 1px dashed var(--gray-300);
+      border-radius: var(--radius-lg);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .stage__ghost-top,
+    .stage__ghost-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .stage__ghost-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .stage__ghost {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      color: var(--text-muted);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.45);
+    }
+
+    .stage__ghost--span2 {
+      grid-column: span 2;
+    }
+
+    /* ========== 02 核心态势本体（单行 2 : 1 双框） ========== */
+    .co-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .co-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .co-card--ns {
+      grid-column: span 2;
+    }
+
+    .co-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 26px;
+    }
+
+    /* 指标名称 + 悬浮定义浮泡（纯只读） */
+    .tip-anchor {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .co-name {
+      background: none;
+      border: none;
+      padding: 0 0 1px;
+      margin: 0;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      border-bottom: 1px dashed var(--gray-300);
+      cursor: help;
+    }
+
+    .tip-pop {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 8px);
+      width: 248px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 12px;
+      line-height: 1.45;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-2px);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      z-index: 25;
+    }
+
+    .tip-pop--right {
+      left: auto;
+      right: 0;
+    }
+
+    .tip-pop__head {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .tip-pop__body {
+      display: block;
+      font-size: 11px;
+      color: var(--gray-300);
+    }
+
+    .tip-anchor:hover .tip-pop,
+    .tip-anchor:focus-within .tip-pop {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    /* 唯一可点击弹窗入口按钮（微圆角轻按钮 + 状态微点，区别于所有圆胶囊） */
+    .co-tracks-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--gray-300);
+      background: var(--surface-subtle);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .co-tracks-btn:hover {
+      background: var(--surface);
+      border-color: var(--gray-900);
+    }
+
+    .co-tracks-btn[data-alert="warn"] {
+      border-color: var(--warn);
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .co-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .co-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: var(--highlight);
+    }
+
+    .co-dot[data-state="warn"] {
+      background: var(--warn);
+    }
+
+    .co-caret {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .co-tracks-btn[data-alert="warn"] .co-caret {
+      color: var(--warn);
+    }
+
+    /* 核心数值行（左右两框水平对称） */
+    .co-hero-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .co-val {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .co-val--xl {
+      font-size: 28px;
+      line-height: 1.1;
+    }
+
+    .co-val--lg {
+      font-size: 24px;
+      line-height: 1.15;
+    }
+
+    /* 图标胶囊系统（纯圆胶囊，只读展示） */
+    .co-pills {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .co-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .co-pill--help {
+      cursor: help;
+    }
+
+    .co-pill--up {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+    }
+
+    .co-pill--down {
+      border-color: #fde68a;
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .co-pill--ok {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+    }
+
+    .co-pill--warn {
+      border-color: #fde68a;
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .co-tri {
+      font-size: 9px;
+      line-height: 1;
+    }
+
+    /* 底行：左框辅助胶囊与右框目标进度严格贴底齐平 */
+    .co-bottom-row {
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .co-prog {
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .co-prog__meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .co-prog__pct {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .co-track {
+      width: 100%;
+      height: 5px;
+      border-radius: var(--radius-pill);
+      background: var(--gray-200);
+      overflow: hidden;
+    }
+
+    .co-fill {
+      height: 100%;
+      border-radius: var(--radius-pill);
+      background: var(--highlight);
+      transform-origin: left center;
+    }
+
+    /* ========== 分业务线基础详情弹窗（背景虚化遮罩 + 唯一指标体系跳转） ========== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 24, 27, 0.32);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 60;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 720px;
+      max-height: 86vh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .modal__head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal__head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .modal__sub {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .modal__body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 2px;
+    }
+
+    .track-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr) minmax(0, 0.65fr) minmax(0, 1.45fr);
+      align-items: center;
+      gap: 10px;
+    }
+
+    .track-row[data-alert="warn"] {
+      border-color: var(--warn);
+      background: var(--warn-soft);
+    }
+
+    .track-kv {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .track-kv__label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .track-kv__val {
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .track-kv__val--warn {
+      color: var(--warn);
+    }
+
+    .track-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .modal__foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .modal__foot-note {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .modal__toast {
+      font-size: 12px;
+      color: var(--highlight-text);
+      background: var(--highlight-soft);
+      border: 1px solid var(--highlight-light);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+    }
+
+    /* 底部规范速览 */
+    .spec-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .spec-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .spec-box h3 {
+      margin: 0 0 4px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .spec-box p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 740px) {
+      .co-grid,
+      .stage__ghost-grid,
+      .spec-strip {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .co-card--ns,
+      .stage__ghost--span2 {
+        grid-column: span 1;
+      }
+      .track-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a>
+        <span>/</span>
+        <span>工作台</span>
+        <span>/</span>
+        <strong>02 核心态势</strong>
+      </div>
+      <div class="toolbar__group">
+        <a class="btn" href="../../../index.html">返回展厅</a>
+        <a class="btn" href="https://github.com/ZLC721/product-pattern-book/blob/main/patterns/workbench/02-core-overview/spec.md" target="_blank" rel="noreferrer">查看设计规范 spec.md</a>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>02 核心态势（Core Overview · 灰阶白模版）</h1>
+      <p>
+        严格 2 : 1 单行双框结构：左 2 列承接唯一北极星与内嵌辅助指标胶囊，右 1 列承接必填长期主义慢变量与唯一目标进度条。分业务线明细收纳至唯一入口弹窗（背景虚化），底部单按钮收口进入统一「指标体系页」。
+      </p>
+    </section>
+
+    <section class="toolbar" aria-label="状态切换控制栏">
+      <div class="toolbar__group" role="group" aria-label="切换指标常态与局部触线">
+        <button type="button" class="btn" data-mode="normal" aria-pressed="true">常态（指标安全）</button>
+        <button type="button" class="btn" data-mode="warn" aria-pressed="false">局部触线（预警落在指标上）</button>
+      </div>
+      <span class="toolbar__hint">悬浮指标名/胶囊看定义 · 唯一弹窗入口在北极星右上角「3 条业务线」</span>
+    </section>
+
+    <p class="demo-note">
+      <strong>Demo 旁注（正式产品不显示）：</strong>
+      数据截止日期与同步异常由工作台全局页眉统一负责，本模块不重复展示。符号严格区分：
+      <code>▲/▼</code> 专表涨跌趋势，<code>••• ▸</code> 专表分业务线弹窗入口，<code>↗</code> 专表跨页跳往统一指标体系页。
+    </p>
+
+    <section class="stage" aria-label="工作台三列栅格上下文预览">
+      <div class="stage__ghost">
+        <span>上方示意：工作台全局页眉（统一承载数据日期与同步状态） + 01 个人状态（XS 长条）</span>
+        <span>本模块不重复放日期</span>
+      </div>
+
+      <!-- 02 核心态势本体 -->
+      <div class="co-grid" role="region" aria-label="核心态势双框">
+        <!-- 左 2 列：北极星指标 -->
+        <div class="co-card co-card--ns">
+          <div class="co-top-row">
+            <div class="tip-anchor">
+              <button type="button" class="co-name">总账户年度收益率</button>
+              <div class="tip-pop" role="tooltip">
+                <span class="tip-pop__head">北极星指标 · 综合结果型</span>
+                <span class="tip-pop__body">年初至今经资金加权后的综合回报率，衡量整体当下战况；只看环比与同比方向，不设固定死目标。</span>
+              </div>
+            </div>
+
+            <button type="button" id="co-open-tracks" class="co-tracks-btn" data-alert="none" aria-label="打开分业务线基础详情弹窗">
+              <span class="co-dots" aria-hidden="true">
+                <span class="co-dot" data-state="ok"></span>
+                <span id="co-dot-b" class="co-dot" data-state="ok"></span>
+                <span class="co-dot" data-state="ok"></span>
+              </span>
+              <span id="co-tracks-text">3 条业务线</span>
+              <span class="co-caret" aria-hidden="true">▸</span>
+            </button>
+          </div>
+
+          <div class="co-hero-row">
+            <span id="co-ns-val" class="co-val co-val--xl">+16.8%</span>
+            <div class="co-pills">
+              <span id="co-ns-mom" class="co-pill co-pill--up"><span class="co-tri" aria-hidden="true">▲</span><span>环比 +2.4%</span></span>
+              <span id="co-ns-yoy" class="co-pill co-pill--up"><span class="co-tri" aria-hidden="true">▲</span><span>同比 +6.1%</span></span>
+            </div>
+          </div>
+
+          <div class="co-bottom-row">
+            <div class="tip-anchor">
+              <span id="co-aux-pos" class="co-pill co-pill--help" tabindex="0">● 仓位 68%</span>
+              <div class="tip-pop" role="tooltip">
+                <span class="tip-pop__head">辅助指标 · 投入水位</span>
+                <span class="tip-pop__body">当前有效风险敞口占总资金比例；目标舒适运行区间为 60%–75%。</span>
+              </div>
+            </div>
+
+            <div class="tip-anchor">
+              <span id="co-aux-dd" class="co-pill co-pill--help co-pill--ok" tabindex="0">✓ 最大回撤 · 历史 -11.4% / 年 -6.2% / 月 -3.2%</span>
+              <div class="tip-pop" role="tooltip">
+                <span class="tip-pop__head">辅助指标 · 最大回撤防线（史 / 年 / 月）</span>
+                <span class="tip-pop__body">分别统计历史极值、当年高点回落（红线 -8%）与当月高点回落（红线 -5%）；当年或当月任一逼近红线时，此胶囊直接变色预警。</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右 1 列：长期主义核心指标（必填） -->
+        <div class="co-card">
+          <div class="co-top-row">
+            <div class="tip-anchor">
+              <button type="button" class="co-name">年度预期被动收入</button>
+              <div class="tip-pop tip-pop--right" role="tooltip">
+                <span class="tip-pop__head">长期主义指标 · 慢变量压舱石</span>
+                <span class="tip-pop__body">按当前持仓测算的年度预期股息与利息现金流，抗短期波动。外显优先看跨年同比（+14.2%）；月环比 +1.1% · 较年初增厚 +¥6,040。</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="co-hero-row">
+            <span class="co-val co-val--lg">¥48,600</span>
+            <span class="co-pill co-pill--up"><span class="co-tri" aria-hidden="true">▲</span><span>同比 +14.2%</span></span>
+          </div>
+
+          <div class="co-prog">
+            <div class="co-prog__meta">
+              <span>目标 ¥60,000</span>
+              <span class="co-prog__pct">81%</span>
+            </div>
+            <div class="co-track" role="progressbar" aria-label="年度预期被动收入目标进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="81">
+              <div class="co-fill" style="transform: scaleX(0.81);"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 下方示意：验证 2:1 三列竖缝对齐 -->
+      <div class="stage__ghost-grid">
+        <div class="stage__ghost stage__ghost--span2">
+          <span>下方 2 列区域（如 03 触发待办 L 级）</span>
+          <span>与北极星竖缝齐平</span>
+        </div>
+        <div class="stage__ghost">
+          <span>下方 1 列区域（如 04/05）</span>
+          <span>与长期主义齐平</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec-strip" aria-label="核心范式要点">
+      <div class="spec-box">
+        <h3>单一北极星 + 必填长期主义</h3>
+        <p>左 2 列只放 1 个北极星主数配统一涨跌胶囊，辅助指标内嵌底部；右 1 列专放带目标进度条的慢变量。</p>
+      </div>
+      <div class="spec-box">
+        <h3>图标语义彻底正交</h3>
+        <p><code>▲/▼</code> 专表涨跌、<code>●/✓/!</code> 表辅助态、微圆角按钮 <code>••• ▸</code> 专表弹窗入口、<code>↗</code> 专表跳往指标体系页。</p>
+      </div>
+      <div class="spec-box">
+        <h3>单入口虚化弹窗 → 单出口跳页</h3>
+        <p>分业务线全收进居中虚化弹窗横览，底部唯一按钮直达分页签承载所有业务的「指标体系页」。</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- 分业务线基础详情弹窗（背景虚化遮罩） -->
+  <div id="co-modal-mask" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="co-modal-title">
+      <div class="modal__head">
+        <div>
+          <h2 id="co-modal-title">分业务线核心态势</h2>
+          <p class="modal__sub">快速横览各条业务线当前表现、投入水位与历史/当年/当月最大回撤</p>
+        </div>
+        <button type="button" id="co-modal-close" class="btn">关闭</button>
+      </div>
+
+      <div class="modal__body">
+        <div class="track-row" data-alert="none">
+          <div class="track-kv">
+            <span class="track-title"><span class="co-dot" data-state="ok"></span><span>策略 A</span></span>
+            <span class="track-kv__label">核心趋势</span>
+          </div>
+          <div class="track-kv">
+            <span class="track-kv__label">年度收益 / 环比</span>
+            <span class="track-kv__val">+22.4% · ▲ +3.1%</span>
+          </div>
+          <div class="track-kv">
+            <span class="track-kv__label">仓位</span>
+            <span class="track-kv__val">72%</span>
+          </div>
+          <div class="track-kv">
+            <span class="track-kv__label">最大回撤（历史 / 年 / 月）</span>
+            <span class="track-kv__val">-12.1% / -7.8% / -2.4%</span>
+          </div>
+        </div>
+
+        <div id="co-row-b" class="track-row" data-alert="none">
+          <div class="track-kv">
+            <span class="track-title"><span id="co-rowb-dot" class="co-dot" data-state="ok"></span><span>策略 B</span></span>
+            <span class="track-kv__label">波段轮动</span>
+          </div>
+          <div class="track-kv">
+            <span class="track-kv__label">年度收益 / 环比</span>
+            <span id="co-rowb-perf" class="track-kv__val">+14.2% · ▲ +1.6%</span>
+          </div>
+          <div class="track-kv">
+            <span class="track-kv__label">仓位</span>
+            <span id="co-rowb-pos" class="track-kv__val">54%</span>
+          </div>
+          <div class="track-kv">
+            <span class="track-kv__label">最大回撤（历史 / 年 / 月）</span>
+            <span id="co-rowb-dd" class="track-kv__val">-10.2% / -5.4% / -2.1%</span>
+          </div>
+        </div>
+
+        <div class="track-row" data-alert="none">
+          <div class="track-kv">
+            <span class="track-title"><span class="co-dot" data-state="ok"></span><span>策略 C</span></span>
+            <span class="track-kv__label">红利压舱</span>
+          </div>
+          <div class="track-kv">
+            <span class="track-kv__label">年度收益 / 预期年息</span>
+            <span class="track-kv__val">+11.5% · ¥48,600</span>
+          </div>
+          <div class="track-kv">
+            <span class="track-kv__label">仓位</span>
+            <span class="track-kv__val">82%</span>
+          </div>
+          <div class="track-kv">
+            <span class="track-kv__label">最大回撤（历史 / 年 / 月）</span>
+            <span class="track-kv__val">-5.8% / -2.3% / -1.1%</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="co-jump-toast" class="modal__toast" hidden>
+        已模拟跳转至统一「指标体系页」（内含总览 / 策略 A / 策略 B / 策略 C 分页签，并保留一键返回工作台入口）。
+      </div>
+
+      <div class="modal__foot">
+        <span class="modal__foot-note">深度评估与多业务分页签统一收敛至指标体系页</span>
+        <button type="button" id="co-jump-btn" class="btn btn--primary">进入指标体系页 ↗</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const modeBtns = document.querySelectorAll("button[data-mode]");
+      const openBtn = document.getElementById("co-open-tracks");
+      const tracksText = document.getElementById("co-tracks-text");
+      const dotB = document.getElementById("co-dot-b");
+
+      const nsVal = document.getElementById("co-ns-val");
+      const nsMom = document.getElementById("co-ns-mom");
+      const nsYoy = document.getElementById("co-ns-yoy");
+      const auxPos = document.getElementById("co-aux-pos");
+      const auxDd = document.getElementById("co-aux-dd");
+
+      const modalMask = document.getElementById("co-modal-mask");
+      const modalClose = document.getElementById("co-modal-close");
+      const jumpBtn = document.getElementById("co-jump-btn");
+      const jumpToast = document.getElementById("co-jump-toast");
+
+      const rowB = document.getElementById("co-row-b");
+      const rowBDot = document.getElementById("co-rowb-dot");
+      const rowBPerf = document.getElementById("co-rowb-perf");
+      const rowBPos = document.getElementById("co-rowb-pos");
+      const rowBDd = document.getElementById("co-rowb-dd");
+
+      function setTrendPill(el, label, val, dir) {
+        const up = dir === "up";
+        el.className = up ? "co-pill co-pill--up" : "co-pill co-pill--down";
+        el.innerHTML = '<span class="co-tri" aria-hidden="true">' + (up ? "▲" : "▼") + '</span><span>' + label + " " + val + "</span>";
+      }
+
+      function applyMode(mode) {
+        const w = mode === "warn";
+
+        nsVal.textContent = w ? "+12.1%" : "+16.8%";
+        setTrendPill(nsMom, "环比", w ? "-1.8%" : "+2.4%", w ? "down" : "up");
+        setTrendPill(nsYoy, "同比", w ? "+1.4%" : "+6.1%", "up");
+
+        auxPos.textContent = w ? "● 仓位 73%（近上沿）" : "● 仓位 68%";
+        auxDd.textContent = w
+          ? "! 最大回撤 · 历史 -11.4% / 年 -7.4% / 月 -4.8%"
+          : "✓ 最大回撤 · 历史 -11.4% / 年 -6.2% / 月 -3.2%";
+        auxDd.className = w
+          ? "co-pill co-pill--help co-pill--warn"
+          : "co-pill co-pill--help co-pill--ok";
+
+        openBtn.setAttribute("data-alert", w ? "warn" : "none");
+        dotB.setAttribute("data-state", w ? "warn" : "ok");
+        tracksText.textContent = w ? "3 条业务线 · 1 预警" : "3 条业务线";
+
+        rowB.setAttribute("data-alert", w ? "warn" : "none");
+        rowBDot.setAttribute("data-state", w ? "warn" : "ok");
+        rowBPerf.textContent = w ? "+6.2% · ▼ -5.4%" : "+14.2% · ▲ +1.6%";
+        rowBPerf.className = w ? "track-kv__val track-kv__val--warn" : "track-kv__val";
+        rowBPos.textContent = w ? "64%" : "54%";
+        rowBDd.textContent = w ? "-10.2% / -9.1% / -5.8%（近线）" : "-10.2% / -5.4% / -2.1%";
+        rowBDd.className = w ? "track-kv__val track-kv__val--warn" : "track-kv__val";
+
+        modeBtns.forEach((b) => {
+          b.setAttribute("aria-pressed", b.getAttribute("data-mode") === mode ? "true" : "false");
+        });
+      }
+
+      function openModal() {
+        jumpToast.hidden = true;
+        modalMask.hidden = false;
+      }
+
+      function closeModal() {
+        modalMask.hidden = true;
+      }
+
+      modeBtns.forEach((b) => {
+        b.addEventListener("click", () => applyMode(b.getAttribute("data-mode")));
+      });
+
+      openBtn.addEventListener("click", openModal);
+      modalClose.addEventListener("click", closeModal);
+      modalMask.addEventListener("click", (e) => {
+        if (e.target === modalMask) closeModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !modalMask.hidden) closeModal();
+      });
+      jumpBtn.addEventListener("click", () => {
+        jumpToast.hidden = false;
+      });
+
+      applyMode("normal");
+    })();
+  </script>
+</body>
+</html>

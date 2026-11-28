@@ -11,7 +11,7 @@
 
 通用组件库提供的是“砖头”（按钮、表单、弹窗），而这个仓库沉淀的是**“预制房间”**——面向真实业务场景的普适性设计模式。
 
-- **全库视觉铁律（灰阶白模）**：所有 Demo 先不上品牌色，整体仅用深浅灰阶拉开结构层级，只在需要强突出/达成/连续亮点的位置克制地使用单一亮色（绿）。换皮复用时只改 `tokens.css`。
+- **全库视觉铁律（灰阶白模）**：所有 Demo 先不上品牌色，整体仅用深浅灰阶拉开结构层级，只在需要强突出/达成/连续亮点的位置克制地使用单一亮色（绿），局部风险预警直接落在触线指标自身 UI 上。换皮复用时只改 `tokens.css`。
 - **每块积木三位一体**：`spec.md`（设计原则与反模式）+ 最小数据契约 + 零构建活 Demo（`demo.html`）。
 
 ---
@@ -25,8 +25,8 @@
 | 编号 | 模块 | 职责 | 规范文档 | 在线 Demo | 状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 01 | **个人状态** | 看人：顶部半压边头像、结果型称谓、66天/66周 3×22 矩阵、○主动/⬡被动勋章 | [spec.md](patterns/workbench/01-personal-status/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/01-personal-status/demo.html) | 已定型 v1.0 |
-| 02 | **核心态势** | 看事：只读核心结论与下钻 | — | — | 下一块打磨 |
-| 03 | **触发待办** | 应急：规则触发、优先级与决策上下文 | — | — | 规划中 |
+| 02 | **核心态势** | 看事：2:1 双框（单一北极星+辅助胶囊 / 必填长期主义带目标）、单入口虚化弹窗 | [spec.md](patterns/workbench/02-core-overview/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/02-core-overview/demo.html) | 已定型 v1.0 |
+| 03 | **触发待办** | 应急：规则触发、优先级与决策上下文 | — | — | 下一块打磨 |
 | 04 | **定期待办** | 例行：周期习惯任务与静默态接棒 | — | — | 规划中 |
 | 05 | **快捷入口** | 枢纽：固定入口、上次访问与高频动作 | — | — | 规划中 |
 
@@ -37,12 +37,15 @@
 ```text
 product-pattern-book/
 ├── index.html                                  # 在线展厅首页（双击本地预览 & GitHub Pages）
-├── tokens.css                                  # 灰阶白模 + 单一亮绿视觉变量
+├── tokens.css                                  # 灰阶白模 + 极克制语义视觉变量
 └── patterns/
     └── workbench/                              # 场景：工作台
         ├── README.md                           # 工作台模式总纲
-        └── 01-personal-status/                 # 模块 01：个人状态
-            ├── spec.md                         # 原则、数据契约、状态与反模式
+        ├── 01-personal-status/                 # 模块 01：个人状态
+        │   ├── spec.md                         # 原则、数据契约、状态与反模式
+        │   └── demo.html                       # 零构建可交互白模 Demo
+        └── 02-core-overview/                   # 模块 02：核心态势
+            ├── spec.md                         # 原则、符号正交规范、数据契约与反模式
             └── demo.html                       # 零构建可交互白模 Demo
 ```
 
