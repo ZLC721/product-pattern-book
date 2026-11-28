@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="./tokens.css" />
   <style>
     .page {
-      max-width: 980px;
+      max-width: 1020px;
       margin: 0 auto;
       padding: var(--space-8) var(--space-5) 64px;
       display: flex;
@@ -42,7 +42,7 @@
       margin: 0;
       color: var(--text-secondary);
       font-size: 15px;
-      max-width: 680px;
+      max-width: 700px;
     }
 
     .hero__links {
@@ -83,6 +83,7 @@
       gap: 6px;
     }
 
+    /* ========== 恒定 7:5 黄金版式 + 03/04 平滑 FLIP 换位舞台 ========== */
     .canvas-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -90,28 +91,33 @@
       padding: var(--space-4);
       display: flex;
       flex-direction: column;
-      gap: var(--space-3);
-    }
-
-    .wb-top-split {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }
 
     .wb-mid {
       display: grid;
       grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: auto minmax(112px, 1fr);
       gap: 10px;
     }
 
-    .wb-span-7 { grid-column: span 7; }
-    .wb-span-6 { grid-column: span 6; }
-    .wb-span-5 {
-      grid-column: span 5;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    /* 固定不动的右上 5 列：02 核心态势 */
+    .wb-slot-overview {
+      grid-column: 8 / span 5;
+      grid-row: 1;
+    }
+
+    /* 动态换位坑位：主舞台（左 7 列，跨右栏两行） vs 次席（右下 5 列） */
+    .wb-slot-main {
+      grid-column: 1 / span 7;
+      grid-row: 1 / span 2;
+      z-index: 2;
+    }
+
+    .wb-slot-sub {
+      grid-column: 8 / span 5;
+      grid-row: 2;
+      z-index: 1;
     }
 
     .wb-block {
@@ -124,17 +130,18 @@
       justify-content: space-between;
       gap: 10px;
       min-width: 0;
+      will-change: transform, opacity;
     }
 
     .wb-block--hero {
       border: 1.5px solid var(--border-strong);
       background: var(--surface-hero);
-      min-height: 184px;
+      min-height: 224px;
     }
 
-    .wb-block--m {
-      flex: 1 1 auto;
-      min-height: 110px;
+    .wb-block--calm-sub {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
     }
 
     .wb-block--xs {
@@ -170,6 +177,29 @@
       gap: 6px;
     }
 
+    .wb-swap-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+    }
+
+    .wb-swap-btn:hover {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+      background: var(--surface-subtle);
+    }
+
     .wb-mini-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -183,6 +213,12 @@
       background: var(--surface);
       font-size: 12px;
       color: var(--text-secondary);
+    }
+
+    .wb-ov-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
 
     .wb-note {
@@ -264,16 +300,19 @@
       display: none !important;
     }
 
-    @media (max-width: 640px) {
-      .wb-top-split,
-      .wb-mid,
+    @media (max-width: 720px) {
+      .wb-mid {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+      }
+      .wb-slot-overview,
+      .wb-slot-main,
+      .wb-slot-sub {
+        grid-column: span 1;
+        grid-row: auto;
+      }
       .wb-mini-grid {
         grid-template-columns: minmax(0, 1fr);
-      }
-      .wb-span-7,
-      .wb-span-6,
-      .wb-span-5 {
-        grid-column: span 1;
       }
     }
   </style>
@@ -289,200 +328,92 @@
         </div>
       </div>
       <p class="hero__subtitle">
-        非专业人士的产品设计模式库。每个模块沉淀「设计原则 + 最小数据契约 + 零构建活 Demo」，边用边攒，即取即拼。
+        非专业人士的产品设计模式库。每个模块沉淀「设计原则 + 最小数据契约 + 零构建灰阶白模 Demo」，边用边攒，即取即拼。
       </p>
     </header>
 
     <section class="section" aria-labelledby="workbench-title">
       <div class="section__head">
         <div>
-          <h2 id="workbench-title">场景 01 · 工作台（Workbench）比例与三态让渡</h2>
-          <p class="section__desc">核心不是“放左还是放右”，而是 L / M / S / XS 四级体量在不同状态下的弹性重分配。</p>
+          <h2 id="workbench-title">场景 01 · 工作台恒定 7:5 黄金版式与 03/04 收束交棒</h2>
+          <p class="section__desc">01、02、05 坐标永久恒定；切换「行动态 / 静默态」或点右下角次席卡的「⇄ 切到主位」，体验 03 与 04 的从容收束换位。</p>
         </div>
         <div class="switcher" role="group" aria-label="切换工作台状态">
           <button type="button" class="btn" data-state="active" aria-pressed="true">行动态（有触发）</button>
-          <button type="button" class="btn" data-state="calm" aria-pressed="false">静默态（零触发）</button>
+          <button type="button" class="btn" data-state="calm" aria-pressed="false">静默态（03/04 换位）</button>
           <button type="button" class="btn" data-state="cap" aria-pressed="false">过载态（并发封顶）</button>
         </div>
       </div>
 
-      <div class="canvas-card" data-panel="active">
+      <div class="canvas-card" role="region" aria-label="工作台恒定版式交互画布">
+        <!-- 01 个人状态：永久固定在顶部 -->
         <div class="wb-block wb-block--xs">
           <div class="wb-pills">
             <strong>01 个人状态</strong>
-            <span class="badge">XS · 8%</span>
+            <span class="badge">XS · 固定顶条</span>
           </div>
-          <span class="wb-note">连续天数 · 阶段目标 · 轻量陪伴不抢戏</span>
+          <span class="wb-note">顶部半压边头像 · 结果称谓 · 66天/66周 · 位置永久不动</span>
         </div>
 
+        <!-- 中部恒定 7:5 双栏 -->
         <div class="wb-mid">
-          <div class="wb-block wb-block--hero wb-span-7">
+          <!-- 03 触发待办：在左 7 列（主舞台）与右下 5 列（静默安心次席）之间换位 -->
+          <div id="wb-node-trigger" class="wb-block wb-block--hero wb-slot-main">
             <div class="wb-head">
-              <strong>03 触发待办（主舞台）</strong>
+              <strong id="trig-title">03 触发待办（主舞台）</strong>
               <div class="wb-pills">
-                <span class="badge badge--warn">第一主角</span>
-                <span class="badge">L · 42%</span>
+                <span id="trig-role" class="badge badge--warn">第一主角</span>
+                <span id="trig-size" class="badge">L · 左 7 列</span>
+                <button type="button" id="trig-swap-btn" class="wb-swap-btn" hidden>⇄ 切到主位</button>
               </div>
             </div>
-            <div class="wb-mini-grid">
-              <div class="wb-slot">触发依据与阈值偏差</div>
-              <div class="wb-slot">历史同类选择与结果</div>
+            <div id="trig-body-active" class="wb-mini-grid">
+              <div class="wb-slot">触发依据与规则阈值偏差</div>
+              <div class="wb-slot">历史同类选择与结果参照</div>
             </div>
-            <span class="wb-note">充足留白承载决策上下文与直接操作区，未清零前保持醒目</span>
-          </div>
-
-          <div class="wb-span-5">
-            <div class="wb-block wb-block--m">
-              <div class="wb-head">
-                <strong>02 核心态势</strong>
-                <span class="badge">M · 25%</span>
-              </div>
-              <div class="wb-mini-grid">
-                <div class="wb-slot">关键指标 A</div>
-                <div class="wb-slot">健康标签 B</div>
-              </div>
-              <span class="wb-note">3 秒看结论 · 点击浮窗或带参下钻</span>
-            </div>
-
-            <div class="wb-block">
-              <div class="wb-head">
-                <strong>04 定期待办</strong>
-                <span class="badge">S · 10%</span>
-              </div>
-              <span class="wb-note">暂退次席 · 待触发项清零后接棒</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="wb-block wb-block--hub">
-          <div class="wb-pills">
-            <strong>05 快捷入口</strong>
-            <span class="badge">S · 15%</span>
-          </div>
-          <div class="wb-pills">
-            <span class="wb-slot">上次访问胶囊</span>
-            <span class="wb-slot">固定模块磁贴</span>
-            <span class="wb-slot">高频轻操作</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="canvas-card" data-panel="calm" hidden>
-        <div class="wb-top-split">
-          <div class="wb-block wb-block--xs">
-            <div class="wb-pills">
-              <strong>03 触发待办（已塌缩）</strong>
-              <span class="badge badge--success">零信号确认</span>
-              <span class="badge">XS · 8%</span>
-            </div>
-            <span class="wb-note">笃定安心确认 · 释放主舞台面积</span>
-          </div>
-
-          <div class="wb-block wb-block--xs">
-            <div class="wb-pills">
-              <strong>01 个人状态</strong>
-              <span class="badge">XS · 8%</span>
-            </div>
-            <span class="wb-note">连续天数 · 阶段里程碑</span>
-          </div>
-        </div>
-
-        <div class="wb-mid">
-          <div class="wb-block wb-block--hero wb-span-6">
-            <div class="wb-head">
-              <strong>04 定期待办（接棒主位）</strong>
-              <div class="wb-pills">
-                <span class="badge badge--accent">接棒焦点</span>
-                <span class="badge">L · 36%</span>
-              </div>
-            </div>
-            <div class="wb-mini-grid">
-              <div class="wb-slot">周期轻复盘</div>
-              <div class="wb-slot">例行观察单巡检</div>
-            </div>
-            <span class="wb-note">吸收触发区释放的面积 · 引导固定周期习惯</span>
-          </div>
-
-          <div class="wb-block wb-block--m wb-span-6">
-            <div class="wb-head">
-              <strong>02 核心态势（舒展展示）</strong>
-              <span class="badge">M · 33%</span>
-            </div>
-            <div class="wb-mini-grid">
-              <div class="wb-slot">核心结论 1</div>
-              <div class="wb-slot">核心结论 2</div>
-              <div class="wb-slot">安全线偏离度</div>
-              <div class="wb-slot">迷你趋势摘要</div>
-            </div>
-            <span class="wb-note">无警报干扰时支持更从容的全局扫视</span>
-          </div>
-        </div>
-
-        <div class="wb-block wb-block--hub">
-          <div class="wb-pills">
-            <strong>05 快捷入口</strong>
-            <span class="badge">S · 15%</span>
-          </div>
-          <div class="wb-pills">
-            <span class="wb-slot">上次访问胶囊</span>
-            <span class="wb-slot">固定模块磁贴</span>
-            <span class="wb-slot">高频轻操作</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="canvas-card" data-panel="cap" hidden>
-        <div class="wb-block wb-block--xs">
-          <div class="wb-pills">
-            <strong>01 个人状态</strong>
-            <span class="badge">XS · 8%</span>
-          </div>
-          <span class="wb-note">保持轻量恒定</span>
-        </div>
-
-        <div class="wb-mid">
-          <div class="wb-block wb-block--hero wb-span-7">
-            <div class="wb-head">
-              <strong>03 触发待办（面积封顶）</strong>
-              <div class="wb-pills">
-                <span class="badge badge--warn">高度上限</span>
-                <span class="badge">L · 45%</span>
-              </div>
-            </div>
-            <div class="wb-mini-grid">
-              <div class="wb-slot">最高优待办 #1（完整展开）</div>
-              <div class="wb-slot">高优待办 #2（完整展开）</div>
-            </div>
-            <div class="wb-queue-cap">
+            <div id="trig-queue-cap" class="wb-queue-cap" hidden>
               <span class="wb-note">折叠队列：其余 6 项按优先级排队</span>
-              <span class="badge">防撑爆首屏</span>
+              <span class="badge">高度封顶防撑爆</span>
             </div>
+            <span id="trig-note" class="wb-note">充足留白承载决策上下文与主操作区，未清零前稳居主舞台</span>
           </div>
 
-          <div class="wb-span-5">
-            <div class="wb-block wb-block--m">
-              <div class="wb-head">
-                <strong>02 核心态势</strong>
-                <span class="badge">M · 24%</span>
-              </div>
-              <div class="wb-mini-grid">
-                <div class="wb-slot">关键指标 A</div>
-                <div class="wb-slot">健康标签 B</div>
-              </div>
-              <span class="wb-note">守住全局视野 · 不被长列表挤出首屏</span>
+          <!-- 02 核心态势：永久固定在右上 5 列 -->
+          <div class="wb-block wb-slot-overview">
+            <div class="wb-head">
+              <strong>02 核心态势</strong>
+              <span class="badge">M · 固定右上 5 列</span>
             </div>
+            <div class="wb-ov-stack">
+              <div class="wb-slot">上层（~62%）：单一北极星 + 辅助胶囊 + 3 线弹窗入口</div>
+              <div class="wb-slot">下层（~38%）：必填长期主义慢变量 + 唯一目标进度条</div>
+            </div>
+            <span class="wb-note">单卡纵排双层 · 无论行动态或静默态位置永不跳动</span>
+          </div>
 
-            <div class="wb-block wb-block--xs">
-              <strong>04 定期待办</strong>
-              <span class="badge">XS · 8%</span>
+          <!-- 04 定期待办：在右下 5 列（次席）与左 7 列（主舞台接棒）之间换位 -->
+          <div id="wb-node-routine" class="wb-block wb-slot-sub">
+            <div class="wb-head">
+              <strong id="rout-title">04 定期待办</strong>
+              <div class="wb-pills">
+                <span id="rout-role" class="badge">次席待命</span>
+                <span id="rout-size" class="badge">S · 右下 5 列</span>
+                <button type="button" id="rout-swap-btn" class="wb-swap-btn">⇄ 切到主位</button>
+              </div>
             </div>
+            <div id="rout-body-hero" class="wb-mini-grid" hidden>
+              <div class="wb-slot">1 分钟周期轻复盘</div>
+              <div class="wb-slot">固定例行观察单巡检</div>
+            </div>
+            <span id="rout-note" class="wb-note">行动态暂居右下角；待触发清零后平滑滑入左 7 列接棒</span>
           </div>
         </div>
 
+        <!-- 05 快捷入口：永久固定在底部 -->
         <div class="wb-block wb-block--hub">
           <div class="wb-pills">
             <strong>05 快捷入口</strong>
-            <span class="badge">S · 15%</span>
+            <span class="badge">S · 固定底栏</span>
           </div>
           <div class="wb-pills">
             <span class="wb-slot">上次访问胶囊</span>
@@ -497,7 +428,7 @@
       <div class="section__head">
         <div>
           <h2 id="modules-title">工作台五大模块积木清单</h2>
-          <p class="section__desc">按「原则 + 数据契约 + 活 Demo」逐个沉淀，不求一次性填满，做一块扎实一块。</p>
+          <p class="section__desc">按「原则 + 数据契约 + 灰阶活 Demo」逐个沉淀，不求一次性填满，做一块扎实一块。</p>
         </div>
         <a class="btn" href="https://github.com/ZLC721/product-pattern-book/blob/main/patterns/workbench/README.md" target="_blank" rel="noreferrer">阅读完整设计总纲</a>
       </div>
@@ -537,10 +468,10 @@
               <h3 class="module-card__title">03 触发待办（应急）</h3>
               <span class="badge badge--accent">下一块打磨</span>
             </div>
-            <p class="module-card__body">规则或事件触发的待办与警报。带优先级、触发依据与历史同类决策参照，清零后塌缩。</p>
+            <p class="module-card__body">规则触发待办、3 档优先级、触发依据与历史同类参照；行动态坐左 7 列，清零后动画换位退居右下 5 列安心确认。</p>
           </div>
           <div class="module-card__foot">
-            <span>默认体量：L ↔ XS</span>
+            <span>左 7 列 L ↔ 右下 5 列 S</span>
             <span>待建 Demo</span>
           </div>
         </article>
@@ -551,10 +482,10 @@
               <h3 class="module-card__title">04 定期待办（例行）</h3>
               <span class="badge">规划中</span>
             </div>
-            <p class="module-card__body">固定周期执行的习惯性任务。行动态退居次席，零触发静默态下接棒第一视觉主角。</p>
+            <p class="module-card__body">固定周期执行的习惯性任务。行动态居右下 5 列次席，静默态平滑换位升入左 7 列接棒主舞台。</p>
           </div>
           <div class="module-card__foot">
-            <span>默认体量：S ↔ L</span>
+            <span>右下 5 列 S ↔ 左 7 列 L</span>
             <span>待建 Demo</span>
           </div>
         </article>
@@ -568,7 +499,7 @@
             <p class="module-card__body">固定常用模块 + 上次访问记录 + 高频主动轻操作，配合顺畅的一键回流工作台闭环。</p>
           </div>
           <div class="module-card__foot">
-            <span>默认体量：S</span>
+            <span>底部固定 S 级</span>
             <span>待建 Demo</span>
           </div>
         </article>
@@ -584,19 +515,185 @@
   <script>
     (function () {
       const buttons = document.querySelectorAll('.switcher button[data-state]');
-      const panels = document.querySelectorAll('.canvas-card[data-panel]');
+      const trigNode = document.getElementById('wb-node-trigger');
+      const routNode = document.getElementById('wb-node-routine');
+
+      const trigTitle = document.getElementById('trig-title');
+      const trigRole = document.getElementById('trig-role');
+      const trigSize = document.getElementById('trig-size');
+      const trigSwapBtn = document.getElementById('trig-swap-btn');
+      const trigBodyActive = document.getElementById('trig-body-active');
+      const trigQueueCap = document.getElementById('trig-queue-cap');
+      const trigNote = document.getElementById('trig-note');
+
+      const routTitle = document.getElementById('rout-title');
+      const routRole = document.getElementById('rout-role');
+      const routSize = document.getElementById('rout-size');
+      const routSwapBtn = document.getElementById('rout-swap-btn');
+      const routBodyHero = document.getElementById('rout-body-hero');
+      const routNote = document.getElementById('rout-note');
+
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let currentState = 'active';
+      let animToken = 0;
+
+      /*
+       * 收束交棒动画（Converge → Handoff → Unfold · 约 760ms）
+       * 摒弃拉伸文字的刚性缩放：两卡先从容向中部交界点微缩收束并柔和淡出（260ms），
+       * 在交汇瞬间无痕互换 7:5 坑位，再由中缝向外错峰舒展落位（420ms，新主角先亮起、次席晚 70ms 轻落）。
+       */
+      function convergeSwapAnimate(nodeA, nodeB, applyDomChange) {
+        if (reducedMotion) {
+          applyDomChange();
+          return;
+        }
+
+        const token = ++animToken;
+        const nodes = [nodeA, nodeB];
+
+        nodes.forEach((el) => {
+          el.style.transition = 'none';
+          el.style.transform = '';
+          el.style.opacity = '';
+        });
+
+        const rA = nodeA.getBoundingClientRect();
+        const rB = nodeB.getBoundingClientRect();
+        const midX = ((rA.left + rA.width / 2) + (rB.left + rB.width / 2)) / 2;
+        const midY = ((rA.top + rA.height / 2) + (rB.top + rB.height / 2)) / 2;
+
+        // Beat 1: 从容向交汇中缝收束（260ms）
+        nodes.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const dx = (midX - (r.left + r.width / 2)) * 0.32;
+          const dy = (midY - (r.top + r.height / 2)) * 0.32;
+          el.style.transformOrigin = 'center center';
+          el.style.transition = 'transform 260ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease-in';
+          el.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(0.93)';
+          el.style.opacity = '0.14';
+        });
+
+        window.setTimeout(() => {
+          if (token !== animToken) return;
+
+          // Beat 2: 交汇瞬间无痕换位
+          applyDomChange();
+
+          const nextRects = nodes.map((el) => el.getBoundingClientRect());
+          const newMidX = ((nextRects[0].left + nextRects[0].width / 2) + (nextRects[1].left + nextRects[1].width / 2)) / 2;
+          const newMidY = ((nextRects[0].top + nextRects[0].height / 2) + (nextRects[1].top + nextRects[1].height / 2)) / 2;
+
+          nodes.forEach((el, i) => {
+            const r = nextRects[i];
+            const dx = (newMidX - (r.left + r.width / 2)) * 0.28;
+            const dy = (newMidY - (r.top + r.height / 2)) * 0.28;
+            el.style.transition = 'none';
+            el.style.transformOrigin = 'center center';
+            el.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(0.93)';
+            el.style.opacity = '0.14';
+          });
+
+          // 强制回流后执行 Beat 3：由中缝向外错峰舒展落位（420ms + 次席错峰 70ms）
+          nodeA.getBoundingClientRect();
+
+          nodes.forEach((el) => {
+            const isHero = el.classList.contains('wb-slot-main');
+            const delay = isHero ? '0ms' : '70ms';
+            el.style.transition =
+              'transform 420ms cubic-bezier(0.16, 1, 0.3, 1) ' + delay +
+              ', opacity 340ms ease-out ' + delay;
+            el.style.transform = 'translate(0, 0) scale(1)';
+            el.style.opacity = '1';
+          });
+
+          window.setTimeout(() => {
+            if (token !== animToken) return;
+            nodes.forEach((el) => {
+              el.style.transition = '';
+              el.style.transformOrigin = '';
+              el.style.transform = '';
+              el.style.opacity = '';
+            });
+          }, 520);
+        }, 270);
+      }
+
+      function applyState(target, animate) {
+        const wasCalm = currentState === 'calm';
+        const willBeCalm = target === 'calm';
+
+        const update = () => {
+          currentState = target;
+          const isCalm = target === 'calm';
+          const isCap = target === 'cap';
+
+          if (isCalm) {
+            trigNode.className = 'wb-block wb-block--calm-sub wb-slot-sub';
+            trigTitle.textContent = '03 触发待办（已清零）';
+            trigRole.textContent = '✓ 零信号安心确认';
+            trigRole.className = 'badge badge--success';
+            trigSize.textContent = 'S · 右下 5 列';
+            trigSwapBtn.hidden = false;
+            trigBodyActive.hidden = true;
+            trigQueueCap.hidden = true;
+            trigNote.textContent = '当前零触发信号，所有预设规则均在安全线内 · 可随时点「⇄ 切到主位」细看';
+
+            routNode.className = 'wb-block wb-block--hero wb-slot-main';
+            routTitle.textContent = '04 定期待办（接棒主舞台）';
+            routRole.textContent = '主位接棒';
+            routRole.className = 'badge badge--accent';
+            routSize.textContent = 'L · 左 7 列';
+            routSwapBtn.hidden = true;
+            routBodyHero.hidden = false;
+            routNote.textContent = '触发清零后收束交棒至左 7 列，引导固定周期例行习惯动作';
+          } else {
+            trigNode.className = 'wb-block wb-block--hero wb-slot-main';
+            trigTitle.textContent = isCap ? '03 触发待办（高度封顶）' : '03 触发待办（主舞台）';
+            trigRole.textContent = isCap ? '并发封顶' : '第一主角';
+            trigRole.className = 'badge badge--warn';
+            trigSize.textContent = 'L · 左 7 列';
+            trigSwapBtn.hidden = true;
+            trigBodyActive.hidden = false;
+            trigQueueCap.hidden = !isCap;
+            trigNote.textContent = isCap
+              ? '仅展开最高优 1~2 项，其余压入底部排队，守住右栏 02/04 平衡'
+              : '充足留白承载决策上下文与主操作区，未清零前稳居主舞台';
+
+            routNode.className = 'wb-block wb-slot-sub';
+            routTitle.textContent = '04 定期待办';
+            routRole.textContent = '次席待命';
+            routRole.className = 'badge';
+            routSize.textContent = 'S · 右下 5 列';
+            routSwapBtn.hidden = false;
+            routBodyHero.hidden = true;
+            routNote.textContent = '行动态暂居右下角；清零自动交棒，也可随时点「⇄ 切到主位」优先处理';
+          }
+
+          buttons.forEach((b) => {
+            b.setAttribute('aria-pressed', b.getAttribute('data-state') === target ? 'true' : 'false');
+          });
+        };
+
+        // 仅在行动态 ↔ 静默态真正互换主次席时才触发收束交棒动画；
+        // 行动态内部切到过载封顶态时，03 始终坐主位，绝不触发换位动效。
+        if (animate && wasCalm !== willBeCalm) {
+          convergeSwapAnimate(trigNode, routNode, update);
+        } else {
+          update();
+        }
+      }
 
       buttons.forEach((btn) => {
         btn.addEventListener('click', () => {
-          const target = btn.getAttribute('data-state');
-          buttons.forEach((b) => {
-            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-          });
-          panels.forEach((panel) => {
-            panel.hidden = panel.getAttribute('data-panel') !== target;
-          });
+          applyState(btn.getAttribute('data-state'), true);
         });
       });
+
+      // 场景 5：用户手动临时换位（点次席卡右上角 ⇄ 切到主位）
+      routSwapBtn.addEventListener('click', () => applyState('calm', true));
+      trigSwapBtn.addEventListener('click', () => applyState('active', true));
+
+      applyState('active', false);
     })();
   </script>
 </body>

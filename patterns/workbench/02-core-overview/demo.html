@@ -355,15 +355,23 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 2px 8px;
+      height: 22px;
+      padding: 0 8px;
+      box-sizing: border-box;
       border-radius: var(--radius-pill);
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--text-secondary);
       font-size: 11px;
       font-weight: 500;
+      line-height: 1;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+    }
+
+    .co-pill--trend {
+      min-width: 88px;
+      justify-content: center;
     }
 
     .co-pill--help {
@@ -394,9 +402,21 @@
       color: var(--warn);
     }
 
-    .co-tri {
+    /* 固定图标槽尺寸，保证 ▲/▼ 与 ●/! 切换时胶囊宽高 0px 抖动 */
+    .co-ic {
+      width: 10px;
+      height: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
       font-size: 9px;
       line-height: 1;
+    }
+
+    .co-ic--bang {
+      font-size: 11px;
+      font-weight: 700;
     }
 
     .co-aux-wrap {
@@ -705,14 +725,14 @@
               <div class="co-hero-row">
                 <span id="co-ns-val" class="co-val co-val--xl">+16.8%</span>
                 <div class="co-pills">
-                  <span id="co-ns-mom" class="co-pill co-pill--up"><span class="co-tri" aria-hidden="true">▲</span><span>环比 +2.4%</span></span>
-                  <span id="co-ns-yoy" class="co-pill co-pill--up"><span class="co-tri" aria-hidden="true">▲</span><span>同比 +6.1%</span></span>
+                  <span id="co-ns-mom" class="co-pill co-pill--trend co-pill--up"><span class="co-ic" aria-hidden="true">▲</span><span>环比 +2.4%</span></span>
+                  <span id="co-ns-yoy" class="co-pill co-pill--trend co-pill--up"><span class="co-ic" aria-hidden="true">▲</span><span>同比 +6.1%</span></span>
                 </div>
               </div>
 
               <div class="co-aux-wrap">
                 <div class="tip-anchor">
-                  <span id="co-aux-pos" class="co-pill co-pill--help" tabindex="0">● 仓位 68%</span>
+                  <span id="co-aux-pos" class="co-pill co-pill--help" tabindex="0"><span class="co-ic" aria-hidden="true">●</span><span>仓位 68%</span></span>
                   <div class="tip-pop" role="tooltip">
                     <span class="tip-pop__head">辅助指标 · 投入水位</span>
                     <span class="tip-pop__body">当前有效风险敞口占总资金比例；目标舒适运行区间为 60%–75%。</span>
@@ -720,10 +740,10 @@
                 </div>
 
                 <div class="tip-anchor">
-                  <span id="co-aux-dd" class="co-pill co-pill--help co-pill--ok" tabindex="0">✓ 最大回撤 · 史 -11.4% / 年 -6.2% / 月 -3.2%</span>
+                  <span id="co-aux-dd" class="co-pill co-pill--help" tabindex="0"><span class="co-ic" aria-hidden="true">●</span><span>最大回撤 · 史 −11.4% / 年 −6.2% / 月 −3.2%</span></span>
                   <div class="tip-pop" role="tooltip">
                     <span class="tip-pop__head">辅助指标 · 最大回撤防线（史 / 年 / 月）</span>
-                    <span class="tip-pop__body">分别统计历史极值、当年高点回落（红线 -8%）与当月高点回落（红线 -5%）；当年或当月任一逼近红线时，此胶囊直接变色预警。</span>
+                    <span class="tip-pop__body">分别统计历史极值、当年高点回落（红线 −8%）与当月高点回落（红线 −5%）；不涉及涨跌，常态保持纯灰阶，当年或当月任一逼近红线时变色预警。</span>
                   </div>
                 </div>
               </div>
@@ -743,7 +763,7 @@
 
               <div class="co-hero-row">
                 <span class="co-val co-val--lg">¥48,600</span>
-                <span class="co-pill co-pill--up"><span class="co-tri" aria-hidden="true">▲</span><span>同比 +14.2%</span></span>
+                <span class="co-pill co-pill--trend co-pill--up"><span class="co-ic" aria-hidden="true">▲</span><span>同比 +14.2%</span></span>
               </div>
 
               <div class="co-prog">
@@ -781,7 +801,7 @@
       </div>
       <div class="spec-box">
         <h3>图标语义彻底正交</h3>
-        <p><code>▲/▼</code> 专表涨跌、<code>●/✓/!</code> 表辅助态、微圆角按钮 <code>••• ▸</code> 专表弹窗入口、<code>↗</code> 专表跳往指标体系页。</p>
+        <p><code>▲/▼</code> 专表涨跌、<code>●/!</code> 表辅助态（常态纯灰阶）、微圆角按钮 <code>••• ▸</code> 专表弹窗入口、<code>↗</code> 专表跳往指标体系页。</p>
       </div>
       <div class="spec-box">
         <h3>单入口虚化弹窗 → 单出口跳页</h3>
@@ -897,24 +917,32 @@
 
       function setTrendPill(el, label, val, dir) {
         const up = dir === "up";
-        el.className = up ? "co-pill co-pill--up" : "co-pill co-pill--down";
-        el.innerHTML = '<span class="co-tri" aria-hidden="true">' + (up ? "▲" : "▼") + '</span><span>' + label + " " + val + "</span>";
+        el.className = up ? "co-pill co-pill--trend co-pill--up" : "co-pill co-pill--trend co-pill--down";
+        el.innerHTML = '<span class="co-ic" aria-hidden="true">' + (up ? "▲" : "▼") + '</span><span>' + label + " " + val + "</span>";
+      }
+
+      function setAuxPill(el, icon, isBang, text, isWarn) {
+        el.className = isWarn ? "co-pill co-pill--help co-pill--warn" : "co-pill co-pill--help";
+        el.innerHTML =
+          '<span class="co-ic' + (isBang ? " co-ic--bang" : "") + '" aria-hidden="true">' + icon + "</span>" +
+          "<span>" + text + "</span>";
       }
 
       function applyMode(mode) {
         const w = mode === "warn";
 
         nsVal.textContent = w ? "+12.1%" : "+16.8%";
-        setTrendPill(nsMom, "环比", w ? "-1.8%" : "+2.4%", w ? "down" : "up");
+        setTrendPill(nsMom, "环比", w ? "−1.8%" : "+2.4%", w ? "down" : "up");
         setTrendPill(nsYoy, "同比", w ? "+1.4%" : "+6.1%", "up");
 
-        auxPos.textContent = w ? "● 仓位 73%" : "● 仓位 68%";
-        auxDd.textContent = w
-          ? "! 最大回撤 · 史 -11.4% / 年 -7.4% / 月 -4.8%"
-          : "✓ 最大回撤 · 史 -11.4% / 年 -6.2% / 月 -3.2%";
-        auxDd.className = w
-          ? "co-pill co-pill--help co-pill--warn"
-          : "co-pill co-pill--help co-pill--ok";
+        setAuxPill(auxPos, "●", false, w ? "仓位 73%" : "仓位 68%", false);
+        setAuxPill(
+          auxDd,
+          w ? "!" : "●",
+          w,
+          w ? "最大回撤 · 史 −11.4% / 年 −7.4% / 月 −4.8%" : "最大回撤 · 史 −11.4% / 年 −6.2% / 月 −3.2%",
+          w
+        );
 
         openBtn.setAttribute("data-alert", w ? "warn" : "none");
         dotB.setAttribute("data-state", w ? "warn" : "ok");
