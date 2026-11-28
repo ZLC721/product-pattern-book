@@ -25,7 +25,7 @@
 | 编号 | 模块 | 职责 | 规范文档 | 在线 Demo | 状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 01 | **个人状态** | 看人：顶部半压边头像、结果型称谓、66天/66周 3×22 矩阵、○主动/⬡被动勋章 | [spec.md](patterns/workbench/01-personal-status/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/01-personal-status/demo.html) | 已定型 v1.0 |
-| 02 | **核心态势** | 看事：2:1 双框（单一北极星+辅助胶囊 / 必填长期主义带目标）、单入口虚化弹窗 | [spec.md](patterns/workbench/02-core-overview/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/02-core-overview/demo.html) | 已定型 v1.0 |
+| 02 | **核心态势** | 看事：固定右上 M 级纵排双层卡（上北极星+辅助胶囊 / 下必填长期主义带目标）、单入口虚化弹窗 | [spec.md](patterns/workbench/02-core-overview/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/02-core-overview/demo.html) | 已定型 v1.0 |
 | 03 | **触发待办** | 应急：规则触发、优先级与决策上下文 | — | — | 下一块打磨 |
 | 04 | **定期待办** | 例行：周期习惯任务与静默态接棒 | — | — | 规划中 |
 | 05 | **快捷入口** | 枢纽：固定入口、上次访问与高频动作 | — | — | 规划中 |
