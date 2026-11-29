@@ -120,6 +120,74 @@
       z-index: 1;
     }
 
+    /* 骑缝换位圆钮：精准锚定在左 7 列与右下 5 列的公共接缝中点 */
+    .wb-seam-swap {
+      grid-column: 8 / span 5;
+      grid-row: 2;
+      align-self: center;
+      justify-self: start;
+      transform: translateX(calc(-50% - 5px));
+      position: relative;
+      z-index: 8;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      color: var(--text-muted);
+      box-shadow: 0 0 0 3px var(--surface), 0 1px 3px rgba(0, 0, 0, 0.06);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .wb-seam-swap:hover,
+    .wb-seam-swap:focus-visible {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+      background: var(--surface-subtle);
+      box-shadow: 0 0 0 3px var(--surface), 0 2px 6px rgba(0, 0, 0, 0.1);
+      outline: none;
+    }
+
+    .wb-seam-swap__icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+      transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .wb-seam-swap__tip {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 9px);
+      transform: translate(-50%, 3px);
+      white-space: nowrap;
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.3;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .wb-seam-swap:hover .wb-seam-swap__tip,
+    .wb-seam-swap:focus-visible .wb-seam-swap__tip {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, 0);
+    }
+
     .wb-block {
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
@@ -131,6 +199,15 @@
       gap: 10px;
       min-width: 0;
       will-change: transform, opacity;
+    }
+
+    /* 为骑缝圆钮预留内侧呼吸空间，避免压到两卡内部文字 */
+    .wb-block.wb-slot-main {
+      padding-right: 20px;
+    }
+
+    .wb-block.wb-slot-sub {
+      padding-left: 20px;
     }
 
     .wb-block--hero {
@@ -175,29 +252,6 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
-    }
-
-    .wb-swap-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      height: 22px;
-      padding: 0 7px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--gray-300);
-      background: var(--surface);
-      color: var(--text-secondary);
-      font: inherit;
-      font-size: 11px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
-    }
-
-    .wb-swap-btn:hover {
-      border-color: var(--gray-900);
-      color: var(--text-primary);
-      background: var(--surface-subtle);
     }
 
     .wb-mini-grid {
@@ -306,10 +360,28 @@
         grid-template-rows: auto;
       }
       .wb-slot-overview,
-      .wb-slot-main,
-      .wb-slot-sub {
+      .wb-block.wb-slot-main,
+      .wb-block.wb-slot-sub {
         grid-column: span 1;
         grid-row: auto;
+        padding: var(--space-3);
+      }
+      .wb-seam-swap {
+        grid-column: span 1;
+        grid-row: auto;
+        justify-self: center;
+        transform: none;
+        width: auto;
+        height: 26px;
+        padding: 0 10px;
+        gap: 5px;
+      }
+      .wb-seam-swap::after {
+        content: "对调主次位";
+        font-size: 11px;
+      }
+      .wb-seam-swap__tip {
+        display: none;
       }
       .wb-mini-grid {
         grid-template-columns: minmax(0, 1fr);
@@ -336,7 +408,7 @@
       <div class="section__head">
         <div>
           <h2 id="workbench-title">场景 01 · 工作台恒定 7:5 黄金版式与 03/04 收束交棒</h2>
-          <p class="section__desc">01、02、05 坐标永久恒定；切换「行动态 / 静默态」或点右下角次席卡的「⇄ 切到主位」，体验 03 与 04 的从容收束换位。</p>
+          <p class="section__desc">01、02、05 坐标永久恒定；点击 03 与 04 接缝处的骑缝圆钮「⇄」或顶部状态切换，体验向接缝收束再舒展交棒。</p>
         </div>
         <div class="switcher" role="group" aria-label="切换工作台状态">
           <button type="button" class="btn" data-state="active" aria-pressed="true">行动态（有触发）</button>
@@ -364,7 +436,6 @@
               <div class="wb-pills">
                 <span id="trig-role" class="badge badge--warn">第一主角</span>
                 <span id="trig-size" class="badge">L · 左 7 列</span>
-                <button type="button" id="trig-swap-btn" class="wb-swap-btn" hidden>⇄ 切到主位</button>
               </div>
             </div>
             <div id="trig-body-active" class="wb-mini-grid">
@@ -398,15 +469,20 @@
               <div class="wb-pills">
                 <span id="rout-role" class="badge">次席待命</span>
                 <span id="rout-size" class="badge">S · 右下 5 列</span>
-                <button type="button" id="rout-swap-btn" class="wb-swap-btn">⇄ 切到主位</button>
               </div>
             </div>
             <div id="rout-body-hero" class="wb-mini-grid" hidden>
               <div class="wb-slot">1 分钟周期轻复盘</div>
               <div class="wb-slot">固定例行观察单巡检</div>
             </div>
-            <span id="rout-note" class="wb-note">行动态暂居右下角；待触发清零后平滑滑入左 7 列接棒</span>
+            <span id="rout-note" class="wb-note">行动态暂居右下角；清零自动交棒，也可点左侧骑缝「⇄」随时切到主位</span>
           </div>
+
+          <!-- 骑缝换位圆钮：精准锚定在 03 与 04 公共交接缝中点，不属于任一卡片 -->
+          <button type="button" id="wb-seam-swap" class="wb-seam-swap" aria-label="对调触发待办与定期待办主次位">
+            <span id="wb-seam-icon" class="wb-seam-swap__icon" aria-hidden="true">⇄</span>
+            <span id="wb-seam-tip" class="wb-seam-swap__tip" role="tooltip">对调主次位 · 切「04 定期待办」至主舞台</span>
+          </button>
         </div>
 
         <!-- 05 快捷入口：永久固定在底部 -->
@@ -521,7 +597,6 @@
       const trigTitle = document.getElementById('trig-title');
       const trigRole = document.getElementById('trig-role');
       const trigSize = document.getElementById('trig-size');
-      const trigSwapBtn = document.getElementById('trig-swap-btn');
       const trigBodyActive = document.getElementById('trig-body-active');
       const trigQueueCap = document.getElementById('trig-queue-cap');
       const trigNote = document.getElementById('trig-note');
@@ -529,18 +604,36 @@
       const routTitle = document.getElementById('rout-title');
       const routRole = document.getElementById('rout-role');
       const routSize = document.getElementById('rout-size');
-      const routSwapBtn = document.getElementById('rout-swap-btn');
       const routBodyHero = document.getElementById('rout-body-hero');
       const routNote = document.getElementById('rout-note');
+
+      const seamSwapBtn = document.getElementById('wb-seam-swap');
+      const seamIcon = document.getElementById('wb-seam-icon');
+      const seamTip = document.getElementById('wb-seam-tip');
 
       const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let currentState = 'active';
       let animToken = 0;
+      let seamTurns = 0;
+
+      function getSeamCenter(nodeA, nodeB) {
+        const hr = seamSwapBtn.getBoundingClientRect();
+        if (hr.width > 0 && hr.height > 0) {
+          return { x: hr.left + hr.width / 2, y: hr.top + hr.height / 2 };
+        }
+        const rA = nodeA.getBoundingClientRect();
+        const rB = nodeB.getBoundingClientRect();
+        return {
+          x: ((rA.left + rA.width / 2) + (rB.left + rB.width / 2)) / 2,
+          y: ((rA.top + rA.height / 2) + (rB.top + rB.height / 2)) / 2
+        };
+      }
 
       /*
        * 收束交棒动画（Converge → Handoff → Unfold · 约 760ms）
-       * 摒弃拉伸文字的刚性缩放：两卡先从容向中部交界点微缩收束并柔和淡出（260ms），
-       * 在交汇瞬间无痕互换 7:5 坑位，再由中缝向外错峰舒展落位（420ms，新主角先亮起、次席晚 70ms 轻落）。
+       * 两张卡直接向骑缝圆钮「⇄」圆心从容微缩收束并柔和淡出（260ms），
+       * 骑缝圆钮同步轻转 180°；在交汇瞬间无痕互换 7:5 坑位，
+       * 再由接缝向外错峰舒展落位（420ms，新主角先亮起、次席晚 70ms 轻落）。
        */
       function convergeSwapAnimate(nodeA, nodeB, applyDomChange) {
         if (reducedMotion) {
@@ -551,22 +644,22 @@
         const token = ++animToken;
         const nodes = [nodeA, nodeB];
 
+        seamTurns += 1;
+        seamIcon.style.transform = 'rotate(' + (seamTurns * 180) + 'deg)';
+
         nodes.forEach((el) => {
           el.style.transition = 'none';
           el.style.transform = '';
           el.style.opacity = '';
         });
 
-        const rA = nodeA.getBoundingClientRect();
-        const rB = nodeB.getBoundingClientRect();
-        const midX = ((rA.left + rA.width / 2) + (rB.left + rB.width / 2)) / 2;
-        const midY = ((rA.top + rA.height / 2) + (rB.top + rB.height / 2)) / 2;
+        const hub = getSeamCenter(nodeA, nodeB);
 
-        // Beat 1: 从容向交汇中缝收束（260ms）
+        // Beat 1: 向骑缝圆钮圆心从容收束（260ms）
         nodes.forEach((el) => {
           const r = el.getBoundingClientRect();
-          const dx = (midX - (r.left + r.width / 2)) * 0.32;
-          const dy = (midY - (r.top + r.height / 2)) * 0.32;
+          const dx = (hub.x - (r.left + r.width / 2)) * 0.34;
+          const dy = (hub.y - (r.top + r.height / 2)) * 0.34;
           el.style.transformOrigin = 'center center';
           el.style.transition = 'transform 260ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease-in';
           el.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(0.93)';
@@ -579,21 +672,20 @@
           // Beat 2: 交汇瞬间无痕换位
           applyDomChange();
 
+          const nextHub = getSeamCenter(nodeA, nodeB);
           const nextRects = nodes.map((el) => el.getBoundingClientRect());
-          const newMidX = ((nextRects[0].left + nextRects[0].width / 2) + (nextRects[1].left + nextRects[1].width / 2)) / 2;
-          const newMidY = ((nextRects[0].top + nextRects[0].height / 2) + (nextRects[1].top + nextRects[1].height / 2)) / 2;
 
           nodes.forEach((el, i) => {
             const r = nextRects[i];
-            const dx = (newMidX - (r.left + r.width / 2)) * 0.28;
-            const dy = (newMidY - (r.top + r.height / 2)) * 0.28;
+            const dx = (nextHub.x - (r.left + r.width / 2)) * 0.3;
+            const dy = (nextHub.y - (r.top + r.height / 2)) * 0.3;
             el.style.transition = 'none';
             el.style.transformOrigin = 'center center';
             el.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(0.93)';
             el.style.opacity = '0.14';
           });
 
-          // 强制回流后执行 Beat 3：由中缝向外错峰舒展落位（420ms + 次席错峰 70ms）
+          // 强制回流后执行 Beat 3：由骑缝向外错峰舒展落位（420ms + 次席错峰 70ms）
           nodeA.getBoundingClientRect();
 
           nodes.forEach((el) => {
@@ -633,26 +725,25 @@
             trigRole.textContent = '✓ 零信号安心确认';
             trigRole.className = 'badge badge--success';
             trigSize.textContent = 'S · 右下 5 列';
-            trigSwapBtn.hidden = false;
             trigBodyActive.hidden = true;
             trigQueueCap.hidden = true;
-            trigNote.textContent = '当前零触发信号，所有预设规则均在安全线内 · 可随时点「⇄ 切到主位」细看';
+            trigNote.textContent = '当前零触发信号，所有预设规则均在安全线内 · 点左侧骑缝「⇄」可切回细看';
 
             routNode.className = 'wb-block wb-block--hero wb-slot-main';
             routTitle.textContent = '04 定期待办（接棒主舞台）';
             routRole.textContent = '主位接棒';
             routRole.className = 'badge badge--accent';
             routSize.textContent = 'L · 左 7 列';
-            routSwapBtn.hidden = true;
             routBodyHero.hidden = false;
             routNote.textContent = '触发清零后收束交棒至左 7 列，引导固定周期例行习惯动作';
+
+            seamTip.textContent = '对调主次位 · 切「03 触发待办」至主舞台';
           } else {
             trigNode.className = 'wb-block wb-block--hero wb-slot-main';
             trigTitle.textContent = isCap ? '03 触发待办（高度封顶）' : '03 触发待办（主舞台）';
             trigRole.textContent = isCap ? '并发封顶' : '第一主角';
             trigRole.className = 'badge badge--warn';
             trigSize.textContent = 'L · 左 7 列';
-            trigSwapBtn.hidden = true;
             trigBodyActive.hidden = false;
             trigQueueCap.hidden = !isCap;
             trigNote.textContent = isCap
@@ -664,9 +755,10 @@
             routRole.textContent = '次席待命';
             routRole.className = 'badge';
             routSize.textContent = 'S · 右下 5 列';
-            routSwapBtn.hidden = false;
             routBodyHero.hidden = true;
-            routNote.textContent = '行动态暂居右下角；清零自动交棒，也可随时点「⇄ 切到主位」优先处理';
+            routNote.textContent = '行动态暂居右下角；清零自动交棒，也可点左侧骑缝「⇄」随时切到主位';
+
+            seamTip.textContent = '对调主次位 · 切「04 定期待办」至主舞台';
           }
 
           buttons.forEach((b) => {
@@ -689,9 +781,10 @@
         });
       });
 
-      // 场景 5：用户手动临时换位（点次席卡右上角 ⇄ 切到主位）
-      routSwapBtn.addEventListener('click', () => applyState('calm', true));
-      trigSwapBtn.addEventListener('click', () => applyState('active', true));
+      // 场景 5：点击 03/04 公共接缝处的骑缝圆钮「⇄」手动对调主次位
+      seamSwapBtn.addEventListener('click', () => {
+        applyState(currentState === 'calm' ? 'active' : 'calm', true);
+      });
 
       applyState('active', false);
     })();
