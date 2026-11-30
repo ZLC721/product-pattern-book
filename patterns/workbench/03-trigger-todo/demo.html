@@ -1,0 +1,2602 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>03 触发待办 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <style>
+    /* 桌面端锁定 1080px 绝对版心，宽屏居中留白当画框 */
+    .page {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: var(--space-6) var(--space-5) 84px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      padding-bottom: var(--space-4);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .crumb strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .intro h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .intro p {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+      max-width: 820px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .toolbar__group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toolbar__hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .demo-note {
+      border: 1px dashed var(--gray-300);
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    .demo-note strong {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* ========== 工作台舞台（纯真实产品界面，不含任何设计旁白） ========== */
+    .stage {
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stage__bar {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 9px 14px;
+      color: var(--text-secondary);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--surface);
+    }
+
+    .stage__bar--muted {
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .stage__bar-links {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .stage__chip {
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* 桌面端锁定中部 7:5 固定高度（248 + 10 + 154 = 412px） */
+    .wb-mid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: 248px 154px;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .wb-slot-overview {
+      grid-column: 8 / span 5;
+      grid-row: 1;
+    }
+
+    .wb-slot-main {
+      grid-column: 1 / span 7;
+      grid-row: 1 / span 2;
+      z-index: 2;
+    }
+
+    .wb-slot-sub {
+      grid-column: 8 / span 5;
+      grid-row: 2;
+      z-index: 1;
+    }
+
+    .wb-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+      overflow: hidden;
+      will-change: transform, opacity;
+    }
+
+    .wb-card.wb-slot-main {
+      border: 1.5px solid var(--border-strong);
+      padding-right: 22px;
+    }
+
+    .wb-card.wb-slot-sub {
+      padding-left: 22px;
+    }
+
+    .wb-card--calm-sub {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+    }
+
+    /* 公共接缝骑缝换位圆钮 */
+    .wb-seam-swap {
+      grid-column: 8 / span 5;
+      grid-row: 2;
+      align-self: center;
+      justify-self: start;
+      transform: translateX(calc(-50% - 5px));
+      position: relative;
+      z-index: 8;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      color: var(--text-muted);
+      box-shadow: 0 0 0 3px var(--bg), 0 1px 3px rgba(0, 0, 0, 0.06);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .wb-seam-swap:hover,
+    .wb-seam-swap:focus-visible {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+      background: var(--surface-subtle);
+      box-shadow: 0 0 0 3px var(--bg), 0 2px 6px rgba(0, 0, 0, 0.1);
+      outline: none;
+    }
+
+    .wb-seam-swap__icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+      transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .wb-seam-swap__tip {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 9px);
+      transform: translate(-50%, 3px);
+      white-space: nowrap;
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.3;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .wb-seam-swap:hover .wb-seam-swap__tip,
+    .wb-seam-swap:focus-visible .wb-seam-swap__tip {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, 0);
+    }
+
+    /* ========== 右上 02 核心态势（真实产品缩略视图） ========== */
+    .ov-mini {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+    }
+
+    .ov-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .ov-pane--lt {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    .ov-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ov-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .ov-val {
+      font-size: 21px;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .ov-val--sm {
+      font-size: 18px;
+    }
+
+    .ov-prog-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ov-bar {
+      width: 100%;
+      height: 4px;
+      border-radius: var(--radius-pill);
+      background: var(--gray-200);
+      overflow: hidden;
+    }
+
+    .ov-bar > span {
+      display: block;
+      width: 81%;
+      height: 100%;
+      background: var(--highlight);
+    }
+
+    /* ========== 03 触发待办本体 ========== */
+    .tt-wrap {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .tt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .tt-head__left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .tt-head__title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .tt-log-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+    }
+
+    .tt-log-btn:hover {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+      background: var(--surface);
+    }
+
+    /* 固定高度胶囊 */
+    .tt-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 22px;
+      padding: 0 8px;
+      box-sizing: border-box;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .tt-pill--p0 {
+      border-color: #fecaca;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .tt-pill--p1 {
+      border-color: var(--gray-900);
+      background: var(--gray-900);
+      color: #ffffff;
+    }
+
+    .tt-pill--p2 {
+      border-color: var(--gray-300);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+    }
+
+    .tt-pill--review {
+      border-color: #fde68a;
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .tt-pill--ok {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+    }
+
+    .tt-ic {
+      width: 10px;
+      height: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    .tt-focus {
+      flex: 1 1 auto;
+      min-height: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tt-focus__top {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tt-focus__meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tt-focus__tags {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tt-focus__time {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tt-focus__title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tt-data-line {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tt-data-now {
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.1;
+      color: var(--text-primary);
+    }
+
+    .tt-data-now--danger {
+      color: var(--danger);
+    }
+
+    .tt-data-rule {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .tt-data-gap {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .tt-quote {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .tt-quote__tag {
+      display: inline-block;
+      margin-right: 6px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .tt-hist-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tt-hist-bar__text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tt-inline-link {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      flex-shrink: 0;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      text-decoration-color: var(--gray-300);
+    }
+
+    .tt-inline-link:hover {
+      color: var(--text-primary);
+      text-decoration-color: var(--text-primary);
+    }
+
+    .tip-anchor {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .tip-pop {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 6px);
+      width: 224px;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 11px;
+      line-height: 1.45;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-2px);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      z-index: 25;
+      white-space: normal;
+    }
+
+    .tip-anchor:hover .tip-pop,
+    .tip-anchor:focus-within .tip-pop {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .tt-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .tt-actions__main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tt-rule-jump {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 4px 6px;
+    }
+
+    /* 底部队列（严封 2 行） */
+    .tt-queue {
+      flex-shrink: 0;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .tt-qlist {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tt-qrow {
+      width: 100%;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      padding: 0 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      font: inherit;
+      text-align: left;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .tt-qrow:hover {
+      background: var(--surface-subtle);
+      border-color: var(--gray-400);
+    }
+
+    .tt-qrow__left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .tt-qrow__title {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tt-qrow__gap {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .tt-qcap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    /* 次席紧凑态（当有待办的 03 临时让位到右下角） */
+    .tt-sub-summary {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      gap: 8px;
+    }
+
+    .tt-sub-summary__title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tt-sub-summary__meta {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 静默安心确认态 */
+    .tt-calm {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      height: 100%;
+    }
+
+    .tt-calm__msg {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--highlight-text);
+    }
+
+    .tt-calm__sub {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .tt-calm__foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .tt-inspect {
+      flex: 1 1 auto;
+      border: 1px solid var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .tt-inspect strong {
+      font-size: 14px;
+    }
+
+    .tt-inspect span {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* 04 定期待办 */
+    .rt-wrap {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      height: 100%;
+    }
+
+    .rt-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rt-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .rt-item strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .rt-sub-preview {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .rt-sub-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .rt-sub-line strong {
+      color: var(--text-primary);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ========== 模拟跳转后的目标专题页（含顶部工作台上下文返回条） ========== */
+    .spoke-view {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 508px;
+    }
+
+    .spoke-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      font-size: 12px;
+    }
+
+    .spoke-bar--done {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+    }
+
+    .spoke-bar__left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .spoke-body {
+      flex: 1 1 auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .spoke-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .spoke-head h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .spoke-head p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .spoke-context {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .spoke-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .spoke-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ========== 居中背景虚化轻弹窗（观望 / 历史明细 / 操作日志） ========== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 24, 27, 0.32);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 60;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 580px;
+      max-height: 86vh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .modal__head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal__head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .modal__sub {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .modal__body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal__foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .df-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .df-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .df-chip {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .df-chip:hover {
+      border-color: var(--gray-400);
+      color: var(--text-primary);
+    }
+
+    .df-chip[aria-pressed="true"] {
+      border-color: var(--gray-900);
+      background: var(--gray-900);
+      color: #ffffff;
+    }
+
+    .df-exits {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .df-exit {
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font: inherit;
+    }
+
+    .df-exit:hover {
+      border-color: var(--gray-400);
+    }
+
+    .df-exit[aria-pressed="true"] {
+      border-color: var(--gray-900);
+      background: var(--surface);
+      box-shadow: inset 0 0 0 1px var(--gray-900);
+    }
+
+    .df-exit__title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .df-exit__desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .df-sub {
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .df-input {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 12px;
+    }
+
+    .df-input:focus {
+      outline: none;
+      border-color: var(--gray-900);
+    }
+
+    .hist-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hist-row__top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .hist-row__choice {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .hist-row__date {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .hist-row__outcome {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .hist-row__foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* 底部浮动可撤销轻提示 */
+    .undo-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      background: var(--gray-900);
+      color: #ffffff;
+      border-radius: var(--radius-md);
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+      z-index: 70;
+      max-width: calc(100vw - 32px);
+    }
+
+    .undo-toast__btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: var(--radius-sm);
+      padding: 3px 9px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .undo-toast__btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 820px) {
+      .wb-mid,
+      .df-exits {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+      }
+      .wb-card {
+        height: auto;
+        overflow: visible;
+      }
+      .wb-slot-overview,
+      .wb-card.wb-slot-main,
+      .wb-card.wb-slot-sub {
+        grid-column: span 1;
+        grid-row: auto;
+        padding: 14px 16px;
+      }
+      .wb-seam-swap {
+        grid-column: span 1;
+        grid-row: auto;
+        justify-self: center;
+        transform: none;
+        width: auto;
+        height: 26px;
+        padding: 0 10px;
+        gap: 5px;
+      }
+      .wb-seam-swap::after {
+        content: "对调主次位";
+        font-size: 11px;
+      }
+      .wb-seam-swap__tip {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a>
+        <span>/</span>
+        <span>工作台</span>
+        <span>/</span>
+        <strong>03 触发待办</strong>
+      </div>
+      <div class="toolbar__group">
+        <a class="btn" href="../../../index.html">返回展厅</a>
+        <a class="btn" href="https://github.com/ZLC721/product-pattern-book/blob/main/patterns/workbench/03-trigger-todo/spec.md" target="_blank" rel="noreferrer">查看设计规范 spec.md</a>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>03 触发待办（Trigger Todo）</h1>
+      <p>
+        点击「去处理并记录 ↗」可模拟跳转对应专题页完成业务录入并联动消解，再经顶部上下文栏一键回流工作台；已消解任务可随时在右上角「操作日志 ▸」查看具体记录与撤销。
+      </p>
+    </section>
+
+    <section class="toolbar" aria-label="演示场景预设">
+      <div class="toolbar__group" role="group" aria-label="切换演示场景">
+        <button type="button" class="btn" data-preset="four" aria-pressed="true">4 类原型（4 条）</button>
+        <button type="button" class="btn" data-preset="last1" aria-pressed="false">仅剩 1 条（体验清零交棒）</button>
+        <button type="button" class="btn" data-preset="overload" aria-pressed="false">过载队列（7 条）</button>
+        <button type="button" class="btn" data-preset="firstCalm" aria-pressed="false">静默首进巡检（方案 A）</button>
+      </div>
+      <span class="toolbar__hint">下方画布已清除所有设计旁白，仅保留正式产品界面</span>
+    </section>
+
+    <p class="demo-note">
+      <strong>Demo 备注（正式产品不显示）：</strong>
+      1) 桌面端版心 <code>1080px</code>、中部 7:5 舞台锁定 <code>412px</code> 恒定高度（右上 02 占 248px，右下次席 154px）；
+      2) 标题与数值由规则模板拼装，原话直接回放建规则/观望存档，历史条靠日志表 <code>COUNT / AVG</code> 自动产出；
+      3) 需业务录入的待办走「去处理并记录 ↗」跳专题页并绑定消解，纯核对/观望原地或轻弹窗消解；右上角「操作日志 ▸」支持随时回看与撤销。
+    </p>
+
+    <section class="stage" aria-label="工作台与目标专题页交互舞台">
+      <!-- 视图 A：工作台主画布 -->
+      <div id="view-workbench">
+        <div class="stage__bar stage__bar--muted" style="margin-bottom:10px;">
+          <span>数据截止：2026-11-30 18:30 · 稳健践行者 · 连续记录 42 天 / 18 周</span>
+          <span>个人状态 ▾</span>
+        </div>
+
+        <div class="wb-mid">
+          <!-- 03 触发待办本体 -->
+          <section id="wb-node-trigger" class="wb-card wb-slot-main" aria-label="触发待办">
+            <!-- 行动态：主舞台视图 -->
+            <div id="tt-active-view" class="tt-wrap">
+              <div class="tt-head">
+                <div class="tt-head__left">
+                  <h2 class="tt-head__title">触发待办</h2>
+                  <span id="tt-count-pill" class="tt-pill tt-pill--p0">待处理 4 条</span>
+                </div>
+                <button type="button" id="tt-open-log-active" class="tt-log-btn">操作日志 ▸</button>
+              </div>
+
+              <!-- 方案 A 首进巡检短暂过渡 -->
+              <div id="tt-inspect-view" class="tt-inspect" hidden>
+                <strong>✓ 今日 18:30 巡检完成 · 零触发信号</strong>
+                <span>全部 12 条哨兵规则均在安全线内，正在切换至「定期待办」…</span>
+              </div>
+
+              <!-- 聚焦主待办 -->
+              <article id="tt-focus-card" class="tt-focus" aria-label="当前聚焦待办">
+                <div class="tt-focus__top">
+                  <div class="tt-focus__meta">
+                    <div class="tt-focus__tags">
+                      <span id="tt-type-pill" class="tt-pill tt-pill--p0"><span class="tt-ic" aria-hidden="true">!</span><span>防线守卫</span></span>
+                      <span class="tip-anchor">
+                        <span id="tt-channel" class="tt-pill" tabindex="0"><span class="tt-ic" aria-hidden="true">●</span><span>微信</span></span>
+                        <span id="tt-channel-tip" class="tip-pop" role="tooltip"></span>
+                      </span>
+                    </div>
+                    <span id="tt-time" class="tt-focus__time">11-30 同步</span>
+                  </div>
+
+                  <h3 id="tt-title" class="tt-focus__title"></h3>
+
+                  <div class="tt-data-line">
+                    <span id="tt-cur" class="tt-data-now"></span>
+                    <span id="tt-rule" class="tt-data-rule"></span>
+                    <span id="tt-gap" class="tt-data-gap"></span>
+                  </div>
+
+                  <p class="tt-quote">
+                    <span id="tt-quote-tag" class="tt-quote__tag"></span><span id="tt-rationale"></span>
+                  </p>
+                </div>
+
+                <div class="tt-hist-bar">
+                  <span id="tt-history" class="tt-hist-bar__text"></span>
+                  <button type="button" id="tt-open-hist" class="tt-inline-link">明细 ▸</button>
+                </div>
+
+                <div class="tt-actions">
+                  <div class="tt-actions__main">
+                    <button type="button" id="tt-btn-primary" class="btn btn--primary">去处理并记录 ↗</button>
+                    <button type="button" id="tt-btn-defer" class="btn">明确观望</button>
+                  </div>
+                  <button type="button" id="tt-btn-rule" class="btn btn--ghost tt-rule-jump">改规则 ↗</button>
+                </div>
+              </article>
+
+              <!-- 底部队列 -->
+              <div id="tt-queue-wrap" class="tt-queue">
+                <div id="tt-qlist" class="tt-qlist"></div>
+                <div id="tt-qcap" class="tt-qcap" hidden>
+                  <span id="tt-qcap-text"></span>
+                  <button type="button" id="tt-open-allq" class="tt-inline-link">全部队列 ▸</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 仍有待办但手动切至右下角时的紧凑视图 -->
+            <div id="tt-sub-view" class="tt-sub-summary" hidden>
+              <div class="tt-head">
+                <div class="tt-head__left">
+                  <h2 class="tt-head__title">触发待办</h2>
+                  <span id="tt-sub-count" class="tt-pill tt-pill--p0">待处理 4 条</span>
+                </div>
+                <button type="button" id="tt-open-log-sub" class="tt-log-btn">操作日志 ▸</button>
+              </div>
+              <div>
+                <p id="tt-sub-title" class="tt-sub-summary__title"></p>
+                <p id="tt-sub-meta" class="tt-sub-summary__meta"></p>
+              </div>
+              <div class="tt-calm__foot">
+                <span>点击左侧「⇄」切回主位继续处理</span>
+              </div>
+            </div>
+
+            <!-- 静默安心确认态 -->
+            <div id="tt-calm-view" class="tt-calm" hidden>
+              <div class="tt-head">
+                <div class="tt-head__left">
+                  <h2 class="tt-head__title">触发待办</h2>
+                  <span class="tt-pill tt-pill--ok"><span class="tt-ic" aria-hidden="true">✓</span><span>零触发</span></span>
+                </div>
+                <button type="button" id="tt-open-log-calm" class="tt-log-btn">操作日志 ▸</button>
+              </div>
+              <div>
+                <p class="tt-calm__msg">全部 12 条哨兵规则均在安全线内</p>
+                <p id="tt-calm-desc" class="tt-calm__sub">微信通道保持静默，无需应急介入。</p>
+              </div>
+              <div class="tt-calm__foot">
+                <span>上次巡检：11-30 18:30</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 02 核心态势 -->
+          <aside class="wb-card wb-slot-overview" aria-label="核心态势">
+            <div class="ov-mini">
+              <div class="ov-pane">
+                <div class="ov-row">
+                  <span class="ov-name">总账户年度收益率</span>
+                  <span class="tt-pill">3 条业务线 ▸</span>
+                </div>
+                <div class="ov-row">
+                  <span class="ov-val">+16.8%</span>
+                  <span class="tt-pill tt-pill--ok">▲ 同比 +6.1%</span>
+                </div>
+                <div class="ov-row">
+                  <span class="tt-pill">● 仓位 68%</span>
+                  <span class="tt-pill">● 最大回撤 · 月 −4.8%</span>
+                </div>
+              </div>
+              <div class="ov-pane ov-pane--lt">
+                <div class="ov-row">
+                  <span class="ov-name">年度预期被动收入</span>
+                  <span class="tt-pill tt-pill--ok">▲ 同比 +14.2%</span>
+                </div>
+                <div class="ov-row">
+                  <span class="ov-val ov-val--sm">¥48,600</span>
+                  <span class="ov-prog-meta">目标 ¥60,000 · 81%</span>
+                </div>
+                <div class="ov-bar"><span></span></div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- 04 定期待办 -->
+          <section id="wb-node-routine" class="wb-card wb-slot-sub" aria-label="定期待办">
+            <div class="rt-wrap">
+              <div class="tt-head">
+                <div class="tt-head__left">
+                  <h2 class="tt-head__title">定期待办</h2>
+                  <span id="rt-badge" class="tt-pill">本周 3 项</span>
+                </div>
+              </div>
+
+              <div id="rt-hero-list" class="rt-list" hidden>
+                <div class="rt-item">
+                  <span><strong>每周 1 分钟轻复盘</strong> · 核对本周操作是否符合纪律</span>
+                  <span class="tt-pill">本周日</span>
+                </div>
+                <div class="rt-item">
+                  <span><strong>固定观察单巡检</strong> · 查看备选标的估值水位</span>
+                  <span class="tt-pill">每周</span>
+                </div>
+                <div class="rt-item">
+                  <span><strong>现金流月度登记</strong> · 录入本月股息与备用金变动</span>
+                  <span class="tt-pill">每月 1 日</span>
+                </div>
+              </div>
+
+              <div id="rt-sub-preview" class="rt-sub-preview">
+                <div class="rt-sub-line">
+                  <strong>每周 1 分钟轻复盘</strong>
+                  <span>本周日</span>
+                </div>
+                <div class="rt-sub-line">
+                  <strong>固定观察单巡检</strong>
+                  <span>每周</span>
+                </div>
+                <div class="rt-sub-line" style="color:var(--text-muted);font-size:11px;">
+                  <span>其余 1 项例行任务</span>
+                  <span>点击「⇄」可先处理</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 公共接缝骑缝圆钮 -->
+          <button type="button" id="wb-seam-swap" class="wb-seam-swap" aria-label="对调触发待办与定期待办主次位">
+            <span id="wb-seam-icon" class="wb-seam-swap__icon" aria-hidden="true">⇄</span>
+            <span id="wb-seam-tip" class="wb-seam-swap__tip" role="tooltip">对调主次位 · 切「定期待办」至主位</span>
+          </button>
+        </div>
+
+        <div class="stage__bar" style="margin-top:10px;">
+          <strong>快捷入口</strong>
+          <div class="stage__bar-links">
+            <span class="stage__chip">上次访问：策略 B 持仓页</span>
+            <span class="stage__chip">指标体系页 ↗</span>
+            <span class="stage__chip">规则与提醒中心 ↗</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 视图 B：模拟跳转后的目标专题页（含顶部工作台上下文返回条） -->
+      <div id="view-spoke" class="spoke-view" hidden>
+        <div id="spoke-bar" class="spoke-bar">
+          <div class="spoke-bar__left">
+            <button type="button" id="spoke-back-btn" class="btn">← 返回工作台</button>
+            <span id="spoke-bar-text"></span>
+          </div>
+          <div id="spoke-bar-actions" class="toolbar__group" hidden>
+            <button type="button" id="spoke-return-primary" class="btn btn--primary">返回工作台 ←</button>
+            <button type="button" id="spoke-stay-btn" class="btn btn--ghost">留在当前页</button>
+          </div>
+        </div>
+
+        <div class="spoke-body">
+          <div class="spoke-form">
+            <div class="spoke-head">
+              <div>
+                <h3 id="spoke-page-title"></h3>
+                <p id="spoke-page-sub"></p>
+              </div>
+              <span id="spoke-type-pill" class="tt-pill"></span>
+            </div>
+
+            <div class="spoke-context">
+              <strong id="spoke-ctx-line"></strong>
+              <span id="spoke-ctx-quote"></span>
+            </div>
+
+            <div>
+              <span class="df-label">1. 选择本次执行动作（保存后将与触发待办联动消解）</span>
+              <div id="spoke-action-chips" class="df-chips"></div>
+            </div>
+
+            <div>
+              <span class="df-label">2. 补充操作备注（自动归档至操作日志与未来历史参照）</span>
+              <input id="spoke-note-input" class="df-input" type="text" placeholder="例如：按规则减仓 20%，将单月回撤敞口压回安全区" />
+            </div>
+          </div>
+
+          <div class="spoke-foot">
+            <span id="spoke-status-hint" style="font-size:12px;color:var(--text-muted);">提交业务记录后，系统自动消解对应的工作台触发待办，无需重复打勾。</span>
+            <button type="button" id="spoke-submit-btn" class="btn btn--primary">保存记录并消解待办</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 弹窗 A：明确观望 / 暂缓 -->
+  <div id="df-modal-mask" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="df-modal-title">
+      <div class="modal__head">
+        <div>
+          <h2 id="df-modal-title">明确观望 / 暂缓处理</h2>
+          <p id="df-modal-sub" class="modal__sub"></p>
+        </div>
+        <button type="button" id="df-modal-close" class="btn">取消</button>
+      </div>
+
+      <div class="modal__body">
+        <div>
+          <span class="df-label">1. 观望理由（存入操作日志，作为未来重审原话）</span>
+          <div id="df-reason-chips" class="df-chips" role="group" aria-label="快捷观望理由">
+            <button type="button" class="df-chip" data-reason="等待二次确认 / 回踩" aria-pressed="true">等待二次确认 / 回踩</button>
+            <button type="button" class="df-chip" data-reason="情绪波动先观察一拍" aria-pressed="false">情绪波动先观察一拍</button>
+            <button type="button" class="df-chip" data-reason="等待关键数据落地" aria-pressed="false">等待关键数据落地</button>
+            <button type="button" class="df-chip" data-reason="资金节奏暂未匹配" aria-pressed="false">资金节奏暂未匹配</button>
+          </div>
+        </div>
+
+        <div>
+          <span class="df-label">2. 暂缓出口</span>
+          <div class="df-exits" role="group" aria-label="暂缓出口">
+            <button type="button" class="df-exit" data-exit="timer" aria-pressed="true">
+              <span class="df-exit__title">定时重审</span>
+              <span class="df-exit__desc">到期以「契约重审」带回原话敲门</span>
+            </button>
+            <button type="button" class="df-exit" data-exit="condition" aria-pressed="false">
+              <span class="df-exit__title">转设新条件</span>
+              <span class="df-exit__desc">派生「窗口捕捉」规则并继承前情</span>
+            </button>
+            <button type="button" class="df-exit" data-exit="ignore" aria-pressed="false">
+              <span class="df-exit__title">本轮忽略</span>
+              <span class="df-exit__desc">条件自然解除前不再提示</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="df-timer-opt" class="df-sub">
+          <span>到期时间：</span>
+          <div class="df-chips" role="group" aria-label="重审时间">
+            <button type="button" class="df-chip" data-days="7 天后" aria-pressed="false">7 天后</button>
+            <button type="button" class="df-chip" data-days="14 天后" aria-pressed="true">14 天后</button>
+            <button type="button" class="df-chip" data-days="本月底" aria-pressed="false">本月底</button>
+          </div>
+        </div>
+
+        <div id="df-cond-opt" class="df-sub" hidden>
+          <span id="df-cond-preview"></span>
+        </div>
+
+        <div>
+          <input id="df-note-input" class="df-input" type="text" placeholder="可选补充一句给未来自己的短句（不填则使用上方理由）" />
+        </div>
+      </div>
+
+      <div class="modal__foot">
+        <button type="button" id="df-cancel-btn" class="btn btn--ghost">取消</button>
+        <button type="button" id="df-confirm-btn" class="btn btn--primary">确认暂缓并消解</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 B：操作日志 / 历史明细 / 完整队列 / 规则跳转 -->
+  <div id="info-modal-mask" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+      <div class="modal__head">
+        <div>
+          <h2 id="info-modal-title"></h2>
+          <p id="info-modal-sub" class="modal__sub"></p>
+        </div>
+        <button type="button" id="info-modal-close" class="btn">关闭</button>
+      </div>
+      <div id="info-modal-body" class="modal__body"></div>
+    </div>
+  </div>
+
+  <!-- 底部浮动可撤销轻提示 -->
+  <div id="tt-toast" class="undo-toast" role="status" aria-live="polite" hidden>
+    <span id="tt-toast-text"></span>
+    <button type="button" id="tt-toast-undo" class="undo-toast__btn" hidden>撤销</button>
+  </div>
+
+  <script>
+    (function () {
+      const SAMPLE_ITEMS = [
+        {
+          id: "trig-p0",
+          typeLabel: "防线守卫",
+          pillClass: "tt-pill--p0",
+          icon: "!",
+          title: "策略 B 当月最大回撤逼近红线",
+          time: "11-30 同步",
+          channelLabel: "微信",
+          channelIcon: "●",
+          channelTip: "防线守卫默认必推，已于 18:30 归并推送 1 条微信摘要。",
+          current: "−4.8%",
+          currentDanger: true,
+          rule: "/ 红线 −5.0%",
+          gap: "· 余 0.2%",
+          quoteTag: "规则提示",
+          quote: "击穿 −5.0% 须核查趋势是否破坏并执行降仓，防止单月回撤失控扩大。",
+          historyStat: "历史同类 3 次 · 执行 2 / 观望 1 · 14日后均值 −2.4%",
+          historyRecords: [
+            { date: "2026-08-14", choice: "按规则减仓 20%", outcome: "14 日后标的续跌 −4.3%，成功将当月回撤锁在 −4.9% 内。" },
+            { date: "2026-05-09", choice: "明确观望（等缩量确认）", outcome: "第 9 个交易日重回安全线，期间最大浮亏 −6.1%。" },
+            { date: "2026-02-21", choice: "按规则减仓 25%", outcome: "避开随后 −3.5% 二次下探，2 周后按窗口规则接回。" }
+          ],
+          mode: "jump",
+          primaryAction: "去调仓并记录 ↗",
+          targetPage: "策略 B · 持仓与调仓记录页",
+          targetSub: "已自动定位至策略 B 仓位风控面板，保存调仓记录后自动消解工作台待办",
+          spokeActions: ["按规则减仓 20%", "按规则减仓 30%", "切换防御仓位"],
+          followUpTemplate: "派生窗口捕捉：回撤修复至 −3.5% 以内或破 −5.0% 时唤醒（14 天有效）"
+        },
+        {
+          id: "trig-p1",
+          typeLabel: "窗口捕捉",
+          pillClass: "tt-pill--p1",
+          icon: "◆",
+          title: "观察标的「蓝筹样本 A」进入预设击球区",
+          time: "11-30 同步",
+          channelLabel: "微信",
+          channelIcon: "●",
+          channelTip: "已勾选重点盯防，随 18:30 摘要归并提醒。",
+          current: "PE 11.4x",
+          currentDanger: false,
+          rule: "/ 击球线 ≤ 12.0x",
+          gap: "· 低于 5.0%",
+          quoteTag: "当初原话",
+          quote: "股息率超 4.8% 且估值落入近 5 年 15% 分位以下，分 2 批建底仓，切忌临场胆怯。",
+          historyStat: "历史同类 4 次 · 出手 3 / 观望 1 · 1年后均值 +18.2%",
+          historyRecords: [
+            { date: "2026-04-18", choice: "按计划买入首批 50%", outcome: "6 个月上涨 +16.4%，期间最大浮亏 −2.8%。" },
+            { date: "2025-11-06", choice: "因大盘恐慌放弃出手", outcome: "3 周后反弹 +14%，此后 8 个月未再给到击球价。" }
+          ],
+          mode: "jump",
+          primaryAction: "去建仓并记录 ↗",
+          targetPage: "蓝筹样本 A · 标的详情与交易记录页",
+          targetSub: "已带入击球区估值与当初埋伏理由，录入建仓记录后自动消解待办",
+          spokeActions: ["按计划买入首批 50%", "小仓位试探 25%", "调整目标估值线"],
+          followUpTemplate: "派生窗口捕捉：等站回 20 日线回踩确认再唤醒（14 天有效）"
+        },
+        {
+          id: "trig-review",
+          typeLabel: "契约重审",
+          pillClass: "tt-pill--review",
+          icon: "◷",
+          title: "14 天前「暂缓止盈消费样本 C」到期回访",
+          time: "11-30 到期",
+          channelLabel: "静默",
+          channelIcon: "○",
+          channelTip: "当前规则中心将契约重审设为站内队列，不推送微信。",
+          current: "+19.6%",
+          currentDanger: false,
+          rule: "/ 14天前 +16.2%",
+          gap: "· 期间 +3.4%",
+          quoteTag: "11-16 观望原话",
+          quote: "动量未走弱，先多拿 14 天看季度数据；若增速不及预期即执行分批止盈。",
+          historyStat: "近半年重审 5 次 · 按约执行 4 / 续持 1",
+          historyRecords: [
+            { date: "2026-09-20", choice: "核对原话后按约止盈半仓", outcome: "锁定 +21% 收益，随后标的回吐 −8%。" },
+            { date: "2026-07-05", choice: "核心假设强化，解除预警", outcome: "继续持有并上调止盈防线。" }
+          ],
+          mode: "inline",
+          primaryAction: "确认维持并消解",
+          targetPage: "消费样本 C · 持仓复盘页",
+          targetSub: "如需执行止盈请前往录入交易记录",
+          spokeActions: ["分批止盈 50%"],
+          followUpTemplate: "派生窗口捕捉：改盯跌破趋势止盈线 −4% 时唤醒（21 天有效）"
+        },
+        {
+          id: "trig-p2",
+          typeLabel: "状态失衡",
+          pillClass: "tt-pill--p2",
+          icon: "●",
+          title: "权益与固收配比偏离目标中枢 +5.4%",
+          time: "11-30 同步",
+          channelLabel: "静默",
+          channelIcon: "○",
+          channelTip: "状态失衡属温水漂移，默认静默不推微信，进工作台顺手校准即可。",
+          current: "75.4%",
+          currentDanger: false,
+          rule: "/ 目标 70%（±5%）",
+          gap: "· 偏离 +5.4%",
+          quoteTag: "校准建议",
+          quote: "可用下月新增资金优先补入固收端平滑回归，无需频繁卖出调仓。",
+          historyStat: "历史再平衡 2 次 · 均用新增资金补齐 · 0 交易损耗",
+          historyRecords: [
+            { date: "2026-06-30", choice: "用新增储蓄补齐固收端", outcome: "2 周内配比回归 70.6%。" }
+          ],
+          mode: "jump",
+          primaryAction: "去再平衡并记录 ↗",
+          targetPage: "资产配比 · 再平衡计划页",
+          targetSub: "已自动计算当前偏离与建议补入金额，确认方案后自动消解待办",
+          spokeActions: ["用下月新增资金补固收端", "卖出 5% 权益划转固收"],
+          followUpTemplate: "派生窗口捕捉：权益占比继续漂移超 78% 时升级提醒（30 天有效）"
+        },
+        {
+          id: "trig-extra-1",
+          typeLabel: "窗口捕捉",
+          pillClass: "tt-pill--p1",
+          icon: "◆",
+          title: "红利指数股息率突破 5.5% 加码线",
+          time: "11-30 同步",
+          channelLabel: "静默",
+          channelIcon: "○",
+          channelTip: "普通窗口捕捉未勾选重点盯防，仅站内展示。",
+          current: "5.58%",
+          currentDanger: false,
+          rule: "/ 观察线 ≥ 5.50%",
+          gap: "· 超 +0.08%",
+          quoteTag: "当初原话",
+          quote: "股息率突破 5.5% 时将本月定投系数从 1.0x 上调至 1.2x。",
+          historyStat: "历史同类 3 次 · 加码 3 / 观望 0 · 年息均增 +¥2,100",
+          historyRecords: [
+            { date: "2026-01-19", choice: "上调定投系数至 1.2x", outcome: "年度预期被动收入增厚 +¥2,400。" }
+          ],
+          mode: "jump",
+          primaryAction: "去调整定投 ↗",
+          targetPage: "红利压舱 · 定投计划页",
+          targetSub: "已定位定投系数设置项，保存后自动消解工作台待办",
+          spokeActions: ["本月定投系数上调至 1.2x", "追加单笔补仓"],
+          followUpTemplate: "派生窗口捕捉：股息率破 6.0% 时二次唤醒（30 天有效）"
+        },
+        {
+          id: "trig-extra-2",
+          typeLabel: "状态失衡",
+          pillClass: "tt-pill--p2",
+          icon: "●",
+          title: "单行业敞口略超 25% 舒适上限",
+          time: "11-29 同步",
+          channelLabel: "静默",
+          channelIcon: "○",
+          channelTip: "状态失衡默认静默不推微信。",
+          current: "26.3%",
+          currentDanger: false,
+          rule: "/ 上限 25.0%",
+          gap: "· 超 +1.3%",
+          quoteTag: "规则提示",
+          quote: "近期暂停同方向继续加仓，随新增资金自然稀释回 25% 以内。",
+          historyStat: "历史同类 2 次 · 冻结加仓 2 · 均在 1 月内回落",
+          historyRecords: [
+            { date: "2026-03-15", choice: "暂停该方向加仓 1 个月", outcome: "自然稀释回 23.8%。" }
+          ],
+          mode: "inline",
+          primaryAction: "确认冻结加仓",
+          targetPage: "行业敞口分布页",
+          targetSub: "查看各行业权重明细",
+          spokeActions: ["冻结该行业加仓 30 天"],
+          followUpTemplate: "派生窗口捕捉：占比突破 28% 时升级为防线守卫（30 天有效）"
+        },
+        {
+          id: "trig-extra-3",
+          typeLabel: "契约重审",
+          pillClass: "tt-pill--review",
+          icon: "◷",
+          title: "季度「观察单瘦身」节点到期",
+          time: "11-28 到期",
+          channelLabel: "静默",
+          channelIcon: "○",
+          channelTip: "站内队列展示，不打扰。",
+          current: "14 只",
+          currentDanger: false,
+          rule: "/ 上限 ≤ 10 只",
+          gap: "· 待精简 4 只",
+          quoteTag: "当初约定",
+          quote: "定期剔除基本面逻辑失效的旧标的，保持单只标的研究深度。",
+          historyStat: "历史同类 3 次 · 精简 3 · 平均维持 9 只",
+          historyRecords: [
+            { date: "2026-08-30", choice: "剔除 3 只弱逻辑标的", outcome: "观察单保持 9 只。" }
+          ],
+          mode: "jump",
+          primaryAction: "去清理观察单 ↗",
+          targetPage: "观察单管理页",
+          targetSub: "勾选并移出弱逻辑标的，保存后自动消解待办",
+          spokeActions: ["移出 4 只已失效标的", "仅移出 2 只、其余延期观察"],
+          followUpTemplate: "派生窗口捕捉：观察单再次超过 12 只时提醒（60 天有效）"
+        }
+      ];
+
+      /* Views */
+      const wbView = document.getElementById('view-workbench');
+      const spokeView = document.getElementById('view-spoke');
+
+      /* Workbench DOM */
+      const presetBtns = document.querySelectorAll('button[data-preset]');
+      const trigNode = document.getElementById('wb-node-trigger');
+      const routNode = document.getElementById('wb-node-routine');
+      const seamSwapBtn = document.getElementById('wb-seam-swap');
+      const seamIcon = document.getElementById('wb-seam-icon');
+      const seamTip = document.getElementById('wb-seam-tip');
+
+      const activeView = document.getElementById('tt-active-view');
+      const subView = document.getElementById('tt-sub-view');
+      const calmView = document.getElementById('tt-calm-view');
+      const inspectView = document.getElementById('tt-inspect-view');
+      const focusCard = document.getElementById('tt-focus-card');
+      const queueWrap = document.getElementById('tt-queue-wrap');
+
+      const logBtns = [
+        document.getElementById('tt-open-log-active'),
+        document.getElementById('tt-open-log-sub'),
+        document.getElementById('tt-open-log-calm')
+      ];
+
+      const countPill = document.getElementById('tt-count-pill');
+      const typePill = document.getElementById('tt-type-pill');
+      const chanEl = document.getElementById('tt-channel');
+      const chanTip = document.getElementById('tt-channel-tip');
+      const timeEl = document.getElementById('tt-time');
+      const titleEl = document.getElementById('tt-title');
+      const curEl = document.getElementById('tt-cur');
+      const ruleEl = document.getElementById('tt-rule');
+      const gapEl = document.getElementById('tt-gap');
+      const quoteTagEl = document.getElementById('tt-quote-tag');
+      const rationaleEl = document.getElementById('tt-rationale');
+      const historyEl = document.getElementById('tt-history');
+      const openHistBtn = document.getElementById('tt-open-hist');
+      const primaryBtn = document.getElementById('tt-btn-primary');
+      const deferBtn = document.getElementById('tt-btn-defer');
+      const ruleJumpBtn = document.getElementById('tt-btn-rule');
+
+      const qlistEl = document.getElementById('tt-qlist');
+      const qcapEl = document.getElementById('tt-qcap');
+      const qcapTextEl = document.getElementById('tt-qcap-text');
+      const openAllQBtn = document.getElementById('tt-open-allq');
+
+      const subCountEl = document.getElementById('tt-sub-count');
+      const subTitleEl = document.getElementById('tt-sub-title');
+      const subMetaEl = document.getElementById('tt-sub-meta');
+      const calmDesc = document.getElementById('tt-calm-desc');
+
+      const rtBadge = document.getElementById('rt-badge');
+      const rtHeroList = document.getElementById('rt-hero-list');
+      const rtSubPreview = document.getElementById('rt-sub-preview');
+
+      /* Spoke Page DOM */
+      const spokeBar = document.getElementById('spoke-bar');
+      const spokeBackBtn = document.getElementById('spoke-back-btn');
+      const spokeBarText = document.getElementById('spoke-bar-text');
+      const spokeBarActions = document.getElementById('spoke-bar-actions');
+      const spokeReturnPrimary = document.getElementById('spoke-return-primary');
+      const spokeStayBtn = document.getElementById('spoke-stay-btn');
+      const spokePageTitle = document.getElementById('spoke-page-title');
+      const spokePageSub = document.getElementById('spoke-page-sub');
+      const spokeTypePill = document.getElementById('spoke-type-pill');
+      const spokeCtxLine = document.getElementById('spoke-ctx-line');
+      const spokeCtxQuote = document.getElementById('spoke-ctx-quote');
+      const spokeActionChips = document.getElementById('spoke-action-chips');
+      const spokeNoteInput = document.getElementById('spoke-note-input');
+      const spokeStatusHint = document.getElementById('spoke-status-hint');
+      const spokeSubmitBtn = document.getElementById('spoke-submit-btn');
+
+      /* Defer modal refs */
+      const dfMask = document.getElementById('df-modal-mask');
+      const dfSub = document.getElementById('df-modal-sub');
+      const dfClose = document.getElementById('df-modal-close');
+      const dfCancel = document.getElementById('df-cancel-btn');
+      const dfConfirm = document.getElementById('df-confirm-btn');
+      const dfReasonChips = document.querySelectorAll('#df-reason-chips .df-chip');
+      const dfExitBtns = document.querySelectorAll('.df-exit');
+      const dfTimerOpt = document.getElementById('df-timer-opt');
+      const dfCondOpt = document.getElementById('df-cond-opt');
+      const dfCondPreview = document.getElementById('df-cond-preview');
+      const dfDayChips = document.querySelectorAll('#df-timer-opt .df-chip');
+      const dfNoteInput = document.getElementById('df-note-input');
+
+      /* Info / Log modal refs */
+      const infoMask = document.getElementById('info-modal-mask');
+      const infoTitle = document.getElementById('info-modal-title');
+      const infoSub = document.getElementById('info-modal-sub');
+      const infoBody = document.getElementById('info-modal-body');
+      const infoClose = document.getElementById('info-modal-close');
+
+      const toastEl = document.getElementById('tt-toast');
+      const toastText = document.getElementById('tt-toast-text');
+      const toastUndo = document.getElementById('tt-toast-undo');
+
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      /* State */
+      let items = [];
+      let focusedId = null;
+      let opLogs = []; // { logId, item, timeStr, kind: 'record'|'defer'|'inline', summary, detail, undone: false }
+      let lastLogId = null;
+      let mainSlotOwner = 'trigger';
+      let animToken = 0;
+      let seamTurns = 0;
+      let toastTimer = null;
+      let inspectTimer = null;
+      let pendingHandoffOnReturn = false;
+
+      let spokeState = {
+        item: null,
+        selectedAction: '',
+        saved: false
+      };
+
+      let deferState = {
+        reason: '等待二次确认 / 回踩',
+        exit: 'timer',
+        days: '14 天后'
+      };
+
+      function nowTimeStr() {
+        const d = new Date();
+        const pad = (n) => (n < 10 ? '0' + n : '' + n);
+        return '今日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+      }
+
+      function updateLogButtonLabels() {
+        const activeCount = opLogs.filter((l) => !l.undone).length;
+        const text = activeCount > 0 ? '操作日志 (' + activeCount + ') ▸' : '操作日志 ▸';
+        logBtns.forEach((b) => {
+          b.textContent = text;
+        });
+      }
+
+      function getSeamCenter() {
+        const hr = seamSwapBtn.getBoundingClientRect();
+        if (hr.width > 0 && hr.height > 0) {
+          return { x: hr.left + hr.width / 2, y: hr.top + hr.height / 2 };
+        }
+        const rA = trigNode.getBoundingClientRect();
+        const rB = routNode.getBoundingClientRect();
+        return {
+          x: ((rA.left + rA.width / 2) + (rB.left + rB.width / 2)) / 2,
+          y: ((rA.top + rA.height / 2) + (rB.top + rB.height / 2)) / 2
+        };
+      }
+
+      function convergeSwapAnimate(applyDomChange) {
+        if (reducedMotion) {
+          applyDomChange();
+          return;
+        }
+        const token = ++animToken;
+        const nodes = [trigNode, routNode];
+
+        seamTurns += 1;
+        seamIcon.style.transform = 'rotate(' + (seamTurns * 180) + 'deg)';
+
+        nodes.forEach((el) => {
+          el.style.transition = 'none';
+          el.style.transform = '';
+          el.style.opacity = '';
+        });
+
+        const hub = getSeamCenter();
+
+        nodes.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const dx = (hub.x - (r.left + r.width / 2)) * 0.34;
+          const dy = (hub.y - (r.top + r.height / 2)) * 0.34;
+          el.style.transformOrigin = 'center center';
+          el.style.transition = 'transform 260ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease-in';
+          el.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(0.93)';
+          el.style.opacity = '0.14';
+        });
+
+        window.setTimeout(() => {
+          if (token !== animToken) return;
+          applyDomChange();
+
+          const nextHub = getSeamCenter();
+          const nextRects = nodes.map((el) => el.getBoundingClientRect());
+
+          nodes.forEach((el, i) => {
+            const r = nextRects[i];
+            const dx = (nextHub.x - (r.left + r.width / 2)) * 0.3;
+            const dy = (nextHub.y - (r.top + r.height / 2)) * 0.3;
+            el.style.transition = 'none';
+            el.style.transformOrigin = 'center center';
+            el.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(0.93)';
+            el.style.opacity = '0.14';
+          });
+
+          trigNode.getBoundingClientRect();
+
+          nodes.forEach((el) => {
+            const isHero = el.classList.contains('wb-slot-main');
+            const delay = isHero ? '0ms' : '70ms';
+            el.style.transition =
+              'transform 420ms cubic-bezier(0.16, 1, 0.3, 1) ' + delay +
+              ', opacity 340ms ease-out ' + delay;
+            el.style.transform = 'translate(0, 0) scale(1)';
+            el.style.opacity = '1';
+          });
+
+          window.setTimeout(() => {
+            if (token !== animToken) return;
+            nodes.forEach((el) => {
+              el.style.transition = '';
+              el.style.transformOrigin = '';
+              el.style.transform = '';
+              el.style.opacity = '';
+            });
+          }, 520);
+        }, 270);
+      }
+
+      function showToast(msg, canUndo) {
+        if (toastTimer) window.clearTimeout(toastTimer);
+        toastText.textContent = msg;
+        toastUndo.hidden = !canUndo;
+        toastEl.hidden = false;
+        toastTimer = window.setTimeout(() => {
+          toastEl.hidden = true;
+        }, 6500);
+      }
+
+      function applySlotLayout(owner, animate, onSwapped) {
+        const update = () => {
+          mainSlotOwner = owner;
+          const trigIsMain = owner === 'trigger';
+          const isZero = items.length === 0;
+
+          if (trigIsMain) {
+            trigNode.className = isZero ? 'wb-card wb-card--calm-sub wb-slot-main' : 'wb-card wb-slot-main';
+            routNode.className = 'wb-card wb-slot-sub';
+            rtBadge.textContent = '本周 3 项';
+            rtBadge.className = 'tt-pill';
+            rtHeroList.hidden = true;
+            rtSubPreview.hidden = false;
+            seamTip.textContent = '对调主次位 · 切「定期待办」至主位';
+          } else {
+            trigNode.className = isZero ? 'wb-card wb-card--calm-sub wb-slot-sub' : 'wb-card wb-slot-sub';
+            routNode.className = 'wb-card wb-slot-main';
+            rtBadge.textContent = '本周 3 项';
+            rtBadge.className = 'tt-pill tt-pill--p1';
+            rtHeroList.hidden = false;
+            rtSubPreview.hidden = true;
+            seamTip.textContent = '对调主次位 · 切「触发待办」至主位';
+          }
+
+          if (typeof onSwapped === 'function') onSwapped();
+        };
+
+        if (animate && owner !== mainSlotOwner) {
+          convergeSwapAnimate(update);
+        } else {
+          update();
+        }
+      }
+
+      function renderTriggerContent(inspectMode) {
+        updateLogButtonLabels();
+
+        if (inspectMode) {
+          activeView.hidden = false;
+          subView.hidden = true;
+          calmView.hidden = true;
+          inspectView.hidden = false;
+          focusCard.hidden = true;
+          queueWrap.hidden = true;
+          countPill.textContent = '巡检中';
+          countPill.className = 'tt-pill tt-pill--ok';
+          return;
+        }
+
+        inspectView.hidden = true;
+
+        if (items.length === 0) {
+          activeView.hidden = true;
+          subView.hidden = true;
+          calmView.hidden = false;
+          const doneCount = opLogs.filter((l) => !l.undone).length;
+          calmDesc.textContent = doneCount > 0
+            ? '本轮 ' + doneCount + ' 条触发待办已全部消解，微信通道恢复静默。'
+            : '微信通道保持静默，无需应急介入。';
+          return;
+        }
+
+        let curItem = items.find((it) => it.id === focusedId) || items[0];
+        focusedId = curItem.id;
+
+        if (mainSlotOwner === 'routine') {
+          activeView.hidden = true;
+          calmView.hidden = true;
+          subView.hidden = false;
+          subCountEl.textContent = '待处理 ' + items.length + ' 条';
+          subCountEl.className = curItem.pillClass === 'tt-pill--p0' ? 'tt-pill tt-pill--p0' : 'tt-pill tt-pill--p1';
+          subTitleEl.textContent = '[' + curItem.typeLabel + '] ' + curItem.title;
+          subMetaEl.textContent = curItem.current + ' ' + curItem.rule + ' ' + curItem.gap;
+          return;
+        }
+
+        activeView.hidden = false;
+        subView.hidden = true;
+        calmView.hidden = true;
+        focusCard.hidden = false;
+
+        countPill.textContent = '待处理 ' + items.length + ' 条';
+        countPill.className = curItem.pillClass === 'tt-pill--p0' ? 'tt-pill tt-pill--p0' : 'tt-pill tt-pill--p1';
+
+        typePill.className = 'tt-pill ' + curItem.pillClass;
+        typePill.innerHTML = '<span class="tt-ic" aria-hidden="true">' + curItem.icon + '</span><span>' + curItem.typeLabel + '</span>';
+        chanEl.innerHTML = '<span class="tt-ic" aria-hidden="true">' + curItem.channelIcon + '</span><span>' + curItem.channelLabel + '</span>';
+        chanTip.textContent = curItem.channelTip;
+        timeEl.textContent = curItem.time;
+        titleEl.textContent = curItem.title;
+
+        curEl.textContent = curItem.current;
+        curEl.className = curItem.currentDanger ? 'tt-data-now tt-data-now--danger' : 'tt-data-now';
+        ruleEl.textContent = curItem.rule;
+        gapEl.textContent = curItem.gap;
+        quoteTagEl.textContent = curItem.quoteTag;
+        rationaleEl.textContent = curItem.quote;
+        historyEl.textContent = curItem.historyStat;
+        openHistBtn.textContent = '明细 (' + curItem.historyRecords.length + ') ▸';
+        primaryBtn.textContent = curItem.primaryAction;
+
+        const rest = items.filter((it) => it.id !== curItem.id);
+        if (rest.length === 0) {
+          queueWrap.hidden = true;
+        } else {
+          queueWrap.hidden = false;
+          const MAX_SHOW = 2;
+          const visible = rest.slice(0, MAX_SHOW);
+          const hiddenCount = rest.length - visible.length;
+
+          qlistEl.innerHTML = '';
+          visible.forEach((it) => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'tt-qrow';
+            row.innerHTML =
+              '<span class="tt-qrow__left">' +
+                '<span class="tt-pill ' + it.pillClass + '">' + it.typeLabel + '</span>' +
+                '<span class="tt-qrow__title">' + it.title + '</span>' +
+              '</span>' +
+              '<span class="tt-qrow__gap">' + it.current + '</span>';
+            row.addEventListener('click', () => {
+              focusedId = it.id;
+              renderTriggerContent(false);
+            });
+            qlistEl.appendChild(row);
+          });
+
+          if (hiddenCount > 0) {
+            qcapEl.hidden = false;
+            qcapTextEl.textContent = '其余 ' + hiddenCount + ' 项按优先级排队';
+          } else {
+            qcapEl.hidden = true;
+          }
+        }
+      }
+
+      /* 消解核心（原地或专题页联动共用） */
+      function resolveItemById(targetId, kind, summary, detail, fromSpokePage) {
+        const idx = items.findIndex((it) => it.id === targetId);
+        if (idx === -1) return null;
+        const removed = items.splice(idx, 1)[0];
+
+        const logId = 'log-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6);
+        opLogs.unshift({
+          logId: logId,
+          item: removed,
+          index: idx,
+          timeStr: nowTimeStr(),
+          kind: kind,
+          summary: summary,
+          detail: detail,
+          undone: false
+        });
+        lastLogId = logId;
+
+        if (items.length > 0) {
+          focusedId = items[0].id;
+        } else {
+          focusedId = null;
+        }
+
+        if (fromSpokePage) {
+          if (items.length === 0) pendingHandoffOnReturn = true;
+          updateLogButtonLabels();
+          return logId;
+        }
+
+        if (items.length === 0) {
+          renderTriggerContent(false);
+          window.setTimeout(() => {
+            applySlotLayout('routine', true, () => renderTriggerContent(false));
+            showToast(summary + ' · 全部清零，已切至「定期待办」', true);
+          }, 160);
+        } else {
+          renderTriggerContent(false);
+          showToast(summary + '（还剩 ' + items.length + ' 条）', true);
+        }
+        return logId;
+      }
+
+      /* 撤销指定操作日志（既支持 Toast 撤销，也支持日志弹窗内随时反悔） */
+      function undoLogEntry(logId) {
+        const entry = opLogs.find((l) => l.logId === logId && !l.undone);
+        if (!entry) return;
+        entry.undone = true;
+
+        const wasZero = items.length === 0;
+        const exists = items.some((it) => it.id === entry.item.id);
+        if (!exists) {
+          items.splice(Math.min(entry.index, items.length), 0, entry.item);
+        }
+        focusedId = entry.item.id;
+        toastEl.hidden = true;
+
+        if (wasZero && mainSlotOwner === 'routine') {
+          applySlotLayout('trigger', true, () => renderTriggerContent(false));
+        } else {
+          renderTriggerContent(false);
+        }
+
+        if (!infoMask.hidden) {
+          openLogModal();
+        }
+        showToast('已撤销操作，待办已恢复至队列', false);
+      }
+
+      /* 模拟跳往专题页 */
+      function openSpokePage(item) {
+        spokeState.item = item;
+        spokeState.selectedAction = item.spokeActions[0];
+        spokeState.saved = false;
+
+        spokeBar.className = 'spoke-bar';
+        spokeBackBtn.hidden = false;
+        spokeBarActions.hidden = true;
+        spokeBarText.textContent = '正在处理工作台待办：' + item.title + '（工作台共 ' + items.length + ' 条）';
+
+        spokePageTitle.textContent = item.targetPage;
+        spokePageSub.textContent = item.targetSub;
+        spokeTypePill.className = 'tt-pill ' + item.pillClass;
+        spokeTypePill.innerHTML = '<span class="tt-ic" aria-hidden="true">' + item.icon + '</span><span>' + item.typeLabel + '</span>';
+        spokeCtxLine.textContent = '触发依据：' + item.current + ' ' + item.rule + ' ' + item.gap;
+        spokeCtxQuote.textContent = item.quoteTag + '：' + item.quote;
+
+        spokeActionChips.innerHTML = '';
+        item.spokeActions.forEach((act) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'df-chip';
+          btn.textContent = act;
+          btn.setAttribute('aria-pressed', act === spokeState.selectedAction ? 'true' : 'false');
+          btn.addEventListener('click', () => {
+            spokeState.selectedAction = act;
+            spokeActionChips.querySelectorAll('.df-chip').forEach((c) => {
+              c.setAttribute('aria-pressed', c.textContent === act ? 'true' : 'false');
+            });
+          });
+          spokeActionChips.appendChild(btn);
+        });
+
+        spokeNoteInput.value = '';
+        spokeSubmitBtn.disabled = false;
+        spokeSubmitBtn.textContent = '保存记录并消解待办';
+        spokeStatusHint.textContent = '提交业务记录后，系统自动消解对应的工作台触发待办，无需重复打勾。';
+
+        wbView.hidden = true;
+        spokeView.hidden = false;
+      }
+
+      function returnToWorkbench() {
+        spokeView.hidden = true;
+        wbView.hidden = false;
+
+        if (pendingHandoffOnReturn && items.length === 0) {
+          pendingHandoffOnReturn = false;
+          // 落地工作台瞬间播放 760ms 收束交棒动画，形成完整仪式感
+          applySlotLayout('trigger', false, () => renderTriggerContent(false));
+          window.setTimeout(() => {
+            applySlotLayout('routine', true, () => renderTriggerContent(false));
+            showToast('业务记录已归档，全部触发待办清零，已切至「定期待办」', true);
+          }, 220);
+        } else {
+          renderTriggerContent(false);
+        }
+      }
+
+      /* 观望轻弹窗 */
+      function syncDeferModal(item) {
+        dfReasonChips.forEach((c) => {
+          c.setAttribute('aria-pressed', c.getAttribute('data-reason') === deferState.reason ? 'true' : 'false');
+        });
+        dfExitBtns.forEach((b) => {
+          b.setAttribute('aria-pressed', b.getAttribute('data-exit') === deferState.exit ? 'true' : 'false');
+        });
+        dfDayChips.forEach((c) => {
+          c.setAttribute('aria-pressed', c.getAttribute('data-days') === deferState.days ? 'true' : 'false');
+        });
+        dfTimerOpt.hidden = deferState.exit !== 'timer';
+        dfCondOpt.hidden = deferState.exit !== 'condition';
+        if (item) {
+          dfSub.textContent = '[' + item.typeLabel + '] ' + item.title;
+          dfCondPreview.textContent = item.followUpTemplate;
+        }
+      }
+
+      function openDeferModal() {
+        const cur = items.find((it) => it.id === focusedId);
+        if (!cur) return;
+        dfNoteInput.value = '';
+        syncDeferModal(cur);
+        dfMask.hidden = false;
+      }
+
+      function closeDeferModal() {
+        dfMask.hidden = true;
+      }
+
+      function openInfoModal(title, sub, html) {
+        infoTitle.textContent = title;
+        infoSub.textContent = sub;
+        infoBody.innerHTML = html;
+        infoMask.hidden = false;
+      }
+
+      function closeInfoModal() {
+        infoMask.hidden = true;
+      }
+
+      /* 操作日志与取消操作弹窗 */
+      function openLogModal() {
+        if (opLogs.length === 0) {
+          openInfoModal(
+            '触发待办 · 操作日志',
+            '记录每次执行、观望或撤销的完整留痕',
+            '<div class="hist-row"><p class="hist-row__outcome">本轮暂无已处理记录。处理或观望任意待办后，将在此留存具体动作并支持撤销。</p></div>'
+          );
+          return;
+        }
+
+        const html = opLogs.map((l) => {
+          const badge = l.undone
+            ? '<span class="tt-pill">已撤销</span>'
+            : (l.kind === 'record'
+              ? '<span class="tt-pill tt-pill--ok">已记业务</span>'
+              : '<span class="tt-pill">已消解</span>');
+
+          const undoControl = l.undone
+            ? '<span>已恢复至待办队列</span>'
+            : (l.kind === 'record'
+              ? '<span>已关联专题页业务记录（撤销时需同步核对账务）</span><button type="button" class="btn" data-undo-log="' + l.logId + '">撤销并恢复待办</button>'
+              : '<span>纯状态消解，可随时一键撤回</span><button type="button" class="btn" data-undo-log="' + l.logId + '">撤销消解</button>');
+
+          return (
+            '<div class="hist-row">' +
+              '<div class="hist-row__top">' +
+                '<span class="hist-row__choice">[' + l.item.typeLabel + '] ' + l.item.title + '</span>' +
+                '<span class="hist-row__date">' + l.timeStr + ' ' + badge + '</span>' +
+              '</div>' +
+              '<p class="hist-row__outcome"><strong>' + l.summary + '</strong> · ' + l.detail + '</p>' +
+              '<div class="hist-row__foot">' + undoControl + '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        openInfoModal(
+          '触发待办 · 操作日志',
+          '查看本次所有处理与观望详情，支持随时撤销恢复至待办队列',
+          html
+        );
+
+        infoBody.querySelectorAll('button[data-undo-log]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            undoLogEntry(btn.getAttribute('data-undo-log'));
+          });
+        });
+      }
+
+      function loadPreset(name) {
+        if (inspectTimer) window.clearTimeout(inspectTimer);
+        closeDeferModal();
+        closeInfoModal();
+        spokeView.hidden = true;
+        wbView.hidden = false;
+        pendingHandoffOnReturn = false;
+        opLogs = [];
+        lastLogId = null;
+        toastEl.hidden = true;
+
+        presetBtns.forEach((b) => {
+          b.setAttribute('aria-pressed', b.getAttribute('data-preset') === name ? 'true' : 'false');
+        });
+
+        if (name === 'four') {
+          items = SAMPLE_ITEMS.slice(0, 4).map((x) => Object.assign({}, x));
+          focusedId = items[0].id;
+          applySlotLayout('trigger', mainSlotOwner !== 'trigger', () => renderTriggerContent(false));
+        } else if (name === 'last1') {
+          items = [Object.assign({}, SAMPLE_ITEMS[0])];
+          focusedId = items[0].id;
+          applySlotLayout('trigger', mainSlotOwner !== 'trigger', () => renderTriggerContent(false));
+        } else if (name === 'overload') {
+          items = SAMPLE_ITEMS.map((x) => Object.assign({}, x));
+          focusedId = items[0].id;
+          applySlotLayout('trigger', mainSlotOwner !== 'trigger', () => renderTriggerContent(false));
+        } else if (name === 'firstCalm') {
+          items = [];
+          focusedId = null;
+          applySlotLayout('trigger', false, () => renderTriggerContent(true));
+          inspectTimer = window.setTimeout(() => {
+            applySlotLayout('routine', true, () => renderTriggerContent(false));
+          }, 820);
+        }
+      }
+
+      /* Events */
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => loadPreset(btn.getAttribute('data-preset')));
+      });
+
+      seamSwapBtn.addEventListener('click', () => {
+        const nextOwner = mainSlotOwner === 'trigger' ? 'routine' : 'trigger';
+        applySlotLayout(nextOwner, true, () => renderTriggerContent(false));
+      });
+
+      primaryBtn.addEventListener('click', () => {
+        const cur = items.find((it) => it.id === focusedId);
+        if (!cur) return;
+        if (cur.mode === 'jump') {
+          openSpokePage(cur);
+        } else {
+          resolveItemById(cur.id, 'inline', cur.primaryAction, '原地确认维持现状，无新增交易记录', false);
+        }
+      });
+
+      spokeBackBtn.addEventListener('click', returnToWorkbench);
+      spokeReturnPrimary.addEventListener('click', returnToWorkbench);
+      spokeStayBtn.addEventListener('click', () => {
+        spokeBarActions.hidden = true;
+        spokeBackBtn.hidden = false;
+        spokeBarText.textContent = '记录已保存并同步消解待办，随时可点左侧返回工作台';
+      });
+
+      spokeSubmitBtn.addEventListener('click', () => {
+        if (!spokeState.item || spokeState.saved) return;
+        spokeState.saved = true;
+        const note = spokeNoteInput.value.trim() || '按既定规则执行并完成归档';
+        resolveItemById(
+          spokeState.item.id,
+          'record',
+          spokeState.selectedAction,
+          '专题页「' + spokeState.item.targetPage + '」· 备注：' + note,
+          true
+        );
+
+        spokeSubmitBtn.disabled = true;
+        spokeSubmitBtn.textContent = '✓ 已保存并消解';
+        spokeStatusHint.textContent = '业务记录与待办日志已同步写入。';
+        spokeBar.className = 'spoke-bar spoke-bar--done';
+        spokeBackBtn.hidden = true;
+        spokeBarActions.hidden = false;
+
+        if (items.length === 0) {
+          spokeBarText.textContent = '✓ 已保存记录 · 工作台全部触发待办已清零';
+          spokeReturnPrimary.textContent = '返回工作台 ←';
+        } else {
+          spokeBarText.textContent = '✓ 已保存记录并消解该待办';
+          spokeReturnPrimary.textContent = '返回工作台继续处理（剩 ' + items.length + ' 条）←';
+        }
+      });
+
+      deferBtn.addEventListener('click', openDeferModal);
+      dfClose.addEventListener('click', closeDeferModal);
+      dfCancel.addEventListener('click', closeDeferModal);
+      dfMask.addEventListener('click', (e) => {
+        if (e.target === dfMask) closeDeferModal();
+      });
+
+      dfReasonChips.forEach((c) => {
+        c.addEventListener('click', () => {
+          deferState.reason = c.getAttribute('data-reason');
+          syncDeferModal(items.find((it) => it.id === focusedId));
+        });
+      });
+
+      dfExitBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          deferState.exit = b.getAttribute('data-exit');
+          syncDeferModal(items.find((it) => it.id === focusedId));
+        });
+      });
+
+      dfDayChips.forEach((c) => {
+        c.addEventListener('click', () => {
+          deferState.days = c.getAttribute('data-days');
+          syncDeferModal(items.find((it) => it.id === focusedId));
+        });
+      });
+
+      dfConfirm.addEventListener('click', () => {
+        const cur = items.find((it) => it.id === focusedId);
+        if (!cur) return;
+        const note = dfNoteInput.value.trim() || deferState.reason;
+        closeDeferModal();
+        if (deferState.exit === 'timer') {
+          resolveItemById(cur.id, 'defer', '明确观望 · ' + deferState.days + '转契约重审', '理由：' + note, false);
+        } else if (deferState.exit === 'condition') {
+          resolveItemById(cur.id, 'defer', '明确观望 · 派生窗口捕捉新条件', '继承理由：' + note, false);
+        } else {
+          resolveItemById(cur.id, 'defer', '本轮忽略（条件解除前不提示）', '理由：' + note, false);
+        }
+      });
+
+      logBtns.forEach((b) => b.addEventListener('click', openLogModal));
+
+      ruleJumpBtn.addEventListener('click', () => {
+        const cur = items.find((it) => it.id === focusedId);
+        if (!cur) return;
+        openInfoModal(
+          '规则与提醒中心 ↗',
+          '所有触发规则、定期待办周期与微信策略统一收口于全站设置中心',
+          '<div class="hist-row">' +
+            '<div class="hist-row__top"><span class="hist-row__choice">' + cur.title + '</span><span class="hist-row__date">' + cur.typeLabel + '</span></div>' +
+            '<p class="hist-row__outcome">当前规则 ' + cur.rule + ' · 微信通道：' + cur.channelTip + '</p>' +
+          '</div>'
+        );
+      });
+
+      openHistBtn.addEventListener('click', () => {
+        const cur = items.find((it) => it.id === focusedId);
+        if (!cur) return;
+        const rows = cur.historyRecords.map((r) =>
+          '<div class="hist-row">' +
+            '<div class="hist-row__top"><span class="hist-row__choice">' + r.choice + '</span><span class="hist-row__date">' + r.date + '</span></div>' +
+            '<p class="hist-row__outcome">' + r.outcome + '</p>' +
+          '</div>'
+        ).join('');
+        openInfoModal('历史同类选择与结果明细', cur.title + ' · ' + cur.historyStat, rows);
+      });
+
+      openAllQBtn.addEventListener('click', () => {
+        const rows = items.map((it) =>
+          '<div class="hist-row">' +
+            '<div class="hist-row__top">' +
+              '<span class="hist-row__choice">[' + it.typeLabel + '] ' + it.title + '</span>' +
+              '<span class="hist-row__date">' + it.current + ' ' + it.rule + '</span>' +
+            '</div>' +
+            '<p class="hist-row__outcome">' + it.quoteTag + '：' + it.quote + '</p>' +
+          '</div>'
+        ).join('');
+        openInfoModal('全部待处理触发队列（共 ' + items.length + ' 条）', '按优先级自动排序，点击主舞台底部队列可随时切换聚焦', rows);
+      });
+
+      toastUndo.addEventListener('click', () => {
+        if (lastLogId) undoLogEntry(lastLogId);
+      });
+
+      infoClose.addEventListener('click', closeInfoModal);
+      infoMask.addEventListener('click', (e) => {
+        if (e.target === infoMask) closeInfoModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!dfMask.hidden) closeDeferModal();
+          if (!infoMask.hidden) closeInfoModal();
+        }
+      });
+
+      loadPreset('four');
+    })();
+  </script>
+</body>
+</html>
