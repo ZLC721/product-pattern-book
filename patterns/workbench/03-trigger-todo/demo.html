@@ -1238,6 +1238,79 @@
         display: none;
       }
     }
+
+    .toolbar__label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .logic-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .logic-panel__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .logic-panel__head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .logic-panel__head span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .logic-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .logic-table th,
+    .logic-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .logic-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      background: var(--bg);
+      border-top: none;
+    }
+
+    .logic-table td:first-child {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .logic-code {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
@@ -1264,13 +1337,18 @@
     </section>
 
     <section class="toolbar" aria-label="演示场景预设">
+      <div class="toolbar__group" role="group" aria-label="切换展示视角">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn" data-view="example" aria-pressed="true">业务示例数据</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑</button>
+      </div>
       <div class="toolbar__group" role="group" aria-label="切换演示场景">
+        <span class="toolbar__label">场景</span>
         <button type="button" class="btn" data-preset="four" aria-pressed="true">4 类原型（4 条）</button>
         <button type="button" class="btn" data-preset="last1" aria-pressed="false">仅剩 1 条（体验清零交棒）</button>
         <button type="button" class="btn" data-preset="overload" aria-pressed="false">过载队列（7 条）</button>
         <button type="button" class="btn" data-preset="firstCalm" aria-pressed="false">静默首进巡检（方案 A）</button>
       </div>
-      <span class="toolbar__hint">下方画布已清除所有设计旁白，仅保留正式产品界面</span>
     </section>
 
     <p class="demo-note">
@@ -1530,6 +1608,55 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="logic-panel" aria-label="普适设计逻辑与业务示例对照">
+      <div class="logic-panel__head">
+        <h2>普适设计逻辑 ↔ 业务示例对照（防遗忘备忘）</h2>
+        <span>跨任何监测/风控/运营工作台复用时，仅换业务规则字段，4 类原型与固定舞台交互闭环永久不变</span>
+      </div>
+      <table class="logic-table">
+        <thead>
+          <tr>
+            <th>模块槽位</th>
+            <th>普适设计逻辑（抽象结构）</th>
+            <th>本 Demo 业务示例</th>
+            <th>核心设计意图</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>触发分类标签</td>
+            <td><span class="logic-code">4 类正交哨兵原型（防线 / 窗口 / 重审 / 失衡）</span></td>
+            <td>防线守卫 · 窗口捕捉 · 契约重审 · 状态失衡</td>
+            <td>按动因与动作性质正交分类，不同级别匹配差异化站外提醒策略</td>
+          </tr>
+          <tr>
+            <td>聚焦卡 + 队列</td>
+            <td><span class="logic-code">单条完整聚焦 + 底部紧凑队列封顶（锁高 412px）</span></td>
+            <td>主卡展开最高优 1 条 + 底部最多露 2 条 + 全部队列 ▸</td>
+            <td>防止多任务并发把工作台拉成瀑布流，始终压住单条决策焦点</td>
+          </tr>
+          <tr>
+            <td>决策上下文区</td>
+            <td><span class="logic-code">当前值 / 阈值 / 偏差 + 原话回放 + 历史统计条</span></td>
+            <td>−4.8% / 红线 −5.0% + 当初原话 + 历史同类 3 次</td>
+            <td>用「过去的冷静原话 + 历史样本统计」对抗临场情绪波动</td>
+          </tr>
+          <tr>
+            <td>主操作与暂缓</td>
+            <td><span class="logic-code">跳页录入联动消解 ↗ / 原地消解 + 明确观望三出口</span></td>
+            <td>去调仓并记录 ↗ / 明确观望（定时重审 / 转新条件 / 忽略）</td>
+            <td>需记账动作与专题页保存强绑定，杜绝「勾了待办却漏录入」</td>
+          </tr>
+          <tr>
+            <td>可逆与清零态</td>
+            <td><span class="logic-code">右上角操作日志 ▸（支持撤销）+ 清零收束交棒</span></td>
+            <td>操作日志 ▸ + 清零后 03/04 平滑换位进入静默态</td>
+            <td>所有消解留痕可回溯可撤销；清零后把左 7 列交棒给「04 定期待办」</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
   </main>
 
@@ -1821,7 +1948,75 @@
       const spokeView = document.getElementById('view-spoke');
 
       /* Workbench DOM */
+      const viewBtns = document.querySelectorAll('button[data-view]');
       const presetBtns = document.querySelectorAll('button[data-preset]');
+      let currentViewMode = 'example';
+
+      const ABSTRACT_TYPE_MAP = {
+        '防线守卫': {
+          typeLabel: 'P0 异常防线类',
+          title: '规则模板标题：目标对象核心防线指标逼近底线',
+          current: '当前观测值',
+          rule: '/ 预设红线阈值',
+          gap: '· 距底线偏差',
+          quoteTag: '建规则原话',
+          quote: '触及底线时回放当初冷静期写下的处置规则，防止临场情绪化拖延。',
+          channelLabel: '必推外呼',
+          channelTip: '异常防线类默认触发站外归并提醒通道。'
+        },
+        '窗口捕捉': {
+          typeLabel: 'P1 机会窗口类',
+          title: '规则模板标题：重点关注对象进入预设机会窗口',
+          current: '当前触发值',
+          rule: '/ 预设窗口线',
+          gap: '· 满足余量',
+          quoteTag: '埋伏原话',
+          quote: '回放设立该机会规则时的入场理由与分批执行前提。',
+          channelLabel: '按需外呼',
+          channelTip: '仅用户勾选重点盯防时推站外通道，其余静默驻留站内队列。'
+        },
+        '契约重审': {
+          typeLabel: '到期契约重审类',
+          title: '规则模板标题：上次「明确观望」定时到期自动回访',
+          current: '当前变化值',
+          rule: '/ 上次暂缓时基准',
+          gap: '· 期间变化',
+          quoteTag: '上次观望原话',
+          quote: '原样带回上次选择「定时重审」时留下的判断前提，对照当前事实复核。',
+          channelLabel: '站内静默',
+          channelTip: '默认仅进入站内待办队列，不打扰站外通道。'
+        },
+        '状态失衡': {
+          typeLabel: 'P2 温水漂移类',
+          title: '规则模板标题：结构配比或容量指标缓慢偏离舒适区间',
+          current: '当前占比/计数',
+          rule: '/ 目标中枢区间',
+          gap: '· 偏离幅度',
+          quoteTag: '校准建议',
+          quote: '低频结构偏离提示，引导用温和方式平滑校准，不制造紧急焦虑。',
+          channelLabel: '站内静默',
+          channelTip: '温水漂移类默认静默，打开工作台时顺手处理即可。'
+        }
+      };
+
+      function viewItem(it) {
+        if (currentViewMode !== 'abstract') return it;
+        const m = ABSTRACT_TYPE_MAP[it.typeLabel] || ABSTRACT_TYPE_MAP['防线守卫'];
+        return Object.assign({}, it, {
+          typeLabel: m.typeLabel,
+          title: m.title,
+          time: '触发时间槽',
+          channelLabel: m.channelLabel,
+          channelTip: m.channelTip,
+          current: m.current,
+          rule: m.rule,
+          gap: m.gap,
+          quoteTag: m.quoteTag,
+          quote: m.quote,
+          historyStat: '日志自动聚合：历史同类 N 次 · 执行 / 观望分布 · 后续均效',
+          primaryAction: it.mode === 'jump' ? '跳专题页录入并联动消解 ↗' : '原地确认并消解'
+        });
+      }
       const trigNode = document.getElementById('wb-node-trigger');
       const routNode = document.getElementById('wb-node-routine');
       const seamSwapBtn = document.getElementById('wb-seam-swap');
@@ -2111,15 +2306,16 @@
 
         let curItem = items.find((it) => it.id === focusedId) || items[0];
         focusedId = curItem.id;
+        const vCur = viewItem(curItem);
 
         if (mainSlotOwner === 'routine') {
           activeView.hidden = true;
           calmView.hidden = true;
           subView.hidden = false;
           subCountEl.textContent = '待处理 ' + items.length + ' 条';
-          subCountEl.className = curItem.pillClass === 'tt-pill--p0' ? 'tt-pill tt-pill--p0' : 'tt-pill tt-pill--p1';
-          subTitleEl.textContent = '[' + curItem.typeLabel + '] ' + curItem.title;
-          subMetaEl.textContent = curItem.current + ' ' + curItem.rule + ' ' + curItem.gap;
+          subCountEl.className = vCur.pillClass === 'tt-pill--p0' ? 'tt-pill tt-pill--p0' : 'tt-pill tt-pill--p1';
+          subTitleEl.textContent = '[' + vCur.typeLabel + '] ' + vCur.title;
+          subMetaEl.textContent = vCur.current + ' ' + vCur.rule + ' ' + vCur.gap;
           return;
         }
 
@@ -2129,24 +2325,24 @@
         focusCard.hidden = false;
 
         countPill.textContent = '待处理 ' + items.length + ' 条';
-        countPill.className = curItem.pillClass === 'tt-pill--p0' ? 'tt-pill tt-pill--p0' : 'tt-pill tt-pill--p1';
+        countPill.className = vCur.pillClass === 'tt-pill--p0' ? 'tt-pill tt-pill--p0' : 'tt-pill tt-pill--p1';
 
-        typePill.className = 'tt-pill ' + curItem.pillClass;
-        typePill.innerHTML = '<span class="tt-ic" aria-hidden="true">' + curItem.icon + '</span><span>' + curItem.typeLabel + '</span>';
-        chanEl.innerHTML = '<span class="tt-ic" aria-hidden="true">' + curItem.channelIcon + '</span><span>' + curItem.channelLabel + '</span>';
-        chanTip.textContent = curItem.channelTip;
-        timeEl.textContent = curItem.time;
-        titleEl.textContent = curItem.title;
+        typePill.className = 'tt-pill ' + vCur.pillClass;
+        typePill.innerHTML = '<span class="tt-ic" aria-hidden="true">' + vCur.icon + '</span><span>' + vCur.typeLabel + '</span>';
+        chanEl.innerHTML = '<span class="tt-ic" aria-hidden="true">' + vCur.channelIcon + '</span><span>' + vCur.channelLabel + '</span>';
+        chanTip.textContent = vCur.channelTip;
+        timeEl.textContent = vCur.time;
+        titleEl.textContent = vCur.title;
 
-        curEl.textContent = curItem.current;
-        curEl.className = curItem.currentDanger ? 'tt-data-now tt-data-now--danger' : 'tt-data-now';
-        ruleEl.textContent = curItem.rule;
-        gapEl.textContent = curItem.gap;
-        quoteTagEl.textContent = curItem.quoteTag;
-        rationaleEl.textContent = curItem.quote;
-        historyEl.textContent = curItem.historyStat;
-        openHistBtn.textContent = '明细 (' + curItem.historyRecords.length + ') ▸';
-        primaryBtn.textContent = curItem.primaryAction;
+        curEl.textContent = vCur.current;
+        curEl.className = vCur.currentDanger ? 'tt-data-now tt-data-now--danger' : 'tt-data-now';
+        ruleEl.textContent = vCur.rule;
+        gapEl.textContent = vCur.gap;
+        quoteTagEl.textContent = vCur.quoteTag;
+        rationaleEl.textContent = vCur.quote;
+        historyEl.textContent = vCur.historyStat;
+        openHistBtn.textContent = '明细 (' + vCur.historyRecords.length + ') ▸';
+        primaryBtn.textContent = vCur.primaryAction;
 
         const rest = items.filter((it) => it.id !== curItem.id);
         if (rest.length === 0) {
@@ -2159,15 +2355,16 @@
 
           qlistEl.innerHTML = '';
           visible.forEach((it) => {
+            const vIt = viewItem(it);
             const row = document.createElement('button');
             row.type = 'button';
             row.className = 'tt-qrow';
             row.innerHTML =
               '<span class="tt-qrow__left">' +
-                '<span class="tt-pill ' + it.pillClass + '">' + it.typeLabel + '</span>' +
-                '<span class="tt-qrow__title">' + it.title + '</span>' +
+                '<span class="tt-pill ' + vIt.pillClass + '">' + vIt.typeLabel + '</span>' +
+                '<span class="tt-qrow__title">' + vIt.title + '</span>' +
               '</span>' +
-              '<span class="tt-qrow__gap">' + it.current + '</span>';
+              '<span class="tt-qrow__gap">' + vIt.current + '</span>';
             row.addEventListener('click', () => {
               focusedId = it.id;
               renderTriggerContent(false);
@@ -2593,6 +2790,16 @@
           if (!dfMask.hidden) closeDeferModal();
           if (!infoMask.hidden) closeInfoModal();
         }
+      });
+
+      viewBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          currentViewMode = b.getAttribute('data-view');
+          viewBtns.forEach((btn) => {
+            btn.setAttribute('aria-pressed', btn.getAttribute('data-view') === currentViewMode ? 'true' : 'false');
+          });
+          renderTriggerContent(false);
+        });
       });
 
       loadPreset('four');

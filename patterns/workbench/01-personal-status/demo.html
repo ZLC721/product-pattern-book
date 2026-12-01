@@ -790,6 +790,79 @@
         padding: 12px 0;
       }
     }
+
+    .toolbar__label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .logic-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .logic-panel__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .logic-panel__head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .logic-panel__head span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .logic-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .logic-table th,
+    .logic-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .logic-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      background: var(--bg);
+      border-top: none;
+    }
+
+    .logic-table td:first-child {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .logic-code {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
@@ -816,14 +889,19 @@
     </section>
 
     <section class="toolbar" aria-label="状态切换控制栏">
+      <div class="toolbar__group" role="group" aria-label="切换展示视角">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn" data-view="example" aria-pressed="true">业务示例数据</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑</button>
+      </div>
       <div class="toolbar__group" role="group" aria-label="切换生命周期状态">
+        <span class="toolbar__label">状态</span>
         <button type="button" class="btn" data-state="building" aria-pressed="true">养成中（42天/18周）</button>
         <button type="button" class="btn" data-state="day66" aria-pressed="false">达成 66 天</button>
         <button type="button" class="btn" data-state="week66" aria-pressed="false">达成 66 周</button>
         <button type="button" class="btn" data-state="paused" aria-pressed="false">单日断签</button>
         <button type="button" class="btn" data-state="cold" aria-pressed="false">首次冷启动</button>
       </div>
-      <span class="toolbar__hint">试着点「展开」看三栏齐平效果，或点「+8」体验称谓横滑与勋章纵滑</span>
     </section>
 
     <p class="demo-note">
@@ -850,14 +928,14 @@
             <span class="ps-sep" aria-hidden="true"></span>
 
             <div class="ps-metrics">
-              <span>坚持 <span id="ps-days" class="ps-num">42</span> 天</span>
+              <span><span id="ps-days-prefix">坚持</span> <span id="ps-days" class="ps-num">42</span> <span id="ps-days-unit">天</span></span>
               <span id="ps-d66" class="ps-ms-tag" data-hit="false">66天</span>
-              <span>· <span id="ps-weeks" class="ps-num">18</span> 周</span>
+              <span>· <span id="ps-weeks" class="ps-num">18</span> <span id="ps-weeks-unit">周</span></span>
               <span id="ps-w66" class="ps-ms-tag" data-hit="false">66周</span>
             </div>
 
             <span class="ps-sep" aria-hidden="true"></span>
-            <span class="ps-best">最佳 <span id="ps-best-val" class="ps-num">51天 / 24周</span></span>
+            <span class="ps-best"><span id="ps-best-prefix">最佳</span> <span id="ps-best-val" class="ps-num">51天 / 24周</span></span>
           </div>
 
           <div class="ps-xs-right">
@@ -873,7 +951,7 @@
         <div id="ps-expand-body" class="ps-body" hidden>
           <div class="ps-col">
             <div class="ps-col-head">
-              <span>成就达成 · 实际结果</span>
+              <span id="ps-col1-title">成就达成 · 实际结果</span>
               <span id="ps-tier-label" class="num">Lv.3 / 8</span>
             </div>
             <div class="ps-list" id="ps-outcomes"></div>
@@ -882,7 +960,7 @@
 
           <div class="ps-col ps-col--mid">
             <div class="ps-col-head">
-              <span>66 天习惯微矩阵（3×22）</span>
+              <span id="ps-col2-title">66 天习惯微矩阵（3×22）</span>
               <span id="ps-mat-ratio" class="ps-num">42 / 66</span>
             </div>
             <div class="ps-matrix-wrap">
@@ -890,7 +968,7 @@
             </div>
             <div class="ps-weekbar">
               <div class="ps-col-head">
-                <span>66 周长期坚持</span>
+                <span id="ps-col2-week-title">66 周长期坚持</span>
                 <span id="ps-week-ratio" class="num">18 / 66 周</span>
               </div>
               <div class="ps-track" role="progressbar" id="ps-week-prog" aria-label="66周进度" aria-valuemin="0" aria-valuemax="66" aria-valuenow="18">
@@ -901,7 +979,7 @@
 
           <div class="ps-col">
             <div class="ps-col-head">
-              <span>目标勋章（○ 主动 · ⬡ 被动）</span>
+              <span id="ps-col3-title">目标勋章（○ 主动 · ⬡ 被动）</span>
               <span id="ps-medal-ratio" class="num">7 / 12</span>
             </div>
             <div class="ps-list" id="ps-goal-preview"></div>
@@ -929,6 +1007,55 @@
         <h3>天数断签 · 周数不断</h3>
         <p>单日中断不标红、不扣分，每周达标即保留周数，并完整保留曾经最好记录与真实成就结果。</p>
       </div>
+    </section>
+
+    <section class="logic-panel" aria-label="普适设计逻辑与业务示例对照">
+      <div class="logic-panel__head">
+        <h2>普适设计逻辑 ↔ 业务示例对照（防遗忘备忘）</h2>
+        <span>跨任何个人/中后台工作台复用时，仅替换中间业务示例列，左列槽位结构与右列原则永久不变</span>
+      </div>
+      <table class="logic-table">
+        <thead>
+          <tr>
+            <th>界面槽位</th>
+            <th>普适设计逻辑（抽象结构）</th>
+            <th>本 Demo 业务示例</th>
+            <th>核心设计意图</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>顶部压边头像</td>
+            <td><span class="logic-code">用户身份锚点（半压顶边 + 窄白边）</span></td>
+            <td>ZL 圆形头像</td>
+            <td>建立「我的工作台」归属感，不额外增加 XS 顶条高度</td>
+          </tr>
+          <tr>
+            <td>称号触发位</td>
+            <td><span class="logic-code">结果型阶段称谓 + 只读晋级浮泡</span></td>
+            <td>稳健执舵者 · Lv.3 / 8</td>
+            <td>绑定真实长期结果（非刷打卡次数），悬停可看判定口径与下一档</td>
+          </tr>
+          <tr>
+            <td>双周期习惯位</td>
+            <td><span class="logic-code">短期连续（66天）+ 长期节奏（66周）</span></td>
+            <td>坚持 42 天 · 18 周 + 最佳 51天/24周</td>
+            <td>单日断签不标红惩罚、周数不断，保留历史最佳记录抗焦虑</td>
+          </tr>
+          <tr>
+            <td>微勋章 + 溢出</td>
+            <td><span class="logic-code">代表勋章（≤4 枚）+ 全量荣誉墙浮窗</span></td>
+            <td>○ 主动 / ⬡ 被动微章 + <code>+8</code></td>
+            <td>用几何形状区分主动设定目标与系统被动解锁，多枚收敛进虚化弹窗</td>
+          </tr>
+          <tr>
+            <td>原地展开三栏</td>
+            <td><span class="logic-code">结果明细 / 3×22 微矩阵 / 目标勋章</span></td>
+            <td>累计成果 + 66天矩阵 + 目标预览</td>
+            <td>向下推开下方模块（不虚化全页），维持背景陪伴定位</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
   </main>
 
@@ -1139,11 +1266,22 @@
         }
       };
 
+      const viewBtns = document.querySelectorAll("button[data-view]");
       const stateBtns = document.querySelectorAll("button[data-state]");
       const titleEl = document.getElementById("ps-title");
       const tipHead = document.getElementById("tip-title-head");
       const tipRule = document.getElementById("tip-title-rule");
       const tipNext = document.getElementById("tip-title-next");
+      const daysPrefix = document.getElementById("ps-days-prefix");
+      const daysUnit = document.getElementById("ps-days-unit");
+      const weeksUnit = document.getElementById("ps-weeks-unit");
+      const bestPrefix = document.getElementById("ps-best-prefix");
+      const col1Title = document.getElementById("ps-col1-title");
+      const col2Title = document.getElementById("ps-col2-title");
+      const col2WeekTitle = document.getElementById("ps-col2-week-title");
+      const col3Title = document.getElementById("ps-col3-title");
+      const tierLink = document.getElementById("ps-tier-link");
+      const medalLink = document.getElementById("ps-medal-link");
       const daysEl = document.getElementById("ps-days");
       const weeksEl = document.getElementById("ps-weeks");
       const d66El = document.getElementById("ps-d66");
@@ -1175,6 +1313,13 @@
 
       let currentStateKey = "building";
       let currentMedalFilter = "all";
+      let currentViewMode = "example";
+
+      const ABSTRACT_OUTCOME_LABELS = [
+        "核心结果指标（非打卡数）",
+        "连续正向周期",
+        "关键决策/干预胜率"
+      ];
 
       const cells = [];
       for (let i = 0; i < 66; i++) {
@@ -1188,11 +1333,29 @@
       function render(key) {
         currentStateKey = key;
         const d = STATES[key];
+        const isAbs = currentViewMode === "abstract";
 
-        titleEl.textContent = d.title;
-        tipHead.textContent = d.title + " · " + TIERS[d.tierIdx].lv;
-        tipRule.textContent = d.rule;
-        tipNext.textContent = d.next;
+        titleEl.textContent = isAbs ? "结果型称谓 · " + TIERS[d.tierIdx].lv : d.title;
+        tipHead.textContent = isAbs
+          ? "抽象槽位：结果型成就称谓（" + TIERS[d.tierIdx].lv + "）"
+          : d.title + " · " + TIERS[d.tierIdx].lv;
+        tipRule.textContent = isAbs
+          ? "规则口径：绑定真实正向成果与纪律指标，而非纯打卡次数"
+          : d.rule;
+        tipNext.textContent = isAbs
+          ? "下一档晋级条件：提示明确阈值，引导长期主义"
+          : d.next;
+
+        daysPrefix.textContent = isAbs ? "短期连续" : "坚持";
+        daysUnit.textContent = isAbs ? "天" : "天";
+        weeksUnit.textContent = isAbs ? "周" : "周";
+        bestPrefix.textContent = isAbs ? "历史最佳" : "最佳";
+        col1Title.textContent = isAbs ? "左栏 · 结果型达成指标" : "成就达成 · 实际结果";
+        col2Title.textContent = isAbs ? "中栏 · 66天微矩阵（3×22）" : "66 天习惯微矩阵（3×22）";
+        col2WeekTitle.textContent = isAbs ? "长期习惯节点（66周）" : "66 周长期坚持";
+        col3Title.textContent = isAbs ? "右栏 · ○主动目标 / ⬡被动解锁" : "目标勋章（○ 主动 · ⬡ 被动）";
+        tierLink.textContent = isAbs ? "打开虚化弹窗：称谓阶梯 →" : "查看 8 档称谓阶梯 →";
+        medalLink.textContent = isAbs ? "打开虚化弹窗：全部勋章 →" : "查看全部 12 枚勋章 →";
 
         daysEl.textContent = d.days;
         daysEl.className = d.d66 ? "ps-num ps-num--hit" : "ps-num";
@@ -1210,15 +1373,22 @@
         morePill.textContent = "+" + (d.medals.length - 4);
 
         medalsMini.innerHTML = "";
-        d.medals.slice(0, 4).forEach((m) => {
+        d.medals.slice(0, 4).forEach((m, idx) => {
           const wrap = document.createElement("div");
           wrap.className = "tip-anchor";
+
+          const mTitle = isAbs
+            ? (m.type === "active" ? "主动目标勋章 #" + (idx + 1) : "被动解锁勋章 #" + (idx + 1))
+            : m.title;
+          const mRule = isAbs
+            ? (m.type === "active" ? "圆形 ○：用户显式设定的可追踪阶段目标" : "六边形 ⬡：系统长期监测达成后自动惊喜解锁")
+            : m.rule;
 
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "ps-medal " + (m.type === "active" ? "ps-medal--act" : "ps-medal--pas");
           btn.setAttribute("data-earned", m.earned ? "true" : "false");
-          btn.setAttribute("aria-label", m.title + "，" + m.progress);
+          btn.setAttribute("aria-label", mTitle + "，" + m.progress);
           btn.textContent = m.short;
           btn.addEventListener("click", openModal);
 
@@ -1226,8 +1396,8 @@
           pop.className = "tip-pop";
           pop.setAttribute("role", "tooltip");
           pop.innerHTML =
-            '<span class="tip-pop__title">' + m.title + '</span>' +
-            '<span class="tip-pop__meta">' + m.rule + '</span>' +
+            '<span class="tip-pop__title">' + mTitle + '</span>' +
+            '<span class="tip-pop__meta">' + mRule + '</span>' +
             '<span class="tip-pop__meta">状态：' + m.progress + '</span>';
 
           wrap.appendChild(btn);
@@ -1236,10 +1406,11 @@
         });
 
         outcomesEl.innerHTML = "";
-        d.outcomes.forEach((o) => {
+        d.outcomes.forEach((o, idx) => {
           const row = document.createElement("div");
           row.className = "ps-row";
-          row.innerHTML = '<span class="ps-row__label">' + o.label + '</span><span class="ps-num">' + o.value + '</span>';
+          const label = isAbs ? (ABSTRACT_OUTCOME_LABELS[idx] || "结果型指标") : o.label;
+          row.innerHTML = '<span class="ps-row__label">' + label + '</span><span class="ps-num">' + o.value + '</span>';
           outcomesEl.appendChild(row);
         });
 
@@ -1266,18 +1437,24 @@
         }
 
         goalPreviewEl.innerHTML = "";
-        d.medals.slice(0, 4).forEach((m) => {
+        d.medals.slice(0, 4).forEach((m, idx) => {
           const row = document.createElement("div");
           row.className = "ps-row";
           const dotClass = m.type === "active" ? "ps-dot-act" : "ps-dot-pas";
+          const mLabel = isAbs
+            ? (m.type === "active" ? "主动设定目标 #" + (idx + 1) : "系统被动解锁 #" + (idx + 1))
+            : m.title;
           row.innerHTML =
-            '<span class="ps-goal-left"><span class="' + dotClass + '" data-earned="' + (m.earned ? "true" : "false") + '"></span><span class="ps-row__label">' + m.title + '</span></span>' +
+            '<span class="ps-goal-left"><span class="' + dotClass + '" data-earned="' + (m.earned ? "true" : "false") + '"></span><span class="ps-row__label">' + mLabel + '</span></span>' +
             '<span class="num" style="font-size:11px;color:var(--text-muted)">' + m.progress + '</span>';
           goalPreviewEl.appendChild(row);
         });
 
         stateBtns.forEach((b) => {
           b.setAttribute("aria-pressed", b.getAttribute("data-state") === key ? "true" : "false");
+        });
+        viewBtns.forEach((b) => {
+          b.setAttribute("aria-pressed", b.getAttribute("data-view") === currentViewMode ? "true" : "false");
         });
       }
 
@@ -1344,6 +1521,13 @@
       function closeModal() {
         modalBackdrop.hidden = true;
       }
+
+      viewBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+          currentViewMode = b.getAttribute("data-view");
+          render(currentStateKey);
+        });
+      });
 
       stateBtns.forEach((b) => {
         b.addEventListener("click", () => render(b.getAttribute("data-state")));

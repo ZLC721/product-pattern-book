@@ -636,6 +636,79 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
+
+    .toolbar__label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .logic-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .logic-panel__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .logic-panel__head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .logic-panel__head span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .logic-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .logic-table th,
+    .logic-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .logic-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      background: var(--bg);
+      border-top: none;
+    }
+
+    .logic-table td:first-child {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .logic-code {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
@@ -662,11 +735,16 @@
     </section>
 
     <section class="toolbar" aria-label="状态切换控制栏">
+      <div class="toolbar__group" role="group" aria-label="切换展示视角">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn" data-view="example" aria-pressed="true">业务示例数据</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑</button>
+      </div>
       <div class="toolbar__group" role="group" aria-label="切换指标常态与局部触线">
+        <span class="toolbar__label">状态</span>
         <button type="button" class="btn" data-mode="normal" aria-pressed="true">常态（指标安全）</button>
         <button type="button" class="btn" data-mode="warn" aria-pressed="false">局部触线（预警落在指标上）</button>
       </div>
-      <span class="toolbar__hint">悬浮指标名/胶囊看定义 · 点击右上「3 条业务线 ▸」打开虚化弹窗</span>
     </section>
 
     <p class="demo-note">
@@ -704,10 +782,10 @@
             <div class="co-pane">
               <div class="co-top-row">
                 <div class="tip-anchor">
-                  <button type="button" class="co-name">总账户年度收益率</button>
+                  <button type="button" id="co-ns-name" class="co-name">总账户年度收益率</button>
                   <div class="tip-pop" role="tooltip">
-                    <span class="tip-pop__head">北极星指标 · 综合结果型</span>
-                    <span class="tip-pop__body">年初至今经资金加权后的综合回报率，衡量整体当下战况；只看环比与同比方向，不设固定死目标。</span>
+                    <span id="co-ns-tip-head" class="tip-pop__head">北极星指标 · 综合结果型</span>
+                    <span id="co-ns-tip-body" class="tip-pop__body">年初至今经资金加权后的综合回报率，衡量整体当下战况；只看环比与同比方向，不设固定死目标。</span>
                   </div>
                 </div>
 
@@ -753,22 +831,22 @@
             <div class="co-pane co-pane--lt">
               <div class="co-top-row">
                 <div class="tip-anchor">
-                  <button type="button" class="co-name">年度预期被动收入</button>
+                  <button type="button" id="co-lt-name" class="co-name">年度预期被动收入</button>
                   <div class="tip-pop" role="tooltip">
-                    <span class="tip-pop__head">长期主义指标 · 慢变量压舱石</span>
-                    <span class="tip-pop__body">按当前持仓测算的年度预期股息与利息现金流，抗短期波动。外显优先看跨年同比（+14.2%）；月环比 +1.1% · 较年初增厚 +¥6,040。</span>
+                    <span id="co-lt-tip-head" class="tip-pop__head">长期主义指标 · 慢变量压舱石</span>
+                    <span id="co-lt-tip-body" class="tip-pop__body">按当前持仓测算的年度预期股息与利息现金流，抗短期波动。外显优先看跨年同比（+14.2%）；月环比 +1.1% · 较年初增厚 +¥6,040。</span>
                   </div>
                 </div>
               </div>
 
               <div class="co-hero-row">
-                <span class="co-val co-val--lg">¥48,600</span>
-                <span class="co-pill co-pill--trend co-pill--up"><span class="co-ic" aria-hidden="true">▲</span><span>同比 +14.2%</span></span>
+                <span id="co-lt-val" class="co-val co-val--lg">¥48,600</span>
+                <span id="co-lt-yoy" class="co-pill co-pill--trend co-pill--up"><span class="co-ic" aria-hidden="true">▲</span><span>同比 +14.2%</span></span>
               </div>
 
               <div class="co-prog">
                 <div class="co-prog__meta">
-                  <span>目标 ¥60,000</span>
+                  <span id="co-lt-target">目标 ¥60,000</span>
                   <span class="co-prog__pct">81%</span>
                 </div>
                 <div class="co-track" role="progressbar" aria-label="年度预期被动收入目标进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="81">
@@ -789,8 +867,8 @@
       </div>
 
       <div class="stage__ghost">
-        <span>底部：05 快捷入口（上次访问胶囊 + 固定模块磁贴 + 高频轻操作）</span>
-        <span>S · ~15% 首屏</span>
+        <span>底部：05 快捷入口（唯一上次继续 + 置顶锁位与慢频次缓补 + 全部 ▸）</span>
+        <span>S · ~12% 首屏</span>
       </div>
     </section>
 
@@ -807,6 +885,55 @@
         <h3>单入口虚化弹窗 → 单出口跳页</h3>
         <p>分业务线全收进居中虚化弹窗横览，底部唯一按钮直达分页签承载所有业务的「指标体系页」。</p>
       </div>
+    </section>
+
+    <section class="logic-panel" aria-label="普适设计逻辑与业务示例对照">
+      <div class="logic-panel__head">
+        <h2>普适设计逻辑 ↔ 业务示例对照（防遗忘备忘）</h2>
+        <span>替换任意业务领域时，仅换中间列指标名与数据，上下双层比例与正交符号永久复用</span>
+      </div>
+      <table class="logic-table">
+        <thead>
+          <tr>
+            <th>卡片区域</th>
+            <th>普适设计逻辑（抽象结构）</th>
+            <th>本 Demo 业务示例</th>
+            <th>核心设计约束</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>上层主角（~62%）</td>
+            <td><span class="logic-code">唯一北极星指标（综合结果型，无死目标）</span></td>
+            <td>总账户年度收益率 +16.8%</td>
+            <td>全卡只留 1 个最大数字，不平铺 3～4 个等权指标</td>
+          </tr>
+          <tr>
+            <td>趋势胶囊</td>
+            <td><span class="logic-code">环比 + 同比双趋势胶囊（▲ / ▼）</span></td>
+            <td>▲ 环比 +2.4% · ▲ 同比 +6.1%</td>
+            <td>固定宽度与图标槽，正负语义统一，切换状态 0px 抖动</td>
+          </tr>
+          <tr>
+            <td>辅助胶囊（≤3）</td>
+            <td><span class="logic-code">投入水位 + 风险防线复合胶囊（● / !）</span></td>
+            <td>仓位 68% · 最大回撤（史/年/月）</td>
+            <td>非涨跌防线常态纯中性灰阶，绝不借上涨绿；仅近线变预警色</td>
+          </tr>
+          <tr>
+            <td>右上弹窗入口</td>
+            <td><span class="logic-code">多业务线健康微点 + 单入口虚化弹窗（▸）</span></td>
+            <td><code>•••</code> 3 条业务线 ▸ → 指标体系页 ↗</td>
+            <td>全卡唯一交互入口，弹窗横览分线后经底部唯一 <code>↗</code> 跳专页</td>
+          </tr>
+          <tr>
+            <td>下层底盘（~38%）</td>
+            <td><span class="logic-code">必填长期主义慢变量 + 唯一目标进度条</span></td>
+            <td>年度预期被动收入 ¥48,600（81%）</td>
+            <td>承接抗短期波动的复利底盘，全模块只有此处配目标进度条</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
   </main>
 
@@ -893,16 +1020,22 @@
 
   <script>
     (function () {
+      const viewBtns = document.querySelectorAll("button[data-view]");
       const modeBtns = document.querySelectorAll("button[data-mode]");
       const openBtn = document.getElementById("co-open-tracks");
       const tracksText = document.getElementById("co-tracks-text");
       const dotB = document.getElementById("co-dot-b");
 
+      const nsName = document.getElementById("co-ns-name");
       const nsVal = document.getElementById("co-ns-val");
       const nsMom = document.getElementById("co-ns-mom");
       const nsYoy = document.getElementById("co-ns-yoy");
       const auxPos = document.getElementById("co-aux-pos");
       const auxDd = document.getElementById("co-aux-dd");
+      const ltName = document.getElementById("co-lt-name");
+      const ltVal = document.getElementById("co-lt-val");
+      const ltYoy = document.getElementById("co-lt-yoy");
+      const ltTarget = document.getElementById("co-lt-target");
 
       const modalMask = document.getElementById("co-modal-mask");
       const modalClose = document.getElementById("co-modal-close");
@@ -914,6 +1047,9 @@
       const rowBPerf = document.getElementById("co-rowb-perf");
       const rowBPos = document.getElementById("co-rowb-pos");
       const rowBDd = document.getElementById("co-rowb-dd");
+
+      let currentMode = "normal";
+      let currentViewMode = "example";
 
       function setTrendPill(el, label, val, dir) {
         const up = dir === "up";
@@ -929,24 +1065,42 @@
       }
 
       function applyMode(mode) {
+        currentMode = mode;
         const w = mode === "warn";
+        const isAbs = currentViewMode === "abstract";
 
-        nsVal.textContent = w ? "+12.1%" : "+16.8%";
-        setTrendPill(nsMom, "环比", w ? "−1.8%" : "+2.4%", w ? "down" : "up");
-        setTrendPill(nsYoy, "同比", w ? "+1.4%" : "+6.1%", "up");
+        nsName.textContent = isAbs ? "唯一北极星指标（综合结果型）" : "总账户年度收益率";
+        nsVal.textContent = isAbs ? (w ? "结果值 ↓" : "结果主值") : (w ? "+12.1%" : "+16.8%");
+        setTrendPill(nsMom, "环比", isAbs ? (w ? "负向" : "正向") : (w ? "−1.8%" : "+2.4%"), w ? "down" : "up");
+        setTrendPill(nsYoy, "同比", isAbs ? "正向" : (w ? "+1.4%" : "+6.1%"), "up");
 
-        setAuxPill(auxPos, "●", false, w ? "仓位 73%" : "仓位 68%", false);
+        setAuxPill(
+          auxPos,
+          "●",
+          false,
+          isAbs ? "辅助胶囊 · 投入水位（中性）" : (w ? "仓位 73%" : "仓位 68%"),
+          false
+        );
         setAuxPill(
           auxDd,
           w ? "!" : "●",
           w,
-          w ? "最大回撤 · 史 −11.4% / 年 −7.4% / 月 −4.8%" : "最大回撤 · 史 −11.4% / 年 −6.2% / 月 −3.2%",
+          isAbs
+            ? (w ? "防线复合胶囊 · 近红线预警" : "防线复合胶囊 · 史/年/月（纯灰阶）")
+            : (w ? "最大回撤 · 史 −11.4% / 年 −7.4% / 月 −4.8%" : "最大回撤 · 史 −11.4% / 年 −6.2% / 月 −3.2%"),
           w
         );
 
+        ltName.textContent = isAbs ? "长期主义慢变量（必填底盘）" : "年度预期被动收入";
+        ltVal.textContent = isAbs ? "复利积累值" : "¥48,600";
+        setTrendPill(ltYoy, "同比", isAbs ? "跨年正向" : "+14.2%", "up");
+        ltTarget.textContent = isAbs ? "唯一目标值（全卡仅此有进度条）" : "目标 ¥60,000";
+
         openBtn.setAttribute("data-alert", w ? "warn" : "none");
         dotB.setAttribute("data-state", w ? "warn" : "ok");
-        tracksText.textContent = w ? "3 条业务线 · 1 预警" : "3 条业务线";
+        tracksText.textContent = isAbs
+          ? (w ? "N 条业务线 · 1 触线" : "N 条业务线弹窗")
+          : (w ? "3 条业务线 · 1 预警" : "3 条业务线");
 
         rowB.setAttribute("data-alert", w ? "warn" : "none");
         rowBDot.setAttribute("data-state", w ? "warn" : "ok");
@@ -959,6 +1113,9 @@
         modeBtns.forEach((b) => {
           b.setAttribute("aria-pressed", b.getAttribute("data-mode") === mode ? "true" : "false");
         });
+        viewBtns.forEach((b) => {
+          b.setAttribute("aria-pressed", b.getAttribute("data-view") === currentViewMode ? "true" : "false");
+        });
       }
 
       function openModal() {
@@ -969,6 +1126,13 @@
       function closeModal() {
         modalMask.hidden = true;
       }
+
+      viewBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+          currentViewMode = b.getAttribute("data-view");
+          applyMode(currentMode);
+        });
+      });
 
       modeBtns.forEach((b) => {
         b.addEventListener("click", () => applyMode(b.getAttribute("data-mode")));

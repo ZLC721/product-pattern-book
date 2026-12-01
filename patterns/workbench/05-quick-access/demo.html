@@ -1,0 +1,1600 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>05 快捷入口 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <style>
+    .page {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: var(--space-6) var(--space-5) 80px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      padding-bottom: var(--space-4);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .crumb strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .intro h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .intro p {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+      max-width: 840px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .toolbar__group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toolbar__label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .demo-note {
+      border: 1px dashed var(--gray-300);
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    .demo-note strong {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* ========== 工作台真实 1080px 版心预览舞台（纯净产品界面） ========== */
+    .stage {
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stage__bar {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 9px 14px;
+      color: var(--text-muted);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .wb-mid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .wb-ghost-left {
+      grid-column: span 7;
+      min-height: 184px;
+      border: 1px dashed var(--gray-300);
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.56);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .wb-ghost-right {
+      grid-column: span 5;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .wb-ghost-box {
+      flex: 1 1 auto;
+      border: 1px dashed var(--gray-300);
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.56);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ========== 05 快捷入口本体：方案 A · 无框双行轻轨道（~60px） ========== */
+    .qa-rail {
+      height: 60px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .qa-sep {
+      width: 1px;
+      height: 26px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* 上次继续与中区高频组之间拉开明确呼吸留白，强化分组边界 */
+    .qa-sep--left {
+      margin: 0 32px 0 22px;
+    }
+
+    .qa-sep--right {
+      margin: 0 10px 0 0;
+    }
+
+    /* 内部无框轻工位：平时零边框、零色块，仅 Hover 浮出极浅灰底 */
+    .qa-cell {
+      position: relative;
+      height: 50px;
+      padding: 6px 12px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-primary);
+      font: inherit;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      min-width: 0;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .qa-cell:hover {
+      background: var(--surface-subtle);
+    }
+
+    .qa-cell:focus-visible {
+      outline: 2px solid var(--gray-900);
+      outline-offset: -2px;
+    }
+
+    /* 左格：上次继续（紧贴内容，不拉伸漏白洞） */
+    .qa-cell--resume {
+      flex: 0 0 auto;
+      max-width: 224px;
+      padding: 6px 12px;
+    }
+
+    /* 中格：4 项高频组以固定绝对像素间距紧凑抱团，不拉伸变松散 */
+    .qa-track {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .qa-cell--item {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+    }
+
+    /* 右格收口：吸收剩余留白靠右停泊 */
+    .qa-end {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    /* 上行：极淡一级归属眉标（内部紧贴） */
+    .qa-cell__top {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .qa-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.25;
+      min-width: 0;
+    }
+
+    .qa-eyebrow__text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* 做法 1：手动置顶极细线性图钉微标（11px，纯中性灰阶） */
+    .qa-pin-ic {
+      width: 11px;
+      height: 11px;
+      color: var(--gray-500);
+      flex-shrink: 0;
+    }
+
+    .qa-meta {
+      font-size: 10px;
+      color: var(--gray-400);
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 下行：2～3 级直达落点与 ↗ 紧贴（4px），杜绝箭头被甩远导致的亲密性倒错 */
+    .qa-cell__bottom {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-start;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .qa-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.3;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: color 0.14s ease;
+    }
+
+    /* 频次缓补项：无图钉 + 微降字重与灰度，Hover 恢复主炭黑 */
+    .qa-cell--auto .qa-title {
+      font-weight: 400;
+      color: var(--text-secondary);
+    }
+
+    .qa-cell--auto:hover .qa-title {
+      color: var(--text-primary);
+    }
+
+    .qa-cell--action .qa-title {
+      color: var(--text-secondary);
+    }
+
+    .qa-cell--action:hover .qa-title {
+      color: var(--text-primary);
+    }
+
+    .qa-sym {
+      font-size: 11px;
+      color: var(--gray-400);
+      flex-shrink: 0;
+      transition: transform 0.14s ease, color 0.14s ease;
+    }
+
+    .qa-cell:hover .qa-sym {
+      color: var(--text-primary);
+      transform: translate(1px, -1px);
+    }
+
+    .qa-cell--action:hover .qa-sym,
+    .qa-cell--all:hover .qa-sym {
+      transform: translateX(1px);
+    }
+
+    /* 右格：等高无框「全部 ▸」收口 */
+    .qa-cell--all {
+      flex: 0 0 74px;
+      width: 74px;
+      align-items: center;
+      text-align: center;
+      padding: 6px 8px;
+    }
+
+    .qa-all__main {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .qa-cell--all:hover .qa-all__main {
+      color: var(--text-primary);
+    }
+
+    .qa-all__sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* 舞台下方轻反馈条 */
+    .stage-feedback {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .stage-feedback strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* 模拟子页与「← 工作台 + 钉到工作台」双闭环 */
+    .subpage-sim {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 268px;
+    }
+
+    .subpage-sim__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .subpage-sim__left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .subpage-sim__body {
+      flex: 1 1 auto;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .subpage-sim__path {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ========== 普适设计逻辑 ↔ 业务示例对照卡 ========== */
+    .logic-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .logic-panel__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .logic-panel__head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .logic-panel__head span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .logic-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .logic-table th,
+    .logic-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .logic-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      background: var(--bg);
+      border-top: none;
+    }
+
+    .logic-table td:first-child {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .logic-code {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    /* ========== 居中背景虚化弹窗 ========== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 24, 27, 0.32);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 60;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 720px;
+      max-height: 86vh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .modal--narrow {
+      max-width: 440px;
+    }
+
+    .modal__head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal__head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .modal__sub {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .modal__body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-right: 2px;
+    }
+
+    .map-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .map-group__title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .map-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .map-row[data-pinned="true"] {
+      background: var(--surface);
+      border-color: var(--gray-300);
+    }
+
+    .map-row__main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .map-link {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-align: left;
+    }
+
+    .map-link:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .map-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .map-row__ops {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .map-usage {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      margin-right: 4px;
+    }
+
+    .mini-btn {
+      height: 26px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mini-btn:hover:not(:disabled) {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+    }
+
+    .mini-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .mini-btn[data-active="true"] {
+      background: var(--gray-900);
+      border-color: var(--gray-900);
+      color: #ffffff;
+    }
+
+    .modal__foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .modal__foot-note {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .field input {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .field input:focus {
+      outline: 2px solid var(--gray-900);
+      outline-offset: 1px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 960px) {
+      .qa-rail {
+        height: auto;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px;
+      }
+      .qa-sep--left,
+      .qa-sep--right {
+        display: none;
+      }
+      .qa-cell--resume {
+        flex: 1 1 100%;
+        border-bottom: 1px solid var(--border);
+        border-radius: 0;
+        padding-bottom: 8px;
+      }
+      .qa-track {
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .qa-cell--item {
+        flex: 0 0 auto;
+      }
+      .qa-end {
+        margin-left: 0;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .wb-mid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .wb-ghost-left,
+      .wb-ghost-right {
+        grid-column: span 1;
+      }
+      .wb-ghost-left {
+        min-height: 110px;
+      }
+      .qa-cell--all {
+        height: 38px;
+        flex-direction: row;
+        gap: 8px;
+        width: auto;
+        flex: 0 0 auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a>
+        <span>/</span>
+        <span>工作台</span>
+        <span>/</span>
+        <strong>05 快捷入口</strong>
+      </div>
+      <div class="toolbar__group">
+        <a class="btn" href="../../../index.html">返回展厅</a>
+        <a class="btn" href="https://github.com/ZLC721/product-pattern-book/blob/main/patterns/workbench/05-quick-access/spec.md" target="_blank" rel="noreferrer">查看设计规范 spec.md</a>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>05 快捷入口（Quick Access · 无框双行轻轨道）</h1>
+      <p>
+        压低视觉权重、彻底去掉“框套框”：整条底栏锁定约 <code>60px</code> 高，仅保留最外层一道轻边界与两道极淡竖分隔；平时零边框噪音、不抢上方 7:5 主舞台，鼠标移入单格才浮现柔和灰底。专注 2～3 级「穿层直达」，与产品全局左侧 1 级目录正交不冲突。
+      </p>
+    </section>
+
+    <section class="toolbar" aria-label="视角与场景控制栏">
+      <div class="toolbar__group" role="group" aria-label="切换展示视角">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn" data-view="example" aria-pressed="true">业务示例数据</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑</button>
+      </div>
+
+      <div class="toolbar__group" role="group" aria-label="切换场景状态">
+        <span class="toolbar__label">场景</span>
+        <button type="button" class="btn" data-preset="normal" aria-pressed="true">常态（2 置顶 + 2 缓补）</button>
+        <button type="button" class="btn" data-preset="cold" aria-pressed="false">冷启动（隐去上次继续）</button>
+        <button type="button" class="btn" data-preset="withAction" aria-pressed="false">混编可选轻动作</button>
+      </div>
+    </section>
+
+    <p class="demo-note">
+      <strong>Demo 旁注（正式产品不显示）：</strong>
+      全局左侧 1 级目录与 <code>⌘K</code> 搜索位于工作台 <code>1080px</code> 版心之外的全局壳层。底栏遵循<strong>亲密性原则</strong>：每项内部标题与 <code>↗</code> 紧贴（<code>4px</code>）、中区 4 项紧抱成组（不随宽屏拉散），同时「上次继续」与中区高频组之间拉开清晰留白；置顶项以极细图钉与正常字重区分于频次缓补项；底栏纯灰阶零红点。
+    </p>
+
+    <section class="stage" aria-label="工作台 1080px 完整版心与底部 05 轻轨道预览">
+      <!-- 工作台视图 -->
+      <div id="wb-view" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="stage__bar">
+          <span>顶部：全局页眉（壳层外左侧 1 级导航 · 全局搜索 ⌘K · 数据截止日期） + 01 个人状态（XS 顶条 · ~48px）</span>
+          <span>XS · 首尾呼应</span>
+        </div>
+
+        <div class="wb-mid">
+          <div class="wb-ghost-left">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong style="color:var(--text-secondary);">03 触发待办 / 04 定期待办主舞台（视觉第一重心）</strong>
+              <span class="badge">L · 左 7 列</span>
+            </div>
+            <span>顶部 01（~48px）与底部 05（~60px）双双保持极简安静，让用户的第一眼视线稳稳落在中间 7:5 决策与态势区。</span>
+          </div>
+          <div class="wb-ghost-right">
+            <div class="wb-ghost-box">
+              <span>02 核心态势</span>
+              <span>M · 右上 5 列</span>
+            </div>
+            <div class="wb-ghost-box">
+              <span>04 / 03 次席</span>
+              <span>S · 右下 5 列</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 05 快捷入口本体：无框双行轻轨道（~60px） -->
+        <nav id="qa-rail" class="qa-rail" aria-label="05 快捷入口穿层直达底栏">
+          <!-- 左格：上次继续 -->
+          <button type="button" id="qa-resume-btn" class="qa-cell qa-cell--resume">
+            <div class="qa-cell__top">
+              <span class="qa-eyebrow">
+                <span id="qa-resume-eyebrow" class="qa-eyebrow__text">上次继续</span>
+              </span>
+              <span id="qa-resume-time" class="qa-meta">3 分钟前</span>
+            </div>
+            <div class="qa-cell__bottom">
+              <span id="qa-resume-title" class="qa-title">样本 A · 持仓笔记</span>
+              <span class="qa-sym" aria-hidden="true">↗</span>
+            </div>
+          </button>
+
+          <span id="qa-sep-left" class="qa-sep qa-sep--left" aria-hidden="true"></span>
+
+          <!-- 中格：4 项固定像素紧凑抱团的穿层直达组 -->
+          <div id="qa-track" class="qa-track" role="list" aria-label="4 枚穿层直达入口"></div>
+
+          <!-- 右格：吸收剩余留白靠右停泊 -->
+          <div class="qa-end">
+            <span class="qa-sep qa-sep--right" aria-hidden="true"></span>
+            <button type="button" id="qa-open-all" class="qa-cell qa-cell--all" aria-haspopup="dialog">
+              <span class="qa-all__main">
+                <span>全部</span>
+                <span class="qa-sym" aria-hidden="true">▸</span>
+              </span>
+              <span id="qa-all-sub" class="qa-all__sub">8 项</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="stage-feedback" aria-live="polite">
+          <span id="feedback-text">常态：全条纯灰阶零红点；各入口内部文字与 ↗ 紧贴（4px），中区 4 项紧抱成组并与左侧「上次继续」拉开明显留白（带图钉深色为置顶，浅字重为缓补）。</span>
+          <span class="num" id="feedback-meta">展示 4 / 4 · 置顶 2 · 缓补 2</span>
+        </div>
+      </div>
+
+      <!-- 子页面返航 + 随手「钉到工作台」闭环视图 -->
+      <div id="subpage-view" class="subpage-sim" hidden>
+        <div class="subpage-sim__head">
+          <div class="subpage-sim__left">
+            <button type="button" id="btn-back-wb" class="btn btn--primary">← 工作台</button>
+            <strong id="subpage-title" style="font-size:15px;">策略 A 归因</strong>
+            <span id="subpage-parent-badge" class="badge">分析洞察</span>
+            <span id="subpage-logic-badge" class="badge">一级模块 → 二级指定页签</span>
+          </div>
+          <div class="toolbar__group">
+            <button type="button" id="btn-toggle-pin-sub" class="btn">☆ 钉到工作台</button>
+          </div>
+        </div>
+        <div class="subpage-sim__body">
+          <strong id="subpage-desc-title" style="color:var(--text-primary);">已 1 步穿层直达目标 2～3 级落点</strong>
+          <span id="subpage-desc">
+            你也可以在任意深层页面右上角点击「钉到工作台」，将其直接收进底栏前段置顶位；点击左上角「← 工作台」返航后，左格「上次继续」会同步刷新为本页，且中区其余项顺序保持静止不抖动。
+          </span>
+          <span id="subpage-path" class="subpage-sim__path">/analytics/strategy-a</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 普适设计逻辑 ↔ 业务示例对照卡 -->
+    <section class="logic-panel" aria-label="普适设计逻辑与业务示例对照">
+      <div class="logic-panel__head">
+        <h2>普适设计逻辑 ↔ 业务示例对照（防遗忘备忘）</h2>
+        <span>换任何行业只需替换中间列，左列层级结构与右列交互规则永久复用</span>
+      </div>
+      <table class="logic-table">
+        <thead>
+          <tr>
+            <th>底栏槽位</th>
+            <th>普适设计逻辑（抽象结构）</th>
+            <th>本 Demo 业务示例</th>
+            <th>为什么不放左侧栏而放这里？</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>左格 · 接续槽</td>
+            <td><span class="logic-code">上次离开的具体落点（对象/页签）</span></td>
+            <td>上次继续 · 样本 A · 持仓笔记</td>
+            <td>左侧栏只记静态目录，不记你 3 分钟前翻到哪一页</td>
+          </tr>
+          <tr>
+            <td>中格 · 入口 1</td>
+            <td><span class="logic-code">一级模块页 → 二级指定页签</span></td>
+            <td>分析洞察 → 策略 A 归因</td>
+            <td>跳过一级总览与切换页签，1 步直达最常看的分线分析</td>
+          </tr>
+          <tr>
+            <td>中格 · 入口 2</td>
+            <td><span class="logic-code">集合列表页 → 预筛选视图</span></td>
+            <td>观察池 → 待跟进视图</td>
+            <td>直接带好筛选条件进入，免去每次进列表重新筛选</td>
+          </tr>
+          <tr>
+            <td>中格 · 入口 3</td>
+            <td><span class="logic-code">对象详情页 → 高频单个对象</span></td>
+            <td>对象详情 → 样本 B 档案</td>
+            <td>把当前阶段重点跟进的单个对象像书签一样钉在手边</td>
+          </tr>
+          <tr>
+            <td>中格 · 入口 4</td>
+            <td><span class="logic-code">录入配置页 → 深层高频表单</span></td>
+            <td>录入配置 → 录一笔成交</td>
+            <td>本来藏在二三级配置或台账里的录入动作，1 步触达</td>
+          </tr>
+          <tr>
+            <td>可选混编（0～2）</td>
+            <td><span class="logic-code">原地轻弹窗动作（15 秒落袋）</span></td>
+            <td>轻动作 → + 加观察 ▸</td>
+            <td>仅捕获密集型产品按需置顶；用 <code>▸</code> 与跨页 <code>↗</code> 严密正交</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- 「全部 ▸」全量穿层落点地图 + 置顶管理虚化弹窗 -->
+  <div id="all-modal-mask" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="all-modal-title">
+      <div class="modal__head">
+        <div>
+          <h2 id="all-modal-title">全部穿层直达与置顶管理</h2>
+          <p class="modal__sub">点击名称直接前往或执行；手动置顶锁死在底栏前段，剩余槽位按 30 天频次自动补齐（封顶 4 项）</p>
+        </div>
+        <button type="button" id="all-modal-close" class="btn">关闭</button>
+      </div>
+
+      <div id="all-modal-body" class="modal__body"></div>
+
+      <div class="modal__foot">
+        <span id="all-modal-stat" class="modal__foot-note num">已手动置顶 2 / 4 · 剩余 2 槽由慢频次自动补位</span>
+        <div class="toolbar__group">
+          <button type="button" id="all-reset-btn" class="btn">恢复默认置顶</button>
+          <button type="button" id="all-done-btn" class="btn btn--primary">完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 可选混编轻动作虚化弹窗 -->
+  <div id="action-modal-mask" class="modal-backdrop" hidden>
+    <div class="modal modal--narrow" role="dialog" aria-modal="true" aria-labelledby="action-modal-title">
+      <div class="modal__head">
+        <div>
+          <h2 id="action-modal-title">+ 加观察（可选原地轻动作示例）</h2>
+          <p class="modal__sub">1～2 个字段、15 秒原地完成；保存后留在工作台不跳走</p>
+        </div>
+        <button type="button" id="action-modal-close" class="btn">关闭</button>
+      </div>
+
+      <form id="action-form" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="field">
+          <label for="watch-name">观察对象</label>
+          <input id="watch-name" type="text" placeholder="例如：样本 C / 某候选项目" required />
+        </div>
+        <div class="field">
+          <label for="watch-reason">一句关注理由</label>
+          <input id="watch-reason" type="text" placeholder="例如：等季度指标出炉后复核" />
+        </div>
+        <div class="modal__foot" style="padding-top:10px;">
+          <span class="modal__foot-note">捕获密集型产品按需启用，非必填</span>
+          <button type="submit" class="btn btn--primary">原地存入观察池</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const MAX_VISIBLE = 4;
+
+      const BASE_ITEMS = [
+        {
+          id: "analytics-strategy-a",
+          parentLabel: "分析洞察",
+          targetLabel: "策略 A 归因",
+          abstractParent: "一级模块页",
+          abstractTarget: "二级指定页签",
+          group: "一级模块 → 二级指定页签",
+          desc: "跳过分析总览，直接落到「策略 A」收益归因页签",
+          kind: "page",
+          usage30d: 42,
+          badgeState: "none",
+          route: "/analytics/strategy-a"
+        },
+        {
+          id: "watchlist-followup",
+          parentLabel: "观察池",
+          targetLabel: "待跟进视图",
+          abstractParent: "集合列表页",
+          abstractTarget: "预筛选视图",
+          group: "集合列表 → 预筛选视图",
+          desc: "预置 filter=待跟进 条件，直达高关注候选列表",
+          kind: "page",
+          usage30d: 36,
+          route: "/lists/watchlist?filter=followup"
+        },
+        {
+          id: "detail-sample-b",
+          parentLabel: "对象详情",
+          targetLabel: "样本 B 档案",
+          abstractParent: "对象详情页",
+          abstractTarget: "高频单个对象",
+          group: "对象详情 → 重点单对象书签",
+          desc: "当前阶段持续跟踪的单个核心对象全貌页",
+          kind: "page",
+          usage30d: 29,
+          badgeState: "none",
+          route: "/detail/sample-b"
+        },
+        {
+          id: "form-log-trade",
+          parentLabel: "录入配置",
+          targetLabel: "录一笔成交",
+          abstractParent: "录入配置页",
+          abstractTarget: "深层高频表单",
+          group: "录入配置 → 深层高频表单页",
+          desc: "直达台账深处的新增记录表单，省去多级展开",
+          kind: "page",
+          usage30d: 24,
+          badgeState: "none",
+          route: "/forms/trade-log/new"
+        },
+        {
+          id: "records-unmatched",
+          parentLabel: "流水台账",
+          targetLabel: "待核对记录",
+          abstractParent: "集合列表页",
+          abstractTarget: "异常筛选视图",
+          group: "集合列表 → 预筛选视图",
+          desc: "直接筛出未核对流水条目",
+          kind: "page",
+          usage30d: 18,
+          badgeState: "none",
+          route: "/lists/records?status=pending"
+        },
+        {
+          id: "analytics-weekly-review",
+          parentLabel: "分析洞察",
+          targetLabel: "周度复盘视图",
+          abstractParent: "一级模块页",
+          abstractTarget: "周期汇总页签",
+          group: "一级模块 → 二级指定页签",
+          desc: "按周维度汇总偏离度与纪律完成率",
+          kind: "page",
+          usage30d: 15,
+          badgeState: "none",
+          route: "/analytics/weekly-review"
+        },
+        {
+          id: "decision-checklist",
+          parentLabel: "决策工作",
+          targetLabel: "买入前核对单",
+          abstractParent: "决策工作页",
+          abstractTarget: "指定规则模板",
+          group: "决策工作 → 常用裁决模板",
+          desc: "打开预填好的核心决策规则清单",
+          kind: "page",
+          usage30d: 12,
+          badgeState: "none",
+          route: "/decision/buy-checklist"
+        },
+        {
+          id: "quick-watch",
+          parentLabel: "轻动作",
+          targetLabel: "加观察",
+          abstractParent: "原地轻弹窗",
+          abstractTarget: "15 秒轻捕获",
+          group: "可选混编轻动作（0～2 枚，按需置顶）",
+          desc: "15 秒原地存入新观察对象，关闭留在工作台",
+          kind: "action",
+          usage30d: 14,
+          badgeState: "none",
+          route: "modal://add-watch"
+        }
+      ];
+
+      let state = {
+        viewMode: "example",
+        preset: "normal",
+        lastVisited: {
+          id: "detail-sample-a",
+          parentLabel: "对象详情",
+          targetLabel: "样本 A · 持仓笔记",
+          abstractParent: "对象详情页",
+          abstractTarget: "上次离开的具体落点",
+          relativeTime: "3 分钟前",
+          route: "/detail/sample-a?tab=notes"
+        },
+        pinnedIds: ["analytics-strategy-a", "watchlist-followup"],
+        currentSubpage: null
+      };
+
+      const wbView = document.getElementById("wb-view");
+      const subpageView = document.getElementById("subpage-view");
+      const btnBackWb = document.getElementById("btn-back-wb");
+      const btnTogglePinSub = document.getElementById("btn-toggle-pin-sub");
+      const subpageTitle = document.getElementById("subpage-title");
+      const subpageParentBadge = document.getElementById("subpage-parent-badge");
+      const subpageLogicBadge = document.getElementById("subpage-logic-badge");
+      const subpageDescTitle = document.getElementById("subpage-desc-title");
+      const subpagePath = document.getElementById("subpage-path");
+
+      const qaRail = document.getElementById("qa-rail");
+      const resumeBtn = document.getElementById("qa-resume-btn");
+      const sepLeft = document.getElementById("qa-sep-left");
+      const resumeEyebrow = document.getElementById("qa-resume-eyebrow");
+      const resumeTime = document.getElementById("qa-resume-time");
+      const resumeTitle = document.getElementById("qa-resume-title");
+      const qaTrack = document.getElementById("qa-track");
+      const openAllBtn = document.getElementById("qa-open-all");
+      const allSub = document.getElementById("qa-all-sub");
+
+      const feedbackText = document.getElementById("feedback-text");
+      const feedbackMeta = document.getElementById("feedback-meta");
+      const viewBtns = document.querySelectorAll("button[data-view]");
+      const presetBtns = document.querySelectorAll("button[data-preset]");
+
+      const allModalMask = document.getElementById("all-modal-mask");
+      const allModalBody = document.getElementById("all-modal-body");
+      const allModalStat = document.getElementById("all-modal-stat");
+      const allModalClose = document.getElementById("all-modal-close");
+      const allDoneBtn = document.getElementById("all-done-btn");
+      const allResetBtn = document.getElementById("all-reset-btn");
+
+      const actionModalMask = document.getElementById("action-modal-mask");
+      const actionModalClose = document.getElementById("action-modal-close");
+      const actionForm = document.getElementById("action-form");
+      const watchNameInput = document.getElementById("watch-name");
+      const watchReasonInput = document.getElementById("watch-reason");
+
+      function getVisibleItems() {
+        const pinned = state.pinnedIds
+          .map((id) => BASE_ITEMS.find((it) => it.id === id))
+          .filter(Boolean)
+          .slice(0, MAX_VISIBLE);
+
+        const pinnedSet = new Set(pinned.map((it) => it.id));
+        const remaining = MAX_VISIBLE - pinned.length;
+
+        const autoPool = BASE_ITEMS
+          .filter((it) => !pinnedSet.has(it.id) && it.kind === "page")
+          .sort((a, b) => b.usage30d - a.usage30d)
+          .slice(0, remaining);
+
+        return {
+          pinned,
+          auto: autoPool,
+          all: pinned.concat(autoPool)
+        };
+      }
+
+      function setFeedback(html) {
+        feedbackText.innerHTML = html;
+      }
+
+      const PIN_SVG = '<svg class="qa-pin-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.8 2.8l3.4 3.4-2.2 2.2-.3 2.5-5.6-5.6 2.5-.3 2.2-2.2z"/><path d="M6.4 9.6L3 13"/></svg>';
+
+      function renderRail() {
+        const isAbs = state.viewMode === "abstract";
+
+        if (state.lastVisited) {
+          resumeBtn.hidden = false;
+          sepLeft.hidden = false;
+          resumeEyebrow.textContent = isAbs ? "接续槽 · 上次离开" : "上次继续";
+          resumeTime.textContent = state.lastVisited.relativeTime || "刚刚";
+          resumeTitle.textContent = isAbs
+            ? state.lastVisited.abstractTarget
+            : state.lastVisited.targetLabel;
+        } else {
+          resumeBtn.hidden = true;
+          sepLeft.hidden = true;
+        }
+
+        const { pinned, auto, all } = getVisibleItems();
+        const pinnedSet = new Set(pinned.map((it) => it.id));
+
+        qaTrack.innerHTML = "";
+        all.forEach((item) => {
+          const isPinned = pinnedSet.has(item.id);
+          const isAction = item.kind === "action";
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.setAttribute("role", "listitem");
+          btn.className = "qa-cell qa-cell--item" +
+            (isPinned ? " qa-cell--pinned" : " qa-cell--auto") +
+            (isAction ? " qa-cell--action" : "");
+
+          const eyebrow = isAbs ? item.abstractParent : item.parentLabel;
+          const title = (isAction ? "+ " : "") + (isAbs ? item.abstractTarget : item.targetLabel);
+          const pinMark = isPinned ? PIN_SVG : "";
+          const metaRight = isAbs ? '<span class="qa-meta">' + (isPinned ? "置顶" : "缓补") + "</span>" : "";
+
+          btn.title = (isPinned ? "[手动置顶] " : "[30天频次 " + item.usage30d + " 次 · 缓补] ") +
+            item.parentLabel + " → " + item.targetLabel + "（" + item.abstractParent + " → " + item.abstractTarget + "）";
+
+          btn.innerHTML =
+            '<div class="qa-cell__top">' +
+              '<span class="qa-eyebrow">' +
+                pinMark +
+                '<span class="qa-eyebrow__text">' + eyebrow + "</span>" +
+              "</span>" +
+              metaRight +
+            "</div>" +
+            '<div class="qa-cell__bottom">' +
+              '<span class="qa-title">' + title + "</span>" +
+              '<span class="qa-sym" aria-hidden="true">' + (isAction ? "▸" : "↗") + "</span>" +
+            "</div>";
+
+          btn.addEventListener("click", () => {
+            if (isAction) {
+              openActionModal();
+            } else {
+              enterSubpage(item);
+            }
+          });
+
+          qaTrack.appendChild(btn);
+        });
+
+        allSub.textContent = isAbs ? "全量地图" : BASE_ITEMS.length + " 项";
+        feedbackMeta.textContent = "展示 " + all.length + " / " + MAX_VISIBLE + " · 置顶 " + pinned.length + " · 缓补 " + auto.length;
+      }
+
+      function updateSubpagePinButton() {
+        const cur = state.currentSubpage;
+        if (!cur) return;
+        const canPin = BASE_ITEMS.some((it) => it.id === cur.id);
+        if (!canPin) {
+          btnTogglePinSub.hidden = true;
+          return;
+        }
+        btnTogglePinSub.hidden = false;
+        const isPinned = state.pinnedIds.includes(cur.id);
+        const full = !isPinned && state.pinnedIds.length >= MAX_VISIBLE;
+        btnTogglePinSub.disabled = full;
+        btnTogglePinSub.textContent = isPinned
+          ? "★ 已钉到工作台"
+          : (full ? "工作台置顶位已满（4/4）" : "☆ 钉到工作台");
+        btnTogglePinSub.setAttribute("aria-pressed", isPinned ? "true" : "false");
+      }
+
+      function enterSubpage(item) {
+        allModalMask.hidden = true;
+        state.currentSubpage = {
+          id: item.id,
+          parentLabel: item.parentLabel,
+          targetLabel: item.targetLabel,
+          abstractParent: item.abstractParent,
+          abstractTarget: item.abstractTarget,
+          route: item.route
+        };
+        subpageTitle.textContent = item.targetLabel;
+        subpageParentBadge.textContent = item.parentLabel;
+        subpageLogicBadge.textContent = item.abstractParent + " → " + item.abstractTarget;
+        subpageDescTitle.textContent = "已穿层直达「" + item.parentLabel + " / " + item.targetLabel + "」";
+        subpagePath.textContent = item.route;
+        updateSubpagePinButton();
+        wbView.hidden = true;
+        subpageView.hidden = false;
+      }
+
+      function returnToWorkbench() {
+        if (!state.currentSubpage) return;
+        const back = state.currentSubpage;
+        state.lastVisited = {
+          id: back.id,
+          parentLabel: back.parentLabel,
+          targetLabel: back.targetLabel,
+          abstractParent: back.abstractParent,
+          abstractTarget: back.abstractTarget,
+          relativeTime: "刚刚",
+          route: back.route
+        };
+        state.currentSubpage = null;
+        wbView.hidden = false;
+        subpageView.hidden = true;
+        renderRail();
+        setFeedback(
+          "已从子页返回工作台：左格「上次继续」已刷新为 <strong>" + back.targetLabel + "</strong>；本次访问已记入慢周期队列，中区 4 项顺序保持静止不抖动。"
+        );
+      }
+
+      function renderAllModal() {
+        const groups = [];
+        const groupMap = new Map();
+        BASE_ITEMS.forEach((item) => {
+          if (!groupMap.has(item.group)) {
+            groupMap.set(item.group, []);
+            groups.push(item.group);
+          }
+          groupMap.get(item.group).push(item);
+        });
+
+        allModalBody.innerHTML = "";
+        groups.forEach((groupName) => {
+          const sec = document.createElement("div");
+          sec.className = "map-group";
+
+          const title = document.createElement("div");
+          title.className = "map-group__title";
+          title.textContent = groupName;
+          sec.appendChild(title);
+
+          groupMap.get(groupName).forEach((item) => {
+            const pinIdx = state.pinnedIds.indexOf(item.id);
+            const isPinned = pinIdx !== -1;
+            const isAction = item.kind === "action";
+
+            const row = document.createElement("div");
+            row.className = "map-row";
+            row.setAttribute("data-pinned", isPinned ? "true" : "false");
+
+            const main = document.createElement("div");
+            main.className = "map-row__main";
+
+            const link = document.createElement("button");
+            link.type = "button";
+            link.className = "map-link";
+            link.innerHTML =
+              "<span>" + item.parentLabel + " / " + (isAction ? "+ " : "") + item.targetLabel + "</span>" +
+              '<span class="qa-sym" aria-hidden="true">' + (isAction ? "▸" : "↗") + "</span>";
+            link.addEventListener("click", () => {
+              if (isAction) {
+                allModalMask.hidden = true;
+                openActionModal();
+              } else {
+                enterSubpage(item);
+              }
+            });
+
+            const desc = document.createElement("span");
+            desc.className = "map-desc";
+            desc.textContent = item.desc + " · 抽象层级：" + item.abstractParent + " → " + item.abstractTarget;
+
+            main.appendChild(link);
+            main.appendChild(desc);
+
+            const ops = document.createElement("div");
+            ops.className = "map-row__ops";
+
+            const usage = document.createElement("span");
+            usage.className = "map-usage";
+            usage.textContent = "30天 " + item.usage30d + " 次";
+            ops.appendChild(usage);
+
+            if (isPinned) {
+              const upBtn = document.createElement("button");
+              upBtn.type = "button";
+              upBtn.className = "mini-btn";
+              upBtn.textContent = "↑";
+              upBtn.title = "置顶顺序前移";
+              upBtn.disabled = pinIdx === 0;
+              upBtn.addEventListener("click", () => {
+                const tmp = state.pinnedIds[pinIdx - 1];
+                state.pinnedIds[pinIdx - 1] = state.pinnedIds[pinIdx];
+                state.pinnedIds[pinIdx] = tmp;
+                renderRail();
+                renderAllModal();
+              });
+
+              const downBtn = document.createElement("button");
+              downBtn.type = "button";
+              downBtn.className = "mini-btn";
+              downBtn.textContent = "↓";
+              downBtn.title = "置顶顺序后移";
+              downBtn.disabled = pinIdx === state.pinnedIds.length - 1;
+              downBtn.addEventListener("click", () => {
+                const tmp = state.pinnedIds[pinIdx + 1];
+                state.pinnedIds[pinIdx + 1] = state.pinnedIds[pinIdx];
+                state.pinnedIds[pinIdx] = tmp;
+                renderRail();
+                renderAllModal();
+              });
+
+              ops.appendChild(upBtn);
+              ops.appendChild(downBtn);
+            }
+
+            const pinBtn = document.createElement("button");
+            pinBtn.type = "button";
+            pinBtn.className = "mini-btn";
+            pinBtn.setAttribute("data-active", isPinned ? "true" : "false");
+            pinBtn.textContent = isPinned ? "已置顶 #" + (pinIdx + 1) : "置顶";
+            pinBtn.disabled = !isPinned && state.pinnedIds.length >= MAX_VISIBLE;
+            pinBtn.addEventListener("click", () => {
+              if (isPinned) {
+                state.pinnedIds = state.pinnedIds.filter((id) => id !== item.id);
+              } else if (state.pinnedIds.length < MAX_VISIBLE) {
+                state.pinnedIds = state.pinnedIds.concat(item.id);
+              }
+              renderRail();
+              renderAllModal();
+              setFeedback(
+                "已更新置顶：当前手动置顶 <strong>" + state.pinnedIds.length + "</strong> 项，其余 <strong>" + (MAX_VISIBLE - state.pinnedIds.length) + "</strong> 槽按慢频次自动补位。"
+              );
+            });
+
+            ops.appendChild(pinBtn);
+            row.appendChild(main);
+            row.appendChild(ops);
+            sec.appendChild(row);
+          });
+
+          allModalBody.appendChild(sec);
+        });
+
+        const remain = MAX_VISIBLE - state.pinnedIds.length;
+        allModalStat.textContent =
+          "已手动置顶 " + state.pinnedIds.length + " / " + MAX_VISIBLE + " · 剩余 " + remain + " 槽由慢频次自动补位";
+      }
+
+      function applyViewMode(mode) {
+        state.viewMode = mode;
+        viewBtns.forEach((b) => {
+          b.setAttribute("aria-pressed", b.getAttribute("data-view") === mode ? "true" : "false");
+        });
+        renderRail();
+        if (mode === "abstract") {
+          setFeedback("已切换至<strong>普适设计逻辑视角</strong>：直接透视每格对应的「一级归属 → 2～3 级落点」抽象层级与置顶/缓补角色。");
+        } else {
+          setFeedback("已切换至<strong>业务示例数据视角</strong>：整条 60px 无框轻轨道安静托底，不抢上方 7:5 主舞台。");
+        }
+      }
+
+      function applyPreset(preset) {
+        state.preset = preset;
+        wbView.hidden = false;
+        subpageView.hidden = true;
+        state.currentSubpage = null;
+
+        if (preset === "cold") {
+          state.lastVisited = null;
+          state.pinnedIds = [];
+          setFeedback("冷启动：无历史记录时<strong>直接隐去左格与左分隔线</strong>，中区 4 项以产品预设默认落点补满。");
+        } else if (preset === "withAction") {
+          state.lastVisited = {
+            id: "detail-sample-a",
+            parentLabel: "对象详情",
+            targetLabel: "样本 A · 持仓笔记",
+            abstractParent: "对象详情页",
+            abstractTarget: "上次离开的具体落点",
+            relativeTime: "3 分钟前",
+            route: "/detail/sample-a?tab=notes"
+          };
+          state.pinnedIds = ["analytics-strategy-a", "watchlist-followup", "quick-watch"];
+          setFeedback("混编轻动作：不单开工具栏，将 <code>+ 加观察 ▸</code> 直接作为可置顶项混编进中区，以 <code>▸</code> 与跨页 <code>↗</code> 正交。");
+        } else {
+          state.lastVisited = {
+            id: "detail-sample-a",
+            parentLabel: "对象详情",
+            targetLabel: "样本 A · 持仓笔记",
+            abstractParent: "对象详情页",
+            abstractTarget: "上次离开的具体落点",
+            relativeTime: "3 分钟前",
+            route: "/detail/sample-a?tab=notes"
+          };
+          state.pinnedIds = ["analytics-strategy-a", "watchlist-followup"];
+          setFeedback("常态：全条纯灰阶零红点；各入口内部文字与 ↗ 紧贴（4px），中区 4 项紧抱成组并与左侧「上次继续」拉开明显留白（带图钉深色为置顶，浅字重为缓补）。");
+        }
+
+        presetBtns.forEach((b) => {
+          b.setAttribute("aria-pressed", b.getAttribute("data-preset") === preset ? "true" : "false");
+        });
+
+        renderRail();
+      }
+
+      function openAllModal() {
+        renderAllModal();
+        allModalMask.hidden = false;
+      }
+
+      function closeAllModal() {
+        allModalMask.hidden = true;
+      }
+
+      function openActionModal() {
+        watchNameInput.value = "";
+        watchReasonInput.value = "";
+        actionModalMask.hidden = false;
+        window.setTimeout(() => watchNameInput.focus(), 30);
+      }
+
+      function closeActionModal() {
+        actionModalMask.hidden = true;
+      }
+
+      viewBtns.forEach((b) => {
+        b.addEventListener("click", () => applyViewMode(b.getAttribute("data-view")));
+      });
+
+      presetBtns.forEach((b) => {
+        b.addEventListener("click", () => applyPreset(b.getAttribute("data-preset")));
+      });
+
+      resumeBtn.addEventListener("click", () => {
+        if (state.lastVisited) enterSubpage(state.lastVisited);
+      });
+
+      btnBackWb.addEventListener("click", returnToWorkbench);
+
+      btnTogglePinSub.addEventListener("click", () => {
+        const cur = state.currentSubpage;
+        if (!cur) return;
+        const idx = state.pinnedIds.indexOf(cur.id);
+        if (idx !== -1) {
+          state.pinnedIds = state.pinnedIds.filter((id) => id !== cur.id);
+        } else if (state.pinnedIds.length < MAX_VISIBLE) {
+          state.pinnedIds = state.pinnedIds.concat(cur.id);
+        }
+        updateSubpagePinButton();
+      });
+
+      openAllBtn.addEventListener("click", openAllModal);
+      allModalClose.addEventListener("click", closeAllModal);
+      allDoneBtn.addEventListener("click", closeAllModal);
+      allModalMask.addEventListener("click", (e) => {
+        if (e.target === allModalMask) closeAllModal();
+      });
+
+      allResetBtn.addEventListener("click", () => {
+        state.pinnedIds = ["analytics-strategy-a", "watchlist-followup"];
+        renderRail();
+        renderAllModal();
+        setFeedback("已恢复默认置顶（策略 A 归因、待跟进视图）；剩余 2 槽由慢频次自动补位。");
+      });
+
+      actionModalClose.addEventListener("click", closeActionModal);
+      actionModalMask.addEventListener("click", (e) => {
+        if (e.target === actionModalMask) closeActionModal();
+      });
+
+      actionForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = watchNameInput.value.trim();
+        if (!name) return;
+        closeActionModal();
+        setFeedback(
+          "已原地将 <strong>" + name + "</strong> 存入观察池——全程未离开工作台，不影响左格「上次继续」。"
+        );
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (!allModalMask.hidden) closeAllModal();
+          if (!actionModalMask.hidden) closeActionModal();
+        }
+      });
+
+      applyPreset("normal");
+    })();
+  </script>
+</body>
+</html>

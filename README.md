@@ -31,6 +31,8 @@
 
 冷启动、无数据、数据过期、操作结果是横切边界态，写进每一类页面，不单开菜单。
 
+> **视觉层规划**：先用灰阶白模定骨架，框架齐备后再按「底层语义变量 + 6 类组件角色」统一套固定视觉模板换肤，详见 [视觉主题与组件分类换肤规划](patterns/visual-theming.md)。
+
 ### 01 工作台（Workbench）
 
 - [工作台设计模式总纲](patterns/workbench/README.md) — 五大核心模块、L/M/S/XS 四级体量、行动态/静默态/过载态弹性让渡、四大交互决策标准
@@ -41,7 +43,7 @@
 | 02 | **核心态势** | 看事：固定右上 M 级纵排双层卡（上北极星+辅助胶囊 / 下必填长期主义带目标）、单入口虚化弹窗 | [spec.md](patterns/workbench/02-core-overview/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/02-core-overview/demo.html) | 已定型 v1.0 |
 | 03 | **触发待办** | 应急：规则触发、优先级与决策上下文 | — | — | 下一块打磨 |
 | 04 | **定期待办** | 例行：周期习惯任务与静默态接棒 | — | — | 规划中 |
-| 05 | **快捷入口** | 枢纽：固定入口、上次访问与高频动作 | — | — | 规划中 |
+| 05 | **快捷入口** | 枢纽：无框双行轻轨道（~60px），2～3 级穿层直达（不重抄左侧一级栏）、唯一「上次继续」、置顶/缓补与「全部 ▸」弹窗 | [spec.md](patterns/workbench/05-quick-access/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/05-quick-access/demo.html) | 已定型 v1.0 |
 
 ---
 
@@ -53,13 +55,17 @@ product-pattern-book/
 ├── tokens.css                                  # 灰阶白模 + 极克制语义视觉变量
 └── patterns/
     ├── page-types.md                           # 工作平台六类页面 + 横切边界态
+    ├── visual-theming.md                       # 视觉主题与 6 类组件分类换肤规划（待建）
     └── workbench/                              # 01 工作台
         ├── README.md                           # 工作台模式总纲
         ├── 01-personal-status/                 # 模块 01：个人状态
         │   ├── spec.md                         # 原则、数据契约、状态与反模式
         │   └── demo.html                       # 零构建可交互白模 Demo
-        └── 02-core-overview/                   # 模块 02：核心态势
-            ├── spec.md                         # 原则、符号正交规范、数据契约与反模式
+        ├── 02-core-overview/                   # 模块 02：核心态势
+        │   ├── spec.md                         # 原则、符号正交规范、数据契约与反模式
+        │   └── demo.html                       # 零构建可交互白模 Demo
+        └── 05-quick-access/                    # 模块 05：快捷入口
+            ├── spec.md                         # 原则、与全局边界、置顶/缓补规则与反模式
             └── demo.html                       # 零构建可交互白模 Demo
 ```
 
