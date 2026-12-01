@@ -1,0 +1,2982 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>完整工作台总装 Demo（01～05 全模块合体） · product-pattern-book</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-subtle: #f4f4f5;
+      --surface-hero: #ffffff;
+      --border: #e4e4e7;
+      --border-strong: #27272a;
+      --text-primary: #18181b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+
+      --gray-900: #18181b;
+      --gray-700: #3f3f46;
+      --gray-500: #71717a;
+      --gray-400: #a1a1aa;
+      --gray-300: #d4d4d8;
+      --gray-200: #e4e4e7;
+      --gray-100: #f4f4f5;
+
+      /* 全库克制亮色系统 */
+      --highlight: #16a34a;
+      --highlight-mid: #4ade80;
+      --highlight-light: #bbf7d0;
+      --highlight-soft: #f0fdf4;
+      --highlight-text: #15803d;
+
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --warn-border: #fde68a;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-pill: 999px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; }
+
+    /* ========== 外层文档展厅容器 ========== */
+    .page {
+      max-width: 1128px;
+      margin: 0 auto;
+      padding: 20px 24px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: max-width 0.2s ease;
+    }
+
+    .page--with-shell {
+      max-width: 1320px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .crumb a {
+      text-decoration: none;
+      color: var(--text-secondary);
+    }
+
+    .crumb a:hover {
+      color: var(--text-primary);
+      text-decoration: underline;
+    }
+
+    .intro h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .intro p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* ========== 通用按钮与工具栏 ========== */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+    }
+
+    .toolbar__group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toolbar__label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.3;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      color: var(--text-primary);
+      border-color: var(--gray-300);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn[aria-pressed="true"],
+    .btn--primary {
+      background: var(--gray-900);
+      border-color: var(--gray-900);
+      color: #ffffff;
+    }
+
+    .btn--primary:hover:not(:disabled) {
+      background: var(--gray-700);
+      border-color: var(--gray-700);
+      color: #ffffff;
+    }
+
+    .btn--ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+
+    .btn--ghost:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: transparent;
+      color: var(--text-primary);
+    }
+
+    .demo-note {
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px dashed var(--gray-300);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    /* ========== 可选全局壳层容器 ========== */
+    .app-frame {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .app-frame--bare {
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      overflow: visible;
+    }
+
+    .app-shell-top {
+      height: 44px;
+      padding: 0 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .shell-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .shell-brand__mark {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .shell-cmd-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-width: 240px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .shell-cmd-btn:hover {
+      border-color: var(--gray-300);
+      color: var(--text-primary);
+    }
+
+    .shell-kbd {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+    }
+
+    .app-shell-body {
+      display: flex;
+      min-width: 0;
+    }
+
+    .app-sidebar {
+      width: 196px;
+      flex: 0 0 196px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-group-label {
+      padding: 8px 8px 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 9px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 12.5px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .nav-item:hover {
+      background: var(--surface-subtle);
+      color: var(--text-primary);
+    }
+
+    .nav-item--active {
+      background: var(--gray-900);
+      color: #ffffff;
+      font-weight: 500;
+    }
+
+    .nav-item--active:hover {
+      background: var(--gray-900);
+      color: #ffffff;
+    }
+
+    .nav-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 8px 4px;
+    }
+
+    .app-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 14px 16px;
+    }
+
+    .app-frame--bare .app-main {
+      padding: 0;
+    }
+
+    /* 工作台核心版心严格锁死 1080px */
+    .wb-canvas {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ========== 通用胶囊与标签 ========== */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 21px;
+      padding: 0 8px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .pill--ok {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+    }
+
+    .pill--warn {
+      border-color: var(--warn-border);
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .pill--help {
+      cursor: help;
+    }
+
+    .tag-xs {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      font-size: 11px;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .ic-slot {
+      width: 10px;
+      height: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 9px;
+      line-height: 1;
+    }
+
+    .ic-slot--bang {
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* ========================================================
+       01 个人状态（顶部 XS 极低存在感条 + 原地三栏抽屉）
+       ======================================================== */
+    .ps-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .ps-bar {
+      min-height: 40px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .ps-bar__left,
+    .ps-bar__right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .ps-fresh {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ps-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--highlight);
+      flex-shrink: 0;
+    }
+
+    .ps-sep {
+      color: var(--gray-300);
+      user-select: none;
+    }
+
+    .ps-anchor {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .ps-motto {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .ps-streak {
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ps-streak strong {
+      color: var(--highlight-text);
+      font-weight: 600;
+    }
+
+    .ps-toggle-btn {
+      padding: 3px 8px;
+      font-size: 11.5px;
+    }
+
+    .ps-drawer {
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1.05fr);
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .ps-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .ps-col--mid {
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      padding: 0 14px;
+    }
+
+    .ps-col__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .ps-grid66 {
+      display: grid;
+      grid-template-columns: repeat(22, minmax(0, 1fr));
+      gap: 3px;
+      width: 100%;
+    }
+
+    .ps-cell {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 2px;
+      background: var(--gray-200);
+    }
+
+    .ps-cell[data-lv="1"] { background: var(--gray-300); }
+    .ps-cell[data-lv="2"] { background: var(--gray-400); }
+    .ps-cell[data-lv="3"] { background: var(--gray-700); }
+    .ps-cell[data-streak="true"][data-lv="1"] { background: var(--highlight-light); }
+    .ps-cell[data-streak="true"][data-lv="2"] { background: var(--highlight-mid); }
+    .ps-cell[data-streak="true"][data-lv="3"] { background: var(--highlight); }
+    .ps-cell[data-last="true"] { outline: 1px solid var(--gray-900); outline-offset: 0.5px; }
+
+    .ps-week-track {
+      width: 100%;
+      height: 5px;
+      border-radius: var(--radius-pill);
+      background: var(--gray-200);
+      overflow: hidden;
+    }
+
+    .ps-week-fill {
+      height: 100%;
+      background: var(--highlight);
+      border-radius: var(--radius-pill);
+    }
+
+    .ps-kv {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .ps-kv strong {
+      color: var(--text-primary);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ========================================================
+       中部 7:5 恒定高度舞台（412px = 右上 248 + 10 缝 + 右下 154）
+       ======================================================== */
+    .wb-mid {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: 248px 154px;
+      gap: 10px;
+    }
+
+    .wb-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      will-change: transform, opacity;
+    }
+
+    .wb-slot-main {
+      grid-column: 1 / span 7;
+      grid-row: 1 / span 2;
+      height: 412px;
+      border: 1.5px solid var(--border-strong);
+      padding: 15px 22px 14px 16px;
+    }
+
+    .wb-slot-overview {
+      grid-column: 8 / span 5;
+      grid-row: 1;
+      height: 248px;
+      padding: 0;
+    }
+
+    .wb-slot-sub {
+      grid-column: 8 / span 5;
+      grid-row: 2;
+      height: 154px;
+      padding: 12px 14px 12px 20px;
+    }
+
+    .wb-card--calm {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+    }
+
+    /* 公共接缝骑缝圆钮 ⇄ */
+    .wb-seam-swap {
+      grid-column: 7 / span 2;
+      grid-row: 2;
+      justify-self: center;
+      align-self: center;
+      transform: translateX(calc(100% / 12));
+      z-index: 6;
+      position: relative;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      color: var(--text-secondary);
+      box-shadow: 0 0 0 3px var(--bg), 0 1px 3px rgba(0, 0, 0, 0.08);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+    }
+
+    .wb-seam-swap:hover,
+    .wb-seam-swap:focus-visible {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+      background: var(--surface-subtle);
+      outline: none;
+    }
+
+    .wb-seam-swap__icon {
+      font-size: 13px;
+      line-height: 1;
+      transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .wb-seam-swap__tip {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 8px);
+      transform: translate(-50%, 3px);
+      white-space: nowrap;
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 11px;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+
+    .wb-seam-swap:hover .wb-seam-swap__tip,
+    .wb-seam-swap:focus-visible .wb-seam-swap__tip {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, 0);
+    }
+
+    .mod-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .mod-head__left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .mod-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .link-btn:hover {
+      background: var(--surface-subtle);
+      color: var(--text-primary);
+    }
+
+    /* ========================================================
+       02 核心态势（右上 5 列 248px）
+       ======================================================== */
+    .co-pane {
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      flex: 1 1 auto;
+    }
+
+    .co-pane--lt {
+      flex: 0 0 100px;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      padding: 11px 15px;
+    }
+
+    .co-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .co-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .co-val {
+      font-size: 25px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .co-val--sm {
+      font-size: 20px;
+    }
+
+    .co-pills {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .co-track {
+      width: 100%;
+      height: 5px;
+      border-radius: var(--radius-pill);
+      background: var(--gray-200);
+      overflow: hidden;
+    }
+
+    .co-track__fill {
+      height: 100%;
+      background: var(--highlight);
+      border-radius: var(--radius-pill);
+    }
+
+    /* ========================================================
+       03 触发待办（L 主舞台 412px ↔ S 静默安心 154px）
+       ======================================================== */
+    .tr-hero {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      gap: 10px;
+    }
+
+    .tr-focus {
+      flex: 1 1 auto;
+      min-height: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .tr-focus__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tr-focus__title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+
+    .tr-evidence {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .tr-ev-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tr-ev-box span {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .tr-ev-box strong {
+      font-size: 12.5px;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tr-quote {
+      border-left: 2px solid var(--gray-400);
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+
+    .tr-history {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+    }
+
+    .tr-ops {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tr-queue-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 4px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .tr-queue-next {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-muted);
+    }
+
+    .tr-calm {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      gap: 6px;
+    }
+
+    .tr-calm__msg {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--highlight-text);
+    }
+
+    .tr-calm__sub {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* ========================================================
+       04 定期待办（L 主舞台 412px ↔ S 只读预览 154px）
+       ======================================================== */
+    .rt-hero {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      gap: 9px;
+    }
+
+    .rt-prog-track {
+      width: 100%;
+      height: 3px;
+      border-radius: var(--radius-pill);
+      background: var(--gray-200);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .rt-prog-fill {
+      height: 100%;
+      background: var(--highlight);
+      transform-origin: left center;
+      transition: transform 0.24s ease;
+    }
+
+    .rt-done-banner {
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .rt-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 2px;
+    }
+
+    .rt-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: background 0.14s ease, opacity 0.16s ease;
+    }
+
+    .rt-row:hover {
+      background: var(--bg);
+      border-color: var(--gray-300);
+    }
+
+    .rt-row--done,
+    .rt-row--skipped {
+      background: var(--bg);
+      opacity: 0.6;
+    }
+
+    .rt-row--done:hover,
+    .rt-row--skipped:hover {
+      opacity: 0.88;
+    }
+
+    .rt-row__left {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .rt-check {
+      width: 17px;
+      height: 17px;
+      margin-top: 2px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gray-400);
+      background: var(--surface);
+      color: #ffffff;
+      font-size: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+
+    .rt-check[data-checked="true"] {
+      background: var(--highlight);
+      border-color: var(--highlight);
+    }
+
+    .rt-check[data-skipped="true"] {
+      background: var(--gray-300);
+      border-color: var(--gray-400);
+      color: var(--gray-700);
+    }
+
+    .rt-row__info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .rt-row__title-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .rt-row__title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .rt-row--done .rt-row__title,
+    .rt-row--skipped .rt-row__title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .rt-row__desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .rt-row__ops {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .rt-sub {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      gap: 7px;
+    }
+
+    .rt-sub-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .rt-sub-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .rt-sub-line strong {
+      font-weight: 500;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .rt-sub-line span {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .rt-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    /* ========================================================
+       05 快捷入口（底部无框双行轻轨道 · ~60px）
+       ======================================================== */
+    .qa-rail {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 4px 6px;
+      display: flex;
+      align-items: center;
+      min-height: 58px;
+      overflow-x: auto;
+    }
+
+    .qa-sep {
+      width: 1px;
+      height: 28px;
+      background: var(--border);
+      flex-shrink: 0;
+      margin: 0 18px 0 12px;
+    }
+
+    .qa-sep--right {
+      margin: 0 8px 0 0;
+    }
+
+    .qa-cell {
+      height: 48px;
+      padding: 5px 11px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-primary);
+      font: inherit;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      flex: 0 0 auto;
+      transition: background 0.14s ease;
+    }
+
+    .qa-cell:hover {
+      background: var(--surface-subtle);
+    }
+
+    .qa-cell--resume {
+      max-width: 224px;
+    }
+
+    .qa-track {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .qa-end {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .qa-top {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+
+    .qa-pin-ic {
+      width: 11px;
+      height: 11px;
+      color: var(--gray-500);
+      flex-shrink: 0;
+    }
+
+    .qa-bottom {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .qa-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .qa-cell--auto .qa-title {
+      font-weight: 400;
+      color: var(--text-secondary);
+    }
+
+    .qa-cell--auto:hover .qa-title {
+      color: var(--text-primary);
+    }
+
+    .qa-sym {
+      font-size: 11px;
+      color: var(--gray-400);
+      transition: transform 0.14s ease;
+    }
+
+    .qa-cell:hover .qa-sym {
+      transform: translate(1px, -1px);
+      color: var(--text-primary);
+    }
+
+    /* ========================================================
+       模拟跳转后的业务目标页 / 独立复盘页（复用顶部回流条）
+       ======================================================== */
+    .spoke-view {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      min-height: 526px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .spoke-bar {
+      padding: 10px 14px;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .spoke-bar--done {
+      background: var(--highlight-soft);
+      border-bottom-color: var(--highlight-light);
+      color: var(--highlight-text);
+    }
+
+    .spoke-body {
+      padding: 16px 18px;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .spoke-ctx-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .spoke-ctx-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .spoke-ctx-card span { font-size: 11px; color: var(--text-muted); }
+    .spoke-ctx-card strong { font-size: 13px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+    .spoke-native-row {
+      border: 1.5px solid var(--gray-900);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .spoke-textarea {
+      width: 100%;
+      min-height: 76px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      font: inherit;
+      font-size: 13px;
+      resize: vertical;
+    }
+
+    .spoke-textarea:focus {
+      outline: none;
+      border-color: var(--gray-900);
+    }
+
+    /* ========================================================
+       统一居中背景虚化弹窗（拆解 / 观望 / 未来计划 / 全部直达 / ⌘K）
+       ======================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 24, 27, 0.34);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 80;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 760px;
+      max-height: 86vh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .modal--md { max-width: 560px; }
+    .modal--sm { max-width: 480px; }
+
+    .modal__head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal__head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+    .modal__sub { margin: 3px 0 0; font-size: 12px; color: var(--text-muted); }
+
+    .modal__body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal__foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* 未来计划 3 列节拍看板 */
+    .future-board {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .future-col {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .future-col__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--gray-200);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .future-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .future-card--paused { opacity: 0.55; background: var(--surface-subtle); }
+    .future-card--paused .future-card__title { text-decoration: line-through; color: var(--text-muted); }
+    .future-card__title { font-size: 12.5px; font-weight: 600; }
+    .future-card__desc { margin: 0; font-size: 11.5px; color: var(--text-secondary); }
+    .future-card__foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 5px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* 简单表格/选项 */
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .mini-table th,
+    .mini-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .mini-table th {
+      background: var(--bg);
+      color: var(--text-muted);
+      border-top: none;
+      font-weight: 600;
+    }
+
+    .reason-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .reason-chip {
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font: inherit;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .reason-chip[aria-pressed="true"] {
+      border-color: var(--gray-900);
+      background: var(--gray-900);
+      color: #ffffff;
+    }
+
+    .cmd-input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--gray-300);
+      border-radius: var(--radius-sm);
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .cmd-input:focus { outline: none; border-color: var(--gray-900); }
+
+    /* ========== 底部 01~05 总装架构索引表 ========== */
+    .logic-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .logic-panel__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .logic-panel__head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .logic-panel__head span { font-size: 12px; color: var(--text-muted); }
+
+    .logic-code {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    [hidden] { display: none !important; }
+
+    @media (max-width: 900px) {
+      .app-sidebar { display: none; }
+    }
+
+    @media (max-width: 820px) {
+      .wb-mid,
+      .ps-drawer,
+      .spoke-ctx-grid,
+      .future-board,
+      .tr-evidence {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+      }
+      .ps-col--mid {
+        border-left: none;
+        border-right: none;
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 0;
+      }
+      .wb-card { height: auto; overflow: visible; }
+      .wb-slot-main, .wb-slot-overview, .wb-slot-sub {
+        grid-column: span 1;
+        grid-row: auto;
+        padding: 14px 16px;
+      }
+      .wb-slot-overview { padding: 0; }
+      .wb-seam-swap {
+        grid-column: span 1;
+        grid-row: auto;
+        justify-self: center;
+        transform: none;
+        width: auto;
+        height: 26px;
+        padding: 0 10px;
+      }
+      .wb-seam-swap::after { content: " 对调主次位"; font-size: 11px; }
+      .wb-seam-swap__tip { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main id="page-root" class="page">
+    <header class="topbar">
+      <div class="crumb">
+        <a href="../../index.html">product-pattern-book</a>
+        <span>/</span>
+        <span>工作台（Workbench）</span>
+        <span>/</span>
+        <strong>完整总装 Demo（01～05）</strong>
+      </div>
+      <div class="toolbar__group">
+        <a class="btn" href="../../index.html">返回展厅</a>
+        <a class="btn" href="https://github.com/ZLC721/product-pattern-book/blob/main/patterns/workbench/README.md" target="_blank" rel="noreferrer">查看总纲 README</a>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>完整工作台总装 Demo（01～05 五大模块真合体）</h1>
+      <p>
+        一屏验视全部五个已定型模块的真实尺度、留白重心与跨模块联动：<code>01 个人状态</code> 折起约 40px、中部 7:5 舞台恒定 <code>412px</code>（<code>02</code> 固定 248px + <code>03/04</code> 760ms 收束交棒）、<code>05 快捷入口</code> 贴底约 60px；支持一键叠加左侧全局导航壳层与 <code>⌘K</code> 搜索条。
+      </p>
+    </section>
+
+    <section class="toolbar" aria-label="总装控制器">
+      <div class="toolbar__group" role="group" aria-label="切换展示视角">
+        <span class="toolbar__label">视角</span>
+        <button type="button" class="btn" data-view="example" aria-pressed="true">业务示例数据</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑</button>
+      </div>
+
+      <div class="toolbar__group" role="group" aria-label="切换工作台运行态">
+        <span class="toolbar__label">工作台状态</span>
+        <button type="button" class="btn" data-mode="action" aria-pressed="true">行动态（03 坐镇主位）</button>
+        <button type="button" class="btn" data-mode="calm" aria-pressed="false">静默态（04 接棒主位）</button>
+      </div>
+
+      <div class="toolbar__group" role="group" aria-label="切换外部全局壳层">
+        <span class="toolbar__label">外框壳层</span>
+        <button type="button" class="btn" data-shell="bare" aria-pressed="true">纯工作台（1080px）</button>
+        <button type="button" class="btn" data-shell="shell" aria-pressed="false">含左侧导航 + ⌘K 顶栏</button>
+      </div>
+    </section>
+
+    <p class="demo-note">
+      <strong>总装联调指引（正式产品不显示）：</strong>
+      1) 在「行动态」里把 <code>03 触发待办</code> 的 2 条待办全部处理或明确观望，观察清零后自动触发 <strong>760ms 收束交棒</strong>，<code>04 定期待办</code> 丝滑升入左 7 列主位；
+      2) 试试展开顶部 <code>01 个人状态</code> 抽屉、点 <code>02</code>「3 条业务线 ▸」、点 <code>04</code>「未来计划 ▸」横向节拍看板、点 <code>05</code> 任意穿层入口（自动更新「上次继续」），以及点接缝圆钮 <code>⇄</code>。
+    </p>
+
+    <!-- 可选全局壳层 + 工作台主画布 -->
+    <div id="app-frame" class="app-frame app-frame--bare">
+      <!-- 全局顶栏（仅在开启「含左侧导航 + ⌘K 顶栏」时出现） -->
+      <div id="app-shell-top" class="app-shell-top" hidden>
+        <div class="shell-brand">
+          <span class="shell-brand__mark">W</span>
+          <span id="shell-brand-name">个人投资系统 · Workbench</span>
+        </div>
+        <button type="button" id="open-cmd-btn" class="shell-cmd-btn">
+          <span>直达标的 / 策略 / 规则 / 页面…</span>
+          <span class="shell-kbd">⌘K</span>
+        </button>
+        <div class="toolbar__group">
+          <button type="button" id="shell-rules-btn" class="btn">规则与提醒中心 ↗</button>
+        </div>
+      </div>
+
+      <div class="app-shell-body">
+        <!-- 全局左侧 1 级目录（正交于 05 的 2~3 级穿层直达） -->
+        <aside id="app-sidebar" class="app-sidebar" hidden aria-label="全局一级导航">
+          <div class="nav-group-label">主空间</div>
+          <button type="button" class="nav-item nav-item--active" data-nav="workbench">工作台</button>
+          <button type="button" class="nav-item" data-nav="assets">标的管理</button>
+          <button type="button" class="nav-item" data-nav="ledger">交易台账</button>
+          <button type="button" class="nav-item" data-nav="insights">分析洞察</button>
+          <button type="button" class="nav-item" data-nav="reviews">复盘档案</button>
+          <div class="nav-divider"></div>
+          <div class="nav-group-label">系统配置</div>
+          <button type="button" class="nav-item" data-nav="rules">规则与提醒中心</button>
+        </aside>
+
+        <div class="app-main">
+          <div class="wb-canvas">
+            <!-- ==================== 视图 A：完整工作台 ==================== -->
+            <div id="view-workbench" style="display:flex;flex-direction:column;gap:10px;">
+              <!-- 01 个人状态（顶部极低存在感条 + 原地展开 66 天矩阵抽屉） -->
+              <section class="ps-wrap" aria-label="01 个人状态">
+                <div class="ps-bar">
+                  <div class="ps-bar__left">
+                    <span class="ps-fresh">
+                      <span class="ps-dot" aria-hidden="true"></span>
+                      <span id="ps-fresh-text">数据截止 2026-12-01 09:00</span>
+                    </span>
+                    <span class="ps-sep">·</span>
+                    <span id="ps-anchor-text" class="ps-anchor">稳健执舵者</span>
+                    <span id="ps-motto-text" class="ps-motto">少做正确的大决定，用纪律对抗波动</span>
+                  </div>
+                  <div class="ps-bar__right">
+                    <span class="ps-streak">连续 <strong id="ps-days">42</strong> 天 · <strong id="ps-weeks">18</strong> 周</span>
+                    <button type="button" id="ps-toggle" class="btn ps-toggle-btn" aria-expanded="false">个人状态 ▾</button>
+                  </div>
+                </div>
+                <div id="ps-drawer" class="ps-drawer" hidden>
+                  <div class="ps-col">
+                    <div class="ps-col__head">
+                      <span id="ps-c1-title">身份锚点与底线原则</span>
+                      <span>长期自我对齐</span>
+                    </div>
+                    <div class="ps-kv"><span id="ps-p1-k">仓位上限</span><strong id="ps-p1-v">单策略 ≤ 40%</strong></div>
+                    <div class="ps-kv"><span id="ps-p2-k">回撤熔断</span><strong id="ps-p2-v">月回撤 ≤ −5.0%</strong></div>
+                    <div class="ps-kv"><span id="ps-p3-k">行动纪律</span><strong id="ps-p3-v">先写逻辑再下单</strong></div>
+                  </div>
+                  <div class="ps-col ps-col--mid">
+                    <div class="ps-col__head">
+                      <span>66 天微习惯热力矩阵（近 66 日）</span>
+                      <span id="ps-66-stat">已连续 42 / 66 天</span>
+                    </div>
+                    <div id="ps-grid66" class="ps-grid66" aria-hidden="true"></div>
+                    <div style="margin-top:auto;display:flex;flex-direction:column;gap:4px;">
+                      <div class="ps-col__head">
+                        <span>66 周长期复盘进度</span>
+                        <span id="ps-66w-stat">18 / 66 周（27%）</span>
+                      </div>
+                      <div class="ps-week-track"><div class="ps-week-fill" style="width:27%;"></div></div>
+                    </div>
+                  </div>
+                  <div class="ps-col">
+                    <div class="ps-col__head">
+                      <span>阶段里程碑</span>
+                      <span>静默记录</span>
+                    </div>
+                    <div class="ps-kv"><span>本月遵守规则率</span><strong style="color:var(--highlight-text);">94%</strong></div>
+                    <div class="ps-kv"><span>累计闭环触发单</span><strong id="ps-closed-cnt">37 条</strong></div>
+                    <div class="ps-kv"><span>近 30 天无情绪追高</span><strong>达成 ✓</strong></div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- 中部 7:5 恒定高度舞台（412px） -->
+              <div class="wb-mid">
+                <!-- 03 触发待办（初始行动态坐镇左 7 列 L · 412px） -->
+                <section id="wb-node-trigger" class="wb-card wb-slot-main" aria-label="03 触发待办">
+                  <!-- 行动态 L 视图 -->
+                  <div id="tr-hero-view" class="tr-hero">
+                    <div class="mod-head">
+                      <div class="mod-head__left">
+                        <h2 id="tr-title" class="mod-title">触发待办</h2>
+                        <span id="tr-count-pill" class="pill pill--warn">待处理 2 条</span>
+                      </div>
+                      <span id="tr-pos-pill" class="pill">第 1 / 2 条</span>
+                    </div>
+
+                    <div id="tr-focus-card" class="tr-focus"></div>
+
+                    <div class="tr-queue-bar">
+                      <span id="tr-queue-next" class="tr-queue-next"></span>
+                      <div class="toolbar__group">
+                        <button type="button" id="tr-prev" class="btn">‹ 上一条</button>
+                        <button type="button" id="tr-next" class="btn">下一条 ›</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 静默态 S 安心确认视图（154px） -->
+                  <div id="tr-calm-view" class="tr-calm" hidden>
+                    <div class="mod-head">
+                      <div class="mod-head__left">
+                        <h2 class="mod-title">触发待办</h2>
+                        <span class="pill pill--ok">✓ 零触发</span>
+                      </div>
+                    </div>
+                    <div>
+                      <p id="tr-calm-msg" class="tr-calm__msg">✓ 全部 12 条哨兵规则运行在安全线内</p>
+                      <p id="tr-calm-sub" class="tr-calm__sub">当前无需应急介入，左 7 列主舞台已交棒给「定期待办」。</p>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- 02 核心态势（永久固定右上 5 列 M · 248px） -->
+                <aside class="wb-card wb-slot-overview" aria-label="02 核心态势">
+                  <div class="co-pane">
+                    <div class="co-row">
+                      <span id="co-primary-name" class="co-name">总账户年度收益率</span>
+                      <button type="button" id="co-open-breakdown" class="link-btn">3 条业务线 ▸</button>
+                    </div>
+                    <div class="co-row">
+                      <span id="co-primary-val" class="co-val">+16.8%</span>
+                      <span id="co-primary-trend" class="pill pill--ok">
+                        <span class="ic-slot">▲</span><span>同比 +6.1%</span>
+                      </span>
+                    </div>
+                    <div class="co-pills">
+                      <span id="co-aux-1" class="pill pill--help" title="当前组合仓位处于舒适带内">
+                        <span class="ic-slot">●</span><span>仓位 68%</span>
+                      </span>
+                      <span id="co-aux-2" class="pill pill--warn pill--help" title="策略 B 本月最大回撤逼近 −5.0% 预警线">
+                        <span class="ic-slot ic-slot--bang">!</span><span>回撤 · 月 −4.8%</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="co-pane co-pane--lt">
+                    <div class="co-row">
+                      <span id="co-lt-name" class="co-name">年度预期被动收入</span>
+                      <span id="co-lt-trend" class="pill pill--ok">
+                        <span class="ic-slot">▲</span><span>同比 +14.2%</span>
+                      </span>
+                    </div>
+                    <div class="co-row">
+                      <span id="co-lt-val" class="co-val co-val--sm">¥48,600</span>
+                      <span id="co-lt-meta" style="font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums;">目标 ¥60,000 · 81%</span>
+                    </div>
+                    <div class="co-track"><div class="co-track__fill" style="width:81%;"></div></div>
+                  </div>
+                </aside>
+
+                <!-- 04 定期待办（行动态退居右下 5 列 S · 154px ↔ 静默态升入左 7 列 L · 412px） -->
+                <section id="wb-node-routine" class="wb-card wb-slot-sub" aria-label="04 定期待办">
+                  <!-- 主舞台 L 视图（412px） -->
+                  <div id="rt-hero-view" class="rt-hero" hidden>
+                    <div class="mod-head">
+                      <div class="mod-head__left">
+                        <h2 id="rt-hero-title" class="mod-title">定期待办</h2>
+                        <span id="rt-prog-pill" class="pill">本期 1 / 4</span>
+                      </div>
+                      <button type="button" id="rt-open-future" class="link-btn">未来计划 ▸</button>
+                    </div>
+
+                    <div class="rt-prog-track"><div id="rt-prog-fill" class="rt-prog-fill" style="transform:scaleX(0.25);"></div></div>
+
+                    <div id="rt-done-banner" class="rt-done-banner" hidden>
+                      <strong id="rt-done-msg">✓ 本期例行节拍已全部完成</strong>
+                      <span id="rt-next-hint">下次例行：下周一</span>
+                    </div>
+
+                    <div id="rt-list" class="rt-list" role="list"></div>
+
+                    <div class="rt-foot">
+                      <span id="rt-window-label">当前窗口：本周例行 + 本月 1 日（未到期项收在右上「未来计划 ▸」）</span>
+                      <span>点已划掉项可随时还原</span>
+                    </div>
+                  </div>
+
+                  <!-- 次席 S 只读紧凑预览（154px，零勾选框） -->
+                  <div id="rt-sub-view" class="rt-sub">
+                    <div class="mod-head">
+                      <div class="mod-head__left">
+                        <h2 class="mod-title">定期待办</h2>
+                        <span id="rt-sub-pill" class="pill">剩 3 项</span>
+                      </div>
+                      <button type="button" id="rt-open-future-sub" class="link-btn">未来计划 ▸</button>
+                    </div>
+                    <div id="rt-sub-list" class="rt-sub-list"></div>
+                    <div class="rt-sub-line" style="font-size:11px;color:var(--text-muted);">
+                      <span id="rt-sub-more">其余 1 项待做</span>
+                      <span>点左侧「⇄」可先处理</span>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- 公共接缝骑缝圆钮 -->
+                <button type="button" id="wb-seam-swap" class="wb-seam-swap" aria-label="对调触发待办与定期待办主次位">
+                  <span id="wb-seam-icon" class="wb-seam-swap__icon" aria-hidden="true">⇄</span>
+                  <span id="wb-seam-tip" class="wb-seam-swap__tip" role="tooltip">对调主次位 · 切「定期待办」至主位</span>
+                </button>
+              </div>
+
+              <!-- 05 快捷入口（底部无框双行轻轨道 · ~60px） -->
+              <nav id="qa-rail" class="qa-rail" aria-label="05 快捷入口"></nav>
+            </div>
+
+            <!-- ==================== 视图 B：模拟目标业务页 / 复盘专页 ==================== -->
+            <div id="view-spoke" class="spoke-view" hidden>
+              <div id="spoke-bar" class="spoke-bar">
+                <div class="toolbar__group">
+                  <button type="button" id="spoke-back-btn" class="btn">← 返回工作台</button>
+                  <span id="spoke-bar-text"></span>
+                </div>
+                <div class="toolbar__group">
+                  <button type="button" id="spoke-pin-btn" class="btn" hidden>☆ 钉到工作台</button>
+                  <button type="button" id="spoke-return-primary" class="btn btn--primary" hidden>返回工作台 ←</button>
+                  <button type="button" id="spoke-stay-btn" class="btn btn--ghost" hidden>留在当前页</button>
+                </div>
+              </div>
+              <div id="spoke-body" class="spoke-body"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部总装结构索引表 -->
+    <section class="logic-panel" aria-label="工作台五大模块总装架构表">
+      <div class="logic-panel__head">
+        <h2>工作台总装架构对照（01～05 + 全局壳层）</h2>
+        <span>每块积木均可单独查阅规范与单模块 Demo，合体后尺度与符号系统 100% 统一</span>
+      </div>
+      <table class="mini-table">
+        <thead>
+          <tr>
+            <th>模块 / 层次</th>
+            <th>固定尺度与站位</th>
+            <th>核心职责与联动关系</th>
+            <th>独立模块 Demo</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>01 个人状态</strong></td>
+            <td><span class="logic-code">顶部 XS · ~40px + 抽屉</span></td>
+            <td>数据新鲜度、身份锚点、66 天/66 周节拍；接收 03/04 闭环后的连续天数反哺</td>
+            <td><a href="./01-personal-status/demo.html">打开 01 Demo →</a></td>
+          </tr>
+          <tr>
+            <td><strong>02 核心态势</strong></td>
+            <td><span class="logic-code">右上 5 列 M · 248px 固定</span></td>
+            <td>唯一指标卡：主结果指标 + 只读辅助态（<code>●/!</code>）+ 业务线拆解弹窗 + 长期目标进度条</td>
+            <td><a href="./02-core-overview/demo.html">打开 02 Demo →</a></td>
+          </tr>
+          <tr>
+            <td><strong>03 触发待办</strong></td>
+            <td><span class="logic-code">左 7 列 L 412px ↔ 右下 S 154px</span></td>
+            <td>应急决策台：单条聚焦、原生跳页三层防丢消解、观望 2 出口；清零自动 760ms 交棒给 04</td>
+            <td><a href="./03-trigger-todo/demo.html">打开 03 Demo →</a></td>
+          </tr>
+          <tr>
+            <td><strong>04 定期待办</strong></td>
+            <td><span class="logic-code">右下 S 154px ↔ 左 7 列 L 412px</span></td>
+            <td>周期检查单：仅看当前窗口、复盘跳独立专页、沉底划掉、未来计划 3 栏横向节拍看板</td>
+            <td><a href="./04-routine-todo/demo.html">打开 04 Demo →</a></td>
+          </tr>
+          <tr>
+            <td><strong>05 快捷入口</strong></td>
+            <td><span class="logic-code">底部轻轨道 · ~60px</span></td>
+            <td>2～3 级穿层直达（与左导正交）：上次继续 + 4 项紧凑抱团（图钉置顶/缓补）+ 全部 ▸ 弹窗</td>
+            <td><a href="./05-quick-access/demo.html">打开 05 Demo →</a></td>
+          </tr>
+          <tr>
+            <td><strong>全局壳层（可选）</strong></td>
+            <td><span class="logic-code">左导 196px + 顶栏 44px</span></td>
+            <td>一级导航目录、<code>⌘K</code> 全局直达搜索、统一规则与提醒中心（不挤占工作台卡片空间）</td>
+            <td>顶部切换「外框壳层」即可预览</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- 统一复用居中背景虚化弹窗 -->
+  <div id="modal-mask" class="modal-backdrop" hidden>
+    <div id="modal-box" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal__head">
+        <div>
+          <h2 id="modal-title">弹窗标题</h2>
+          <p id="modal-sub" class="modal__sub"></p>
+        </div>
+        <button type="button" id="modal-close" class="btn">关闭</button>
+      </div>
+      <div id="modal-body" class="modal__body"></div>
+      <div id="modal-foot" class="modal__foot"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const PIN_SVG =
+        '<svg class="qa-pin-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M9.8 2.2l4 4-1.5 1.5-1.1-.4-2.3 2.3.4 2.1-1.1 1.1-2.5-2.5-3 3-.7-.7 3-3-2.5-2.5 1.1-1.1 2.1.4 2.3-2.3-.4-1.1 1.5-1.5z"/>' +
+        "</svg>";
+
+      /* ---------- 初始数据 ---------- */
+      const BASE_TRIGGERS = [
+        {
+          id: "tr-drawdown",
+          archetype: "! 防线守卫",
+          absArchetype: "! 原型 1 · 防线守卫（硬红线）",
+          title: "策略 B 当月最大回撤 −4.8%，逼近 −5.0% 硬熔断线",
+          absTitle: "核心约束/风控指标逼近或击穿硬红线",
+          ev1k: "当前回撤 / 阈值",
+          ev1v: "−4.8% / −5.0%",
+          ev2k: "涉及仓位占比",
+          ev2v: "总账户 28%（3 只标的）",
+          absEv1v: "当前值 vs 预设阈值",
+          absEv2v: "波及范围 / 暴露敞口",
+          quote: "「若单策略月回撤触及 −5%，先减半弹性仓位，禁止逆势摊平。」— 规则 v2.3",
+          absQuote: "「用户预先写下的决策契约原话」— 规则原文锚点",
+          history: "近 90 天同规则触发 2 次：1 次减仓避险、1 次观望后回稳",
+          actionLabel: "去调仓并记录 ↗",
+          absAction: "去目标业务页处理 ↗",
+          spokePath: "标的管理 / 策略 B 持仓列表（已自动高亮定位）",
+          spokeActionText: "执行减仓 10% 并留痕（原生提交）",
+          isContractReview: false
+        },
+        {
+          id: "tr-recheck",
+          archetype: "● 契约重审",
+          absArchetype: "● 原型 4 · 契约重审（到期回访）",
+          title: "「样本 A 跌破买点」3 天观望期已到，请按约重审",
+          absTitle: "上次「明确观望」设定的到期回访重审项",
+          ev1k: "上次观望理由",
+          ev1v: "信息未齐 · 等季报落地",
+          ev2k: "现价 vs 原买点",
+          ev2v: "¥41.20（较买点 −3.1%）",
+          absEv1v: "继承父级观望理由与上下文",
+          absEv2v: "当前实时变化对照",
+          quote: "「季报若扣非增速 ≥ 15% 且估值仍在击球区，则按计划建首仓。」— 3 天前自留备注",
+          absQuote: "「继承原始触发来源与观望承诺，保证不断链」",
+          history: "来源：机会雷达 · 样本 A（3 天前转入定时重审）",
+          actionLabel: "去处理并记录 ↗",
+          absAction: "去原业务页按约处理 ↗",
+          spokePath: "标的管理 / 样本 A 交易计划（继承父级锚点高亮）",
+          spokeActionText: "按计划录入首仓委托（原生提交）",
+          isContractReview: true
+        }
+      ];
+
+      const BASE_ROUTINES = [
+        {
+          id: "rt-weekly-review",
+          archetype: "复盘保养",
+          absArchetype: "原型 3 · 复盘保养",
+          cadence: "每周日",
+          absCadence: "周窗口",
+          title: "每周策略与交易复盘",
+          absTitle: "周期复盘任务（统一跳独立复盘专题页）",
+          desc: "对照本周持仓、平仓记录与大盘基准，检查纪律偏离",
+          absDesc: "需结合多维上下文，在独立专题页原生保存后自动打勾",
+          actionLabel: "去复盘 ↗",
+          absAction: "跳独立复盘页 ↗",
+          spokeTitle: "第 48 周 · 策略与交易复盘专题页",
+          spokeCtx: [
+            { k: "本周组合 vs 沪深300", v: "+1.4% / +0.6%" },
+            { k: "本周成交 / 平仓", v: "2 笔买入 · 1 笔止盈" },
+            { k: "纪律偏离记录", v: "0 次情绪追高" }
+          ]
+        },
+        {
+          id: "rt-cashflow",
+          archetype: "核对补录",
+          absArchetype: "原型 1 · 核对补录",
+          cadence: "每月 1 日",
+          absCadence: "月窗口",
+          title: "月度股息与现金流补录",
+          absTitle: "周期补录 / 账实核对任务",
+          desc: "录入上月实际到账股息与备用金变动（无变动可直接勾选）",
+          absDesc: "跳对应录入页保存并自动打勾，无异动可原地轻勾",
+          actionLabel: "去补录 ↗",
+          absAction: "跳录入页 ↗",
+          spokeTitle: "现金流与股息台账 · 11 月补录页",
+          spokeCtx: [
+            { k: "上月预计股息", v: "¥3,850（2 只标的）" },
+            { k: "备用金余额", v: "¥42,600" },
+            { k: "待核对差异", v: "1 笔分红到账" }
+          ]
+        },
+        {
+          id: "rt-ledger",
+          archetype: "核对补录",
+          absArchetype: "原型 1 · 轻量核对",
+          cadence: "每周五",
+          absCadence: "周窗口",
+          title: "核对本周交易流水一致性",
+          absTitle: "低摩擦周期核对任务（可原地勾选）",
+          desc: "确认券商端成交均已同步入账，无漏记或重复",
+          absDesc: "无复杂上下文时可直接原地打勾",
+          actionLabel: null,
+          absAction: null
+        },
+        {
+          id: "rt-watchlist",
+          archetype: "周期巡检",
+          absArchetype: "原型 2 · 周期巡检",
+          cadence: "每周",
+          absCadence: "周窗口",
+          title: "固定观察单估值巡检",
+          absTitle: "周期扫盘巡检任务（防盲区）",
+          desc: "扫视备选池估值水位与财报动态，保持池子鲜活",
+          absDesc: "跳列表扫一眼重点对象池，返回或原地打勾",
+          actionLabel: "去巡检 ↗",
+          absAction: "跳列表巡检 ↗",
+          spokeTitle: "观察单列表 · 每周估值巡检",
+          spokeCtx: [
+            { k: "观察池标的数", v: "9 只（上限 10 只）" },
+            { k: "近击球区标的", v: "2 只（距线 < 5%）" },
+            { k: "本周新增公告", v: "3 条已汇总" }
+          ]
+        }
+      ];
+
+      const FUTURE_COLUMNS = [
+        {
+          title: "下周 · 周度",
+          absTitle: "近周期列 · 下周",
+          eta: "7 天后",
+          items: [
+            { id: "fu-1", arch: "周期巡检", date: "12-08", title: "固定观察单估值巡检", desc: "下周窗口开启自动浮出主列表", paused: false },
+            { id: "fu-2", arch: "复盘保养", date: "12-13", title: "第 49 周策略与交易复盘", desc: "到期前往独立复盘专题页归档", paused: false }
+          ]
+        },
+        {
+          title: "本月稍后 · 月度",
+          absTitle: "中周期列 · 月度",
+          eta: "14 天后",
+          items: [
+            { id: "fu-3", arch: "核对补录", date: "12-15", title: "月度定投扣款与配比核查", desc: "检查定投执行与资产配比漂移", paused: false },
+            { id: "fu-4", arch: "复盘保养", date: "12-30", title: "12 月账户收益归因月报", desc: "月度收官复盘各策略贡献", paused: false }
+          ]
+        },
+        {
+          title: "季末 / 年末 · 长周期",
+          absTitle: "长周期列 · 季/年",
+          eta: "30 天后",
+          items: [
+            { id: "fu-5", arch: "复盘保养", date: "12-31", title: "季度规则与风险阈值体检", desc: "回顾哨兵是否过松或过敏", paused: false },
+            { id: "fu-6", arch: "复盘保养", date: "12-31", title: "年度投资系统与目标复核", desc: "校准次年长期目标与仓位上限", paused: false }
+          ]
+        }
+      ];
+
+      const QA_CATALOG = [
+        { id: "qa-a", l1: "标的管理", title: "样本 A 详情", absL1: "对象域", absTitle: "2 级详情页 A", pinned: true, freq: 92 },
+        { id: "qa-b", l1: "分析洞察", title: "策略 A 归因", absL1: "分析域", absTitle: "3 级报表页 B", pinned: true, freq: 81 },
+        { id: "qa-c", l1: "标的管理", title: "固定观察单", absL1: "对象域", absTitle: "2 级集合页 C", pinned: false, freq: 76 },
+        { id: "qa-d", l1: "交易台账", title: "记一笔成交", absL1: "轻动作", absTitle: "高频轻动作 D", pinned: false, freq: 70 },
+        { id: "qa-e", l1: "复盘档案", title: "月度复盘墙", absL1: "归档域", absTitle: "2 级归档页 E", pinned: false, freq: 52 },
+        { id: "qa-f", l1: "规则中心", title: "哨兵规则库", absL1: "配置域", absTitle: "规则配置页 F", pinned: false, freq: 44 }
+      ];
+
+      const BREAKDOWN_ROWS = [
+        { name: "策略 A · 高股息红利", absName: "业务线 A（核心压舱）", weight: "46%", ytd: "+19.4%", trend: "▲ +7.2%", status: "● 正常" },
+        { name: "策略 B · 成长轮动", absName: "业务线 B（弹性进攻）", weight: "28%", ytd: "+14.1%", trend: "▼ −4.8% 月回撤", status: "! 近熔断线" },
+        { name: "策略 C · 现金与债底", absName: "业务线 C（防御缓冲）", weight: "26%", ytd: "+3.9%", trend: "▲ 稳健", status: "● 正常" }
+      ];
+
+      const WATCH_REASONS = [
+        { id: "r1", label: "信息未齐（等财报/公告落地）" },
+        { id: "r2", label: "短期噪音（市场情绪波动）" },
+        { id: "r3", label: "资源受限（当前仓位/现金不足）" },
+        { id: "r4", label: "规则过敏（拟后续微调阈值）" }
+      ];
+
+      /* ---------- 全局状态 ---------- */
+      let state = {
+        viewMode: "example",
+        shellMode: "bare",
+        mainOwner: "trigger", // "trigger" | "routine"
+        triggers: [],
+        trIdx: 0,
+        routines: [],
+        resumeItem: { id: "qa-a", l1: "上次继续", title: "样本 A 详情", absTitle: "上次离开的 2 级页" },
+        closedCount: 37,
+        streakDays: 42,
+        animToken: 0,
+        seamTurns: 0,
+        activeSpoke: null // { type: "trigger"|"routine"|"qa", item, saved }
+      };
+
+      /* ---------- DOM ---------- */
+      const pageRoot = document.getElementById("page-root");
+      const appFrame = document.getElementById("app-frame");
+      const appShellTop = document.getElementById("app-shell-top");
+      const appSidebar = document.getElementById("app-sidebar");
+
+      const viewWorkbench = document.getElementById("view-workbench");
+      const viewSpoke = document.getElementById("view-spoke");
+      const spokeBar = document.getElementById("spoke-bar");
+      const spokeBackBtn = document.getElementById("spoke-back-btn");
+      const spokeBarText = document.getElementById("spoke-bar-text");
+      const spokePinBtn = document.getElementById("spoke-pin-btn");
+      const spokeReturnPrimary = document.getElementById("spoke-return-primary");
+      const spokeStayBtn = document.getElementById("spoke-stay-btn");
+      const spokeBody = document.getElementById("spoke-body");
+
+      const psToggle = document.getElementById("ps-toggle");
+      const psDrawer = document.getElementById("ps-drawer");
+      const psDays = document.getElementById("ps-days");
+      const psClosedCnt = document.getElementById("ps-closed-cnt");
+      const psGrid66 = document.getElementById("ps-grid66");
+
+      const trigNode = document.getElementById("wb-node-trigger");
+      const routNode = document.getElementById("wb-node-routine");
+      const seamSwapBtn = document.getElementById("wb-seam-swap");
+      const seamIcon = document.getElementById("wb-seam-icon");
+      const seamTip = document.getElementById("wb-seam-tip");
+
+      const trHeroView = document.getElementById("tr-hero-view");
+      const trCalmView = document.getElementById("tr-calm-view");
+      const trCountPill = document.getElementById("tr-count-pill");
+      const trPosPill = document.getElementById("tr-pos-pill");
+      const trFocusCard = document.getElementById("tr-focus-card");
+      const trQueueNext = document.getElementById("tr-queue-next");
+      const trPrevBtn = document.getElementById("tr-prev");
+      const trNextBtn = document.getElementById("tr-next");
+
+      const rtHeroView = document.getElementById("rt-hero-view");
+      const rtSubView = document.getElementById("rt-sub-view");
+      const rtProgPill = document.getElementById("rt-prog-pill");
+      const rtProgFill = document.getElementById("rt-prog-fill");
+      const rtDoneBanner = document.getElementById("rt-done-banner");
+      const rtList = document.getElementById("rt-list");
+      const rtSubPill = document.getElementById("rt-sub-pill");
+      const rtSubList = document.getElementById("rt-sub-list");
+      const rtSubMore = document.getElementById("rt-sub-more");
+
+      const qaRail = document.getElementById("qa-rail");
+
+      const modalMask = document.getElementById("modal-mask");
+      const modalBox = document.getElementById("modal-box");
+      const modalTitle = document.getElementById("modal-title");
+      const modalSub = document.getElementById("modal-sub");
+      const modalBody = document.getElementById("modal-body");
+      const modalFoot = document.getElementById("modal-foot");
+      const modalClose = document.getElementById("modal-close");
+
+      const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* ---------- 初始化 66 天矩阵 ---------- */
+      function build66Grid() {
+        psGrid66.innerHTML = "";
+        for (let i = 0; i < 66; i++) {
+          const cell = document.createElement("span");
+          cell.className = "ps-cell";
+          const inStreak = i >= 24;
+          const lv = inStreak ? ((i % 3) + 1) : (i % 4 === 0 ? 0 : (i % 3));
+          cell.setAttribute("data-lv", String(lv));
+          if (inStreak) cell.setAttribute("data-streak", "true");
+          if (i === 65) cell.setAttribute("data-last", "true");
+          psGrid66.appendChild(cell);
+        }
+      }
+
+      /* ---------- 760ms 公共接缝中心收束交棒动效 ---------- */
+      function getSeamCenter() {
+        const hr = seamSwapBtn.getBoundingClientRect();
+        if (hr.width > 0) return { x: hr.left + hr.width / 2, y: hr.top + hr.height / 2 };
+        const rA = trigNode.getBoundingClientRect();
+        const rB = routNode.getBoundingClientRect();
+        return { x: (rA.left + rB.left + rA.width) / 2, y: (rA.top + rB.top + rA.height) / 2 };
+      }
+
+      function convergeSwapAnimate(applyDomChange) {
+        if (reducedMotion) { applyDomChange(); return; }
+        const token = ++state.animToken;
+        const nodes = [trigNode, routNode];
+
+        state.seamTurns += 1;
+        seamIcon.style.transform = "rotate(" + (state.seamTurns * 180) + "deg)";
+
+        nodes.forEach((el) => { el.style.transition = "none"; el.style.transform = ""; el.style.opacity = ""; });
+        const hub = getSeamCenter();
+        nodes.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const dx = (hub.x - (r.left + r.width / 2)) * 0.34;
+          const dy = (hub.y - (r.top + r.height / 2)) * 0.34;
+          el.style.transformOrigin = "center center";
+          el.style.transition = "transform 260ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease-in";
+          el.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(0.93)";
+          el.style.opacity = "0.14";
+        });
+
+        window.setTimeout(() => {
+          if (token !== state.animToken) return;
+          applyDomChange();
+          const nextHub = getSeamCenter();
+          nodes.forEach((el) => {
+            const r = el.getBoundingClientRect();
+            const dx = (nextHub.x - (r.left + r.width / 2)) * 0.3;
+            const dy = (nextHub.y - (r.top + r.height / 2)) * 0.3;
+            el.style.transition = "none";
+            el.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(0.93)";
+            el.style.opacity = "0.14";
+          });
+          trigNode.getBoundingClientRect();
+          nodes.forEach((el) => {
+            const delay = el.classList.contains("wb-slot-main") ? "0ms" : "70ms";
+            el.style.transition = "transform 420ms cubic-bezier(0.16, 1, 0.3, 1) " + delay + ", opacity 340ms ease-out " + delay;
+            el.style.transform = "translate(0, 0) scale(1)";
+            el.style.opacity = "1";
+          });
+          window.setTimeout(() => {
+            if (token !== state.animToken) return;
+            nodes.forEach((el) => { el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; });
+          }, 520);
+        }, 270);
+      }
+
+      function applySlotLayout(owner, animate) {
+        const update = () => {
+          state.mainOwner = owner;
+          const hasTr = state.triggers.length > 0;
+          const trIsMain = owner === "trigger";
+
+          if (trIsMain) {
+            trigNode.className = "wb-card wb-slot-main" + (hasTr ? "" : " wb-card--calm");
+            routNode.className = "wb-card wb-slot-sub";
+            trHeroView.hidden = !hasTr;
+            trCalmView.hidden = hasTr;
+            rtHeroView.hidden = true;
+            rtSubView.hidden = false;
+            seamTip.textContent = "对调主次位 · 切「定期待办」至主位";
+          } else {
+            routNode.className = "wb-card wb-slot-main";
+            trigNode.className = "wb-card wb-slot-sub" + (hasTr ? "" : " wb-card--calm");
+            trHeroView.hidden = !hasTr;
+            trCalmView.hidden = hasTr;
+            rtHeroView.hidden = false;
+            rtSubView.hidden = true;
+            seamTip.textContent = "对调主次位 · 切「触发待办」至主位";
+          }
+          renderAll();
+        };
+
+        if (animate && owner !== state.mainOwner) convergeSwapAnimate(update);
+        else update();
+      }
+
+      /* ---------- 渲染五大模块 ---------- */
+      function renderAll() {
+        const isAbs = state.viewMode === "abstract";
+        const hasTr = state.triggers.length > 0;
+
+        /* 01 个人状态 */
+        document.getElementById("ps-fresh-text").textContent = isAbs ? "数据新鲜度时间戳（系统同步）" : "数据截止 2026-12-01 09:00";
+        document.getElementById("ps-anchor-text").textContent = isAbs ? "身份锚点" : "稳健执舵者";
+        document.getElementById("ps-motto-text").textContent = isAbs ? "一句话长期原则与自我校准" : "少做正确的大决定，用纪律对抗波动";
+        psDays.textContent = String(state.streakDays);
+        psClosedCnt.textContent = state.closedCount + " 条";
+
+        /* 02 核心态势 */
+        document.getElementById("co-primary-name").textContent = isAbs ? "核心主结果指标（当前主周期）" : "总账户年度收益率";
+        document.getElementById("co-open-breakdown").textContent = isAbs ? "按子维度拆解 ▸" : "3 条业务线 ▸";
+        document.getElementById("co-lt-name").textContent = isAbs ? "长期主义北极星指标" : "年度预期被动收入";
+
+        const aux2 = document.getElementById("co-aux-2");
+        if (hasTr) {
+          aux2.className = "pill pill--warn pill--help";
+          aux2.innerHTML = '<span class="ic-slot ic-slot--bang">!</span><span>' + (isAbs ? "预警辅助态（需关注）" : "回撤 · 月 −4.8%") + "</span>";
+        } else {
+          aux2.className = "pill pill--help";
+          aux2.innerHTML = '<span class="ic-slot">●</span><span>' + (isAbs ? "正常辅助态（安全线内）" : "回撤 · 月 −2.1%") + "</span>";
+        }
+
+        /* 03 触发待办 */
+        if (hasTr) {
+          if (state.trIdx >= state.triggers.length) state.trIdx = 0;
+          const cur = state.triggers[state.trIdx];
+          document.getElementById("tr-title").textContent = isAbs ? "触发待办（应急决策台）" : "触发待办";
+          trCountPill.textContent = "待处理 " + state.triggers.length + " 条";
+          trPosPill.textContent = "第 " + (state.trIdx + 1) + " / " + state.triggers.length + " 条";
+
+          const isMain = state.mainOwner === "trigger";
+          if (!isMain) {
+            /* 若用户在行动态主动把 03 换去右下角 S 态，给出紧凑摘要 */
+            trHeroView.hidden = true;
+            trCalmView.hidden = false;
+            document.getElementById("tr-calm-msg").textContent = "! 当前仍有 " + state.triggers.length + " 条触发待办待拍板";
+            document.getElementById("tr-calm-msg").style.color = "var(--warn)";
+            document.getElementById("tr-calm-sub").textContent = "首条：" + (isAbs ? cur.absTitle : cur.title) + "（点左侧 ⇄ 切回主位处理）";
+          } else {
+            trHeroView.hidden = false;
+            trCalmView.hidden = true;
+            trFocusCard.innerHTML =
+              '<div class="tr-focus__head">' +
+                '<span class="pill ' + (cur.isContractReview ? "" : "pill--warn") + '">' + (isAbs ? cur.absArchetype : cur.archetype) + "</span>" +
+                '<span style="font-size:11px;color:var(--text-muted);">规则实时哨兵触发</span>' +
+              "</div>" +
+              '<h3 class="tr-focus__title">' + (isAbs ? cur.absTitle : cur.title) + "</h3>" +
+              '<div class="tr-evidence">' +
+                '<div class="tr-ev-box"><span>' + cur.ev1k + "</span><strong>" + (isAbs ? cur.absEv1v : cur.ev1v) + "</strong></div>" +
+                '<div class="tr-ev-box"><span>' + cur.ev2k + "</span><strong>" + (isAbs ? cur.absEv2v : cur.ev2v) + "</strong></div>" +
+              "</div>" +
+              '<div class="tr-quote">' + (isAbs ? cur.absQuote : cur.quote) + "</div>" +
+              '<div class="tr-history">' + cur.history + "</div>" +
+              '<div class="tr-ops">' +
+                '<div class="toolbar__group">' +
+                  '<button type="button" id="tr-go-btn" class="btn btn--primary">' + (isAbs ? cur.absAction : cur.actionLabel) + "</button>" +
+                  (cur.isContractReview ? '<button type="button" id="tr-maintain-btn" class="btn">确认维持</button>' : "") +
+                  '<button type="button" id="tr-watch-btn" class="btn">明确观望 ▸</button>' +
+                "</div>" +
+                '<span style="font-size:11px;color:var(--text-muted);">原生页保存自动消解</span>' +
+              "</div>";
+
+            document.getElementById("tr-go-btn").addEventListener("click", () => openSpoke({ type: "trigger", item: cur, saved: false }));
+            const maintainBtn = document.getElementById("tr-maintain-btn");
+            if (maintainBtn) {
+              maintainBtn.addEventListener("click", () => resolveTrigger(cur.id));
+            }
+            document.getElementById("tr-watch-btn").addEventListener("click", () => openWatchModal(cur));
+
+            const nextItem = state.triggers[(state.trIdx + 1) % state.triggers.length];
+            trQueueNext.textContent = state.triggers.length > 1
+              ? "队列下一条：" + (isAbs ? nextItem.absTitle : nextItem.title)
+              : "已是当前队列最后 1 条（处理完毕后自动交棒给定期待办）";
+            trPrevBtn.disabled = state.triggers.length <= 1;
+            trNextBtn.disabled = state.triggers.length <= 1;
+          }
+        } else {
+          trHeroView.hidden = true;
+          trCalmView.hidden = false;
+          document.getElementById("tr-calm-msg").style.color = "var(--highlight-text)";
+          document.getElementById("tr-calm-msg").textContent = isAbs
+            ? "✓ 全部规则哨兵处于安全线内（零触发）"
+            : "✓ 全部 12 条哨兵规则运行在安全线内";
+          document.getElementById("tr-calm-sub").textContent = "当前无需应急介入，左 7 列主舞台已交棒给「定期待办」。";
+        }
+
+        /* 04 定期待办 */
+        const total = state.routines.length;
+        const settled = state.routines.filter((x) => x.status !== "pending").length;
+        const pending = state.routines.filter((x) => x.status === "pending");
+
+        document.getElementById("rt-hero-title").textContent = isAbs ? "定期待办（当前窗口检查单）" : "定期待办";
+        rtProgPill.textContent = "本期 " + settled + " / " + total;
+        rtProgPill.className = pending.length === 0 ? "pill pill--ok" : "pill";
+        rtProgFill.style.transform = "scaleX(" + (total ? (settled / total).toFixed(3) : 0) + ")";
+        rtDoneBanner.hidden = pending.length > 0;
+        document.getElementById("rt-window-label").textContent = isAbs
+          ? "仅展示当前周期窗口项；未来计划收在右上「未来计划 ▸」分栏看板"
+          : "当前窗口：本周例行 + 本月 1 日（未到期项收在右上「未来计划 ▸」）";
+
+        const ordered = state.routines.filter((x) => x.status === "pending")
+          .concat(state.routines.filter((x) => x.status === "done"))
+          .concat(state.routines.filter((x) => x.status === "skipped"));
+
+        rtList.innerHTML = "";
+        ordered.forEach((it) => {
+          const isDone = it.status === "done";
+          const isSkip = it.status === "skipped";
+          const row = document.createElement("div");
+          row.className = "rt-row" + (isDone ? " rt-row--done" : isSkip ? " rt-row--skipped" : "");
+
+          const left = document.createElement("div");
+          left.className = "rt-row__left";
+
+          const chk = document.createElement("button");
+          chk.type = "button";
+          chk.className = "rt-check";
+          chk.setAttribute("data-checked", isDone ? "true" : "false");
+          chk.setAttribute("data-skipped", isSkip ? "true" : "false");
+          chk.textContent = isDone ? "✓" : isSkip ? "−" : "";
+          chk.title = isDone || isSkip ? "点击还原至待办" : "打勾完成";
+          chk.addEventListener("click", () => {
+            it.status = it.status === "pending" ? "done" : "pending";
+            if (it.status === "done") state.streakDays = 43;
+            renderAll();
+          });
+
+          const info = document.createElement("div");
+          info.className = "rt-row__info";
+          info.innerHTML =
+            '<div class="rt-row__title-line">' +
+              '<span class="rt-row__title">' + (isAbs ? it.absTitle : it.title) + "</span>" +
+              '<span class="tag-xs">' + (isAbs ? it.absCadence : it.cadence) + "</span>" +
+              '<span class="tag-xs">' + (isAbs ? it.absArchetype : it.archetype) + "</span>" +
+            "</div>" +
+            '<span class="rt-row__desc">' + (isAbs ? it.absDesc : it.desc) + "</span>";
+
+          left.appendChild(chk);
+          left.appendChild(info);
+
+          const ops = document.createElement("div");
+          ops.className = "rt-row__ops";
+          if (it.status === "pending") {
+            const act = isAbs ? it.absAction : it.actionLabel;
+            if (act) {
+              const go = document.createElement("button");
+              go.type = "button";
+              go.className = "btn";
+              go.textContent = act;
+              go.addEventListener("click", () => openSpoke({ type: "routine", item: it, saved: false }));
+              ops.appendChild(go);
+            }
+            const sk = document.createElement("button");
+            sk.type = "button";
+            sk.className = "link-btn";
+            sk.textContent = "跳过";
+            sk.addEventListener("click", () => { it.status = "skipped"; renderAll(); });
+            ops.appendChild(sk);
+          } else {
+            const st = document.createElement("span");
+            st.style.cssText = "font-size:11px;color:var(--text-muted);";
+            st.textContent = isDone ? "已完成" : "已跳过";
+            const re = document.createElement("button");
+            re.type = "button";
+            re.className = "link-btn";
+            re.textContent = "还原";
+            re.addEventListener("click", () => { it.status = "pending"; renderAll(); });
+            ops.appendChild(st);
+            ops.appendChild(re);
+          }
+
+          row.appendChild(left);
+          row.appendChild(ops);
+          rtList.appendChild(row);
+        });
+
+        /* 04 次席 S 预览 */
+        rtSubPill.textContent = pending.length === 0 ? "本期全清" : "剩 " + pending.length + " 项";
+        rtSubPill.className = pending.length === 0 ? "pill pill--ok" : "pill";
+        rtSubList.innerHTML = "";
+        (pending.length ? pending : state.routines).slice(0, 2).forEach((it) => {
+          const line = document.createElement("div");
+          line.className = "rt-sub-line";
+          line.innerHTML = "<strong>" + (isAbs ? it.absTitle : it.title) + "</strong><span>" + (isAbs ? it.absCadence : it.cadence) + "</span>";
+          rtSubList.appendChild(line);
+        });
+        const rest = Math.max(0, pending.length - 2);
+        rtSubMore.textContent = pending.length === 0 ? "本期例行已全部完成" : (rest > 0 ? "其余 " + rest + " 项待做" : "本期例行均在视野内");
+
+        /* 05 快捷入口无框双行轻轨道 */
+        renderQuickAccess();
+
+        /* 同步顶部模式按钮状态 */
+        document.querySelectorAll("button[data-mode]").forEach((b) => {
+          const m = b.getAttribute("data-mode");
+          b.setAttribute("aria-pressed", (hasTr && m === "action") || (!hasTr && m === "calm") ? "true" : "false");
+        });
+      }
+
+      function renderQuickAccess() {
+        const isAbs = state.viewMode === "abstract";
+        qaRail.innerHTML = "";
+
+        /* 左：上次继续 */
+        const resBtn = document.createElement("button");
+        resBtn.type = "button";
+        resBtn.className = "qa-cell qa-cell--resume";
+        resBtn.innerHTML =
+          '<span class="qa-top">上次继续</span>' +
+          '<span class="qa-bottom"><span class="qa-title">' + (isAbs ? state.resumeItem.absTitle : state.resumeItem.title) + '</span><span class="qa-sym">↗</span></span>';
+        resBtn.addEventListener("click", () => {
+          const found = QA_CATALOG.find((x) => x.id === state.resumeItem.id) || QA_CATALOG[0];
+          openSpoke({ type: "qa", item: found, saved: false });
+        });
+        qaRail.appendChild(resBtn);
+
+        const sep1 = document.createElement("span");
+        sep1.className = "qa-sep";
+        qaRail.appendChild(sep1);
+
+        /* 中：4 项紧凑抱团（置顶优先 + 频次缓补） */
+        const top4 = QA_CATALOG.slice().sort((a, b) => (b.pinned - a.pinned) || (b.freq - a.freq)).slice(0, 4);
+        const track = document.createElement("div");
+        track.className = "qa-track";
+        top4.forEach((it) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "qa-cell" + (it.pinned ? "" : " qa-cell--auto");
+          btn.innerHTML =
+            '<span class="qa-top">' + (it.pinned ? PIN_SVG : "") + "<span>" + (isAbs ? it.absL1 : it.l1) + "</span></span>" +
+            '<span class="qa-bottom"><span class="qa-title">' + (isAbs ? it.absTitle : it.title) + '</span><span class="qa-sym">↗</span></span>';
+          btn.addEventListener("click", () => {
+            state.resumeItem = { id: it.id, l1: "上次继续", title: it.title, absTitle: it.absTitle };
+            openSpoke({ type: "qa", item: it, saved: false });
+          });
+          track.appendChild(btn);
+        });
+        qaRail.appendChild(track);
+
+        /* 右：全部 ▸ */
+        const end = document.createElement("div");
+        end.className = "qa-end";
+        const sep2 = document.createElement("span");
+        sep2.className = "qa-sep qa-sep--right";
+        const allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.className = "qa-cell";
+        allBtn.innerHTML =
+          '<span class="qa-top">穿层索引</span>' +
+          '<span class="qa-bottom"><span class="qa-title" style="font-weight:500;">全部 ▸</span></span>';
+        allBtn.addEventListener("click", openQuickAccessModal);
+        end.appendChild(sep2);
+        end.appendChild(allBtn);
+        qaRail.appendChild(end);
+      }
+
+      /* ---------- 03 消解与自动交棒 ---------- */
+      function resolveTrigger(id) {
+        state.triggers = state.triggers.filter((x) => x.id !== id);
+        state.closedCount += 1;
+        state.streakDays = 43;
+        if (state.triggers.length === 0) {
+          applySlotLayout("routine", true);
+        } else {
+          state.trIdx = Math.min(state.trIdx, state.triggers.length - 1);
+          renderAll();
+        }
+      }
+
+      /* ---------- 统一业务目标页 / 独立复盘页模拟 ---------- */
+      function openSpoke(ctx) {
+        state.activeSpoke = ctx;
+        spokeBar.className = "spoke-bar";
+        spokeBackBtn.hidden = false;
+        spokeReturnPrimary.hidden = true;
+        spokeStayBtn.hidden = true;
+        spokePinBtn.hidden = true;
+
+        if (ctx.type === "trigger") {
+          const it = ctx.item;
+          spokeBarText.textContent = "来自工作台「03 触发待办」 · 三层防丢上下文已绑定";
+          spokeBody.innerHTML =
+            '<div style="display:flex;flex-direction:column;gap:12px;">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--border);">' +
+                '<div><h3 style="margin:0;font-size:16px;">' + it.spokePath + '</h3><p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">不另造孤立弹窗，直接定位并轻高亮原生业务条目</p></div>' +
+                '<span class="pill pill--warn">已自动高亮定位</span>' +
+              "</div>" +
+              '<div class="spoke-native-row">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;"><strong>' + it.title + '</strong><span class="tag-xs">原生行内高亮</span></div>' +
+                '<div style="font-size:12px;color:var(--text-secondary);">' + it.quote + "</div>" +
+                '<textarea class="spoke-textarea" placeholder="填写操作记录（原生表单），提交后后台自动消解工作台触发待办…"></textarea>' +
+              "</div>" +
+            "</div>" +
+            '<div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--border);">' +
+              '<span style="font-size:12px;color:var(--text-muted);">复用页面原生提交按钮，提交即自动联动消解工作台待办</span>' +
+              '<button type="button" id="spoke-submit" class="btn btn--primary">' + it.spokeActionText + "</button>" +
+            "</div>";
+
+          document.getElementById("spoke-submit").addEventListener("click", (e) => {
+            e.target.disabled = true;
+            e.target.textContent = "✓ 已保存并自动消解工作台触发待办";
+            state.triggers = state.triggers.filter((x) => x.id !== it.id);
+            state.closedCount += 1;
+            state.streakDays = 43;
+            spokeBar.className = "spoke-bar spoke-bar--done";
+            spokeBackBtn.hidden = true;
+            spokeReturnPrimary.hidden = false;
+            spokeStayBtn.hidden = false;
+            spokeBarText.textContent = state.triggers.length === 0
+              ? "✓ 已消解最后 1 条触发待办 · 返回工作台将自动交棒给定期待办"
+              : "✓ 已保存并消解 · 工作台剩余 " + state.triggers.length + " 条触发待办";
+          });
+        } else if (ctx.type === "routine") {
+          const it = ctx.item;
+          spokeBarText.textContent = "来自工作台「04 定期待办」 · 独立专题页";
+          const cards = (it.spokeCtx || []).map((c) => '<div class="spoke-ctx-card"><span>' + c.k + "</span><strong>" + c.v + "</strong></div>").join("");
+          spokeBody.innerHTML =
+            '<div style="display:flex;flex-direction:column;gap:12px;">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--border);">' +
+                '<div><h3 style="margin:0;font-size:16px;">' + (it.spokeTitle || it.title) + '</h3><p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">同屏加载完整持仓、平仓与大盘数据上下文，原生保存后自动勾选工作台定期待办</p></div>' +
+                '<span class="pill">' + it.archetype + " · 独立专题页</span>" +
+              "</div>" +
+              '<div class="spoke-ctx-grid">' + cards + "</div>" +
+              '<textarea class="spoke-textarea" placeholder="对照上方完整业务数据，写下本期复盘结论或补录记录…"></textarea>' +
+            "</div>" +
+            '<div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--border);">' +
+              '<span style="font-size:12px;color:var(--text-muted);">点击原生保存后，工作台对应定期待办将自动打勾沉底</span>' +
+              '<button type="button" id="spoke-submit" class="btn btn--primary">保存（专题页原生提交）</button>' +
+            "</div>";
+
+          document.getElementById("spoke-submit").addEventListener("click", (e) => {
+            e.target.disabled = true;
+            e.target.textContent = "✓ 已保存并自动勾选定期待办";
+            it.status = "done";
+            state.streakDays = 43;
+            spokeBar.className = "spoke-bar spoke-bar--done";
+            spokeBackBtn.hidden = true;
+            spokeReturnPrimary.hidden = false;
+            spokeStayBtn.hidden = false;
+            spokeBarText.textContent = "✓ 专题页已归档 · 工作台对应定期待办已自动打勾沉底";
+          });
+        } else {
+          const it = ctx.item;
+          spokeBarText.textContent = "通过「05 快捷入口」穿层直达 · " + it.l1 + " / " + it.title;
+          spokePinBtn.hidden = false;
+          spokePinBtn.textContent = it.pinned ? "★ 已钉在工作台（取消）" : "☆ 钉到工作台";
+          spokePinBtn.onclick = () => {
+            it.pinned = !it.pinned;
+            spokePinBtn.textContent = it.pinned ? "★ 已钉在工作台（取消）" : "☆ 钉到工作台";
+          };
+          spokeBody.innerHTML =
+            '<div style="display:flex;flex-direction:column;gap:12px;">' +
+              '<div style="padding-bottom:10px;border-bottom:1px solid var(--border);"><h3 style="margin:0;font-size:16px;">' + it.l1 + " / " + it.title + '</h3><p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">此页访问记录已自动刷新至工作台左下「上次继续」槽位；点右上「☆ 钉到工作台」可直接影响 05 排序。</p></div>' +
+              '<div class="spoke-ctx-grid"><div class="spoke-ctx-card"><span>一级归属</span><strong>' + it.l1 + '</strong></div><div class="spoke-ctx-card"><span>历史访问热度</span><strong>' + it.freq + ' 次 / 30天</strong></div><div class="spoke-ctx-card"><span>工作台置顶态</span><strong>' + (it.pinned ? "已手动置顶" : "频次自动缓补") + "</strong></div></div>" +
+            "</div>" +
+            '<div style="font-size:12px;color:var(--text-muted);">点击顶部「← 返回工作台」可立刻看到左下「上次继续」与图钉状态的变化。</div>';
+        }
+
+        viewWorkbench.hidden = true;
+        viewSpoke.hidden = false;
+      }
+
+      function closeSpoke() {
+        viewSpoke.hidden = true;
+        viewWorkbench.hidden = false;
+        if (state.triggers.length === 0 && state.mainOwner === "trigger") {
+          applySlotLayout("routine", true);
+        } else {
+          renderAll();
+        }
+      }
+
+      /* ---------- 统一弹窗族 ---------- */
+      function openModal(sizeClass, title, sub, renderBodyFn, renderFootFn) {
+        modalBox.className = "modal" + (sizeClass ? " " + sizeClass : "");
+        modalTitle.textContent = title;
+        modalSub.textContent = sub;
+        modalBody.innerHTML = "";
+        modalFoot.innerHTML = "";
+        renderBodyFn(modalBody);
+        if (renderFootFn) renderFootFn(modalFoot);
+        modalMask.hidden = false;
+      }
+
+      function closeModal() { modalMask.hidden = true; }
+
+      /* 弹窗 1：02 核心态势 · 3 条业务线拆解 */
+      function openBreakdownModal() {
+        const isAbs = state.viewMode === "abstract";
+        openModal(
+          "modal--md",
+          isAbs ? "核心态势 · 子维度结构拆解" : "核心态势 · 3 条业务线结构拆解",
+          "单张核心态势卡只露汇总与异常，拆解明细统一收口于居中虚化弹窗",
+          (body) => {
+            const rows = BREAKDOWN_ROWS.map((r) =>
+              "<tr><td><strong>" + (isAbs ? r.absName : r.name) + "</strong></td><td>" + r.weight + "</td><td>" + r.ytd + "</td><td>" + r.trend + "</td><td>" + r.status + "</td></tr>"
+            ).join("");
+            body.innerHTML =
+              '<table class="mini-table"><thead><tr><th>业务线</th><th>占比</th><th>年度收益</th><th>同比 / 波动</th><th>当前态势</th></tr></thead><tbody>' + rows + "</tbody></table>";
+          },
+          (foot) => {
+            foot.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">数据同步自总账户实时快照</span><button type="button" class="btn btn--primary" id="m-ok-close">知道了</button>';
+            foot.querySelector("#m-ok-close").addEventListener("click", closeModal);
+          }
+        );
+      }
+
+      /* 弹窗 2：03 触发待办 · 明确观望（2 出口 + 4 类普适理由） */
+      function openWatchModal(item) {
+        let selectedReason = WATCH_REASONS[0].id;
+        openModal(
+          "modal--sm",
+          "明确观望（2 出口）",
+          "选择观望理由并设定出口，避免无记录的拖延",
+          (body) => {
+            const wrap = document.createElement("div");
+            wrap.className = "reason-grid";
+            WATCH_REASONS.forEach((r) => {
+              const b = document.createElement("button");
+              b.type = "button";
+              b.className = "reason-chip";
+              b.setAttribute("aria-pressed", r.id === selectedReason ? "true" : "false");
+              b.textContent = r.label;
+              b.addEventListener("click", () => {
+                selectedReason = r.id;
+                wrap.querySelectorAll(".reason-chip").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+              });
+              wrap.appendChild(b);
+            });
+            body.appendChild(wrap);
+            const tip = document.createElement("div");
+            tip.style.cssText = "font-size:12px;color:var(--text-muted);margin-top:4px;";
+            tip.textContent = "出口 1「3 天后契约重审」到期将带父级上下文回到触发待办；出口 2「本轮忽略」直接归档。";
+            body.appendChild(tip);
+          },
+          (foot) => {
+            foot.innerHTML =
+              '<button type="button" class="link-btn" id="m-new-rule">或去新建窗口规则 ↗</button>' +
+              '<div class="toolbar__group">' +
+                '<button type="button" class="btn" id="m-ignore">本轮忽略</button>' +
+                '<button type="button" class="btn btn--primary" id="m-snooze">3 天后契约重审</button>' +
+              "</div>";
+            foot.querySelector("#m-ignore").addEventListener("click", () => { closeModal(); resolveTrigger(item.id); });
+            foot.querySelector("#m-snooze").addEventListener("click", () => { closeModal(); resolveTrigger(item.id); });
+            foot.querySelector("#m-new-rule").addEventListener("click", () => { closeModal(); alert("正式产品中将外跳至「规则与提醒中心 / 新建窗口规则」。"); });
+          }
+        );
+      }
+
+      /* 弹窗 3：04 定期待办 · 未来计划（仅未来项 · 3 列横向节拍看板） */
+      function openFutureModal() {
+        const isAbs = state.viewMode === "abstract";
+        openModal(
+          "",
+          isAbs ? "未来周期计划（3 栏横向节拍看板）" : "未来周期计划（节拍看板）",
+          "仅展示尚未进入当前窗口的未来安排（当前窗口已在主列表，零重复），到期自动浮出",
+          (body) => {
+            const renderBoard = () => {
+              body.innerHTML = "";
+              const board = document.createElement("div");
+              board.className = "future-board";
+              FUTURE_COLUMNS.forEach((col) => {
+                const colEl = document.createElement("div");
+                colEl.className = "future-col";
+                colEl.innerHTML = '<div class="future-col__head"><span>' + (isAbs ? col.absTitle : col.title) + '</span><span class="pill">' + col.eta + "</span></div>";
+                col.items.forEach((it) => {
+                  const c = document.createElement("article");
+                  c.className = "future-card" + (it.paused ? " future-card--paused" : "");
+                  c.innerHTML =
+                    '<div style="display:flex;justify-content:space-between;align-items:center;"><span class="tag-xs">' + it.arch + '</span><span style="font-size:11px;color:var(--text-muted);">' + it.date + " 开启</span></div>" +
+                    '<div class="future-card__title">' + it.title + "</div>" +
+                    '<p class="future-card__desc">' + it.desc + "</p>" +
+                    '<div class="future-card__foot"><span>' + (it.paused ? "已暂停" : "到期浮出") + '</span><button type="button" class="link-btn">' + (it.paused ? "恢复" : "暂停") + "</button></div>";
+                  c.querySelector("button").addEventListener("click", () => { it.paused = !it.paused; renderBoard(); });
+                  colEl.appendChild(c);
+                });
+                board.appendChild(colEl);
+              });
+              body.appendChild(board);
+            };
+            renderBoard();
+          },
+          (foot) => {
+            foot.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">增删与修改频率统一收口于全站规则中心</span><button type="button" class="btn btn--primary" id="m-f-rules">管理周期与提醒策略 ↗</button>';
+            foot.querySelector("#m-f-rules").addEventListener("click", () => { closeModal(); alert("正式产品中将外跳至全站「规则与提醒中心」。"); });
+          }
+        );
+      }
+
+      /* 弹窗 4：05 快捷入口 · 全部穿层直达与置顶管理 */
+      function openQuickAccessModal() {
+        openModal(
+          "modal--md",
+          "全部穿层快捷入口（置顶与频次管理）",
+          "切换图钉置顶将立刻反映到工作台底部 05 轻轨道中（最多展示 4 项，置顶优先）",
+          (body) => {
+            const draw = () => {
+              body.innerHTML = "";
+              const tbl = document.createElement("table");
+              tbl.className = "mini-table";
+              tbl.innerHTML = "<thead><tr><th>一级归属</th><th>2～3 级直达落点</th><th>30 天热度</th><th>工作台轨道</th></tr></thead><tbody></tbody>";
+              const tb = tbl.querySelector("tbody");
+              QA_CATALOG.forEach((it) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML =
+                  "<td>" + it.l1 + "</td>" +
+                  "<td><strong>" + it.title + "</strong></td>" +
+                  "<td>" + it.freq + " 次</td>" +
+                  '<td><button type="button" class="btn">' + (it.pinned ? "★ 已置顶（取消）" : "☆ 置顶到轨道") + "</button></td>";
+                tr.querySelector("button").addEventListener("click", () => {
+                  it.pinned = !it.pinned;
+                  renderQuickAccess();
+                  draw();
+                });
+                tb.appendChild(tr);
+              });
+              body.appendChild(tbl);
+            };
+            draw();
+          },
+          (foot) => {
+            foot.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">纯中性灰阶管理，零红点打扰</span><button type="button" class="btn btn--primary" id="m-qa-ok">完成</button>';
+            foot.querySelector("#m-qa-ok").addEventListener("click", closeModal);
+          }
+        );
+      }
+
+      /* 弹窗 5：全局壳层 ⌘K 直达搜索 */
+      function openCmdModal() {
+        openModal(
+          "modal--sm",
+          "⌘K 全局直达搜索（壳层能力）",
+          "归属全局壳层而非 05 工作台模块；在任意页面均可一键呼出",
+          (body) => {
+            body.innerHTML =
+              '<input type="text" id="cmd-q" class="cmd-input" placeholder="输入标的、策略、复盘或规则关键词…" />' +
+              '<div id="cmd-list" style="display:flex;flex-direction:column;gap:6px;"></div>';
+            const input = body.querySelector("#cmd-q");
+            const list = body.querySelector("#cmd-list");
+            const renderList = () => {
+              const kw = input.value.trim().toLowerCase();
+              list.innerHTML = "";
+              QA_CATALOG.filter((x) => !kw || x.title.toLowerCase().includes(kw) || x.l1.toLowerCase().includes(kw)).forEach((it) => {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "reason-chip";
+                b.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+                b.innerHTML = "<span><strong>" + it.title + "</strong> · " + it.l1 + "</span><span>直达 ↗</span>";
+                b.addEventListener("click", () => {
+                  closeModal();
+                  state.resumeItem = { id: it.id, l1: "上次继续", title: it.title, absTitle: it.absTitle };
+                  openSpoke({ type: "qa", item: it, saved: false });
+                });
+                list.appendChild(b);
+              });
+            };
+            input.addEventListener("input", renderList);
+            renderList();
+            setTimeout(() => input.focus(), 40);
+          },
+          (foot) => {
+            foot.innerHTML = '<span style="font-size:11px;color:var(--text-muted);">Esc 关闭 · 全局壳层通用直达枢纽</span>';
+          }
+        );
+      }
+
+      /* ---------- 模式初始化与事件绑定 ---------- */
+      function loadMode(mode) {
+        viewSpoke.hidden = true;
+        viewWorkbench.hidden = false;
+        state.routines = BASE_ROUTINES.map((x, i) => Object.assign({}, x, { status: i === 3 ? "done" : "pending" }));
+        if (mode === "action") {
+          state.triggers = BASE_TRIGGERS.map((x) => Object.assign({}, x));
+          state.trIdx = 0;
+          applySlotLayout("trigger", state.mainOwner !== "trigger");
+        } else {
+          state.triggers = [];
+          applySlotLayout("routine", state.mainOwner !== "routine");
+        }
+      }
+
+      document.querySelectorAll("button[data-view]").forEach((b) => {
+        b.addEventListener("click", () => {
+          state.viewMode = b.getAttribute("data-view");
+          document.querySelectorAll("button[data-view]").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll("button[data-mode]").forEach((b) => {
+        b.addEventListener("click", () => loadMode(b.getAttribute("data-mode")));
+      });
+
+      document.querySelectorAll("button[data-shell]").forEach((b) => {
+        b.addEventListener("click", () => {
+          state.shellMode = b.getAttribute("data-shell");
+          document.querySelectorAll("button[data-shell]").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+          const showShell = state.shellMode === "shell";
+          appFrame.className = showShell ? "app-frame" : "app-frame app-frame--bare";
+          pageRoot.className = showShell ? "page page--with-shell" : "page";
+          appShellTop.hidden = !showShell;
+          appSidebar.hidden = !showShell;
+        });
+      });
+
+      psToggle.addEventListener("click", () => {
+        const open = psDrawer.hidden;
+        psDrawer.hidden = !open;
+        psToggle.setAttribute("aria-expanded", open ? "true" : "false");
+        psToggle.textContent = open ? "收起状态 ▴" : "个人状态 ▾";
+      });
+
+      seamSwapBtn.addEventListener("click", () => {
+        applySlotLayout(state.mainOwner === "trigger" ? "routine" : "trigger", true);
+      });
+
+      trPrevBtn.addEventListener("click", () => {
+        if (state.triggers.length <= 1) return;
+        state.trIdx = (state.trIdx - 1 + state.triggers.length) % state.triggers.length;
+        renderAll();
+      });
+
+      trNextBtn.addEventListener("click", () => {
+        if (state.triggers.length <= 1) return;
+        state.trIdx = (state.trIdx + 1) % state.triggers.length;
+        renderAll();
+      });
+
+      document.getElementById("co-open-breakdown").addEventListener("click", openBreakdownModal);
+      document.getElementById("rt-open-future").addEventListener("click", openFutureModal);
+      document.getElementById("rt-open-future-sub").addEventListener("click", openFutureModal);
+      document.getElementById("open-cmd-btn").addEventListener("click", openCmdModal);
+      document.getElementById("shell-rules-btn").addEventListener("click", () => alert("正式产品中将跳往全站「规则与提醒中心」（所有微信推送总开关与周期规则管理均收口在此）。"));
+
+      document.querySelectorAll(".nav-item").forEach((n) => {
+        n.addEventListener("click", () => {
+          const k = n.getAttribute("data-nav");
+          if (k === "workbench") { closeSpoke(); return; }
+          const map = {
+            assets: QA_CATALOG[0],
+            ledger: QA_CATALOG[3],
+            insights: QA_CATALOG[1],
+            reviews: QA_CATALOG[4],
+            rules: QA_CATALOG[5]
+          };
+          openSpoke({ type: "qa", item: map[k] || QA_CATALOG[0], saved: false });
+        });
+      });
+
+      spokeBackBtn.addEventListener("click", closeSpoke);
+      spokeReturnPrimary.addEventListener("click", closeSpoke);
+      spokeStayBtn.addEventListener("click", () => {
+        spokeReturnPrimary.hidden = true;
+        spokeStayBtn.hidden = true;
+        spokeBackBtn.hidden = false;
+        spokeBarText.textContent = "工作台状态已同步更新，随时可点左侧返回";
+      });
+
+      modalClose.addEventListener("click", closeModal);
+      modalMask.addEventListener("click", (e) => { if (e.target === modalMask) closeModal(); });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !modalMask.hidden) closeModal();
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          openCmdModal();
+        }
+      });
+
+      build66Grid();
+      loadMode("action");
+    })();
+  </script>
+</body>
+</html>
