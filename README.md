@@ -41,8 +41,8 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 01 | **个人状态** | 看人：顶部半压边头像、结果型称谓、66天/66周 3×22 矩阵、○主动/⬡被动勋章 | [spec.md](patterns/workbench/01-personal-status/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/01-personal-status/demo.html) | 已定型 v1.0 |
 | 02 | **核心态势** | 看事：固定右上 M 级纵排双层卡（上北极星+辅助胶囊 / 下必填长期主义带目标）、单入口虚化弹窗 | [spec.md](patterns/workbench/02-core-overview/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/02-core-overview/demo.html) | 已定型 v1.0 |
-| 03 | **触发待办** | 应急：规则触发、优先级与决策上下文 | — | — | 下一块打磨 |
-| 04 | **定期待办** | 例行：周期习惯任务与静默态接棒 | — | — | 规划中 |
+| 03 | **触发待办** | 应急：4 类正交触发原型、单条聚焦 + 队列封顶、原生跳页三层防丢消解、契约重审 3 出口与明确观望 2 出口 | [spec.md](patterns/workbench/03-trigger-todo/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/03-trigger-todo/demo.html) | 已定型 v1.0 |
+| 04 | **定期待办** | 例行：3 类周期原型（补录/巡检/独立页复盘）、仅看当前窗口、未来计划 3 栏横向节拍看板、沉底划掉与静默态接棒 | [spec.md](patterns/workbench/04-routine-todo/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/04-routine-todo/demo.html) | 已定型 v1.0 |
 | 05 | **快捷入口** | 枢纽：无框双行轻轨道（~60px），2～3 级穿层直达（不重抄左侧一级栏）、唯一「上次继续」、置顶/缓补与「全部 ▸」弹窗 | [spec.md](patterns/workbench/05-quick-access/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/05-quick-access/demo.html) | 已定型 v1.0 |
 
 ---
@@ -63,6 +63,12 @@ product-pattern-book/
         │   └── demo.html                       # 零构建可交互白模 Demo
         ├── 02-core-overview/                   # 模块 02：核心态势
         │   ├── spec.md                         # 原则、符号正交规范、数据契约与反模式
+        │   └── demo.html                       # 零构建可交互白模 Demo
+        ├── 03-trigger-todo/                    # 模块 03：触发待办
+        │   ├── spec.md                         # 4 类原型、三层防丢消解、观望与反模式
+        │   └── demo.html                       # 零构建可交互白模 Demo
+        ├── 04-routine-todo/                    # 模块 04：定期待办
+        │   ├── spec.md                         # 3 类周期原型、窗口滚转、沉底划掉与反模式
         │   └── demo.html                       # 零构建可交互白模 Demo
         └── 05-quick-access/                    # 模块 05：快捷入口
             ├── spec.md                         # 原则、与全局边界、置顶/缓补规则与反模式

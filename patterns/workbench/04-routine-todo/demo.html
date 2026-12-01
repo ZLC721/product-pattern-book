@@ -1,0 +1,2123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>04 定期待办 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <style>
+    .page {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: var(--space-6) var(--space-5) 84px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      padding-bottom: var(--space-4);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .crumb strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .intro h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .intro p {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+      max-width: 840px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .toolbar__group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toolbar__label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .demo-note {
+      border: 1px dashed var(--gray-300);
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    .demo-note strong {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* ========== 工作台 1080px / 412px 恒定高度舞台 ========== */
+    .stage {
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stage__bar {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 9px 14px;
+      color: var(--text-secondary);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--surface);
+    }
+
+    .stage__bar--muted {
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .stage__bar-links {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* 恒定 7:5 + 固定 412px 高度（与 03 完全同源） */
+    .wb-mid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: 248px 154px;
+      gap: 10px;
+      position: relative;
+    }
+
+    .wb-slot-overview {
+      grid-column: 8 / span 5;
+      grid-row: 1;
+    }
+
+    .wb-slot-main {
+      grid-column: 1 / span 7;
+      grid-row: 1 / span 2;
+      z-index: 2;
+    }
+
+    .wb-slot-sub {
+      grid-column: 8 / span 5;
+      grid-row: 2;
+      z-index: 1;
+    }
+
+    .wb-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+      overflow: hidden;
+      will-change: transform, opacity;
+    }
+
+    .wb-card.wb-slot-main {
+      border: 1.5px solid var(--border-strong);
+      padding-right: 22px;
+    }
+
+    .wb-card.wb-slot-sub {
+      padding-left: 22px;
+    }
+
+    .wb-card--calm-sub {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+    }
+
+    /* 公共接缝骑缝圆钮 ⇄ */
+    .wb-seam-swap {
+      grid-column: 8 / span 5;
+      grid-row: 2;
+      align-self: center;
+      justify-self: start;
+      transform: translateX(calc(-50% - 5px));
+      position: relative;
+      z-index: 12;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      color: var(--text-muted);
+      box-shadow: 0 0 0 3px var(--bg), 0 1px 3px rgba(0, 0, 0, 0.06);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+    }
+
+    .wb-seam-swap:hover,
+    .wb-seam-swap:focus-visible {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+      background: var(--surface-subtle);
+      outline: none;
+    }
+
+    .wb-seam-swap__icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+      transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .wb-seam-swap__tip {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 9px);
+      transform: translate(-50%, 3px);
+      white-space: nowrap;
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 500;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .wb-seam-swap:hover .wb-seam-swap__tip,
+    .wb-seam-swap:focus-visible .wb-seam-swap__tip {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, 0);
+    }
+
+    /* 共用微胶囊与卡片顶栏 */
+    .rt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .rt-head__left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .rt-head__title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .rt-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .rt-pill--ok {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+    }
+
+    .rt-pill--warn {
+      border-color: #fecaca;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .rt-plan-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+    }
+
+    .rt-plan-btn:hover {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+      background: var(--surface);
+    }
+
+    /* ========== 04 定期待办主舞台（左 7 列 L · 412px 飞行前检查单） ========== */
+    .rt-hero {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .rt-prog-track {
+      height: 3px;
+      width: 100%;
+      border-radius: var(--radius-pill);
+      background: var(--gray-200);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .rt-prog-fill {
+      height: 100%;
+      background: var(--highlight);
+      border-radius: var(--radius-pill);
+      transform-origin: left center;
+      transition: transform 0.25s ease;
+    }
+
+    .rt-all-done-banner {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .rt-all-done-banner strong {
+      font-weight: 600;
+    }
+
+    .rt-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-right: 2px;
+    }
+
+    .rt-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: background 0.14s ease, border-color 0.14s ease, opacity 0.16s ease;
+    }
+
+    .rt-row:hover {
+      border-color: var(--gray-300);
+      background: var(--bg);
+    }
+
+    /* 已完成 / 已跳过：沉底、变淡 + 删除线，随时可再点还原 */
+    .rt-row--done,
+    .rt-row--skipped {
+      background: var(--bg);
+      border-color: var(--border);
+      opacity: 0.62;
+    }
+
+    .rt-row--done:hover,
+    .rt-row--skipped:hover {
+      opacity: 0.88;
+    }
+
+    .rt-row__left {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .rt-check {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--gray-400);
+      background: var(--surface);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      line-height: 1;
+      flex-shrink: 0;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .rt-check:hover {
+      border-color: var(--gray-900);
+    }
+
+    .rt-check[data-checked="true"] {
+      background: var(--highlight);
+      border-color: var(--highlight);
+    }
+
+    .rt-check[data-skipped="true"] {
+      background: var(--gray-300);
+      border-color: var(--gray-400);
+      color: var(--gray-700);
+    }
+
+    .rt-row__info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .rt-row__title-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .rt-row__title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+
+    .rt-row--done .rt-row__title,
+    .rt-row--skipped .rt-row__title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .rt-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .rt-row__desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rt-row--done .rt-row__desc,
+    .rt-row--skipped .rt-row__desc {
+      text-decoration: line-through;
+    }
+
+    .rt-row__ops {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .rt-go-btn {
+      height: 27px;
+      padding: 0 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .rt-go-btn:hover {
+      border-color: var(--gray-900);
+      background: var(--surface-subtle);
+    }
+
+    .rt-skip-btn {
+      background: none;
+      border: none;
+      padding: 2px 4px;
+      font: inherit;
+      font-size: 11px;
+      color: var(--gray-400);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .rt-skip-btn:hover {
+      color: var(--text-primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .rt-done-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .rt-foot-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    /* ========== 04 定期待办次席预览（右下 5 列 S · 154px，只读零勾选框） ========== */
+    .rt-sub {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      gap: 8px;
+    }
+
+    .rt-sub-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .rt-sub-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .rt-sub-line strong {
+      font-weight: 500;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .rt-sub-line span {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* 右上 02 核心态势极简配角 */
+    .ov-card {
+      padding: 0;
+    }
+
+    .ov-pane {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      flex: 1 1 auto;
+    }
+
+    .ov-pane--lt {
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      flex: 0 0 96px;
+    }
+
+    .ov-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ov-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .ov-val {
+      font-size: 23px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .ov-val--sm {
+      font-size: 19px;
+    }
+
+    .ov-bar {
+      height: 5px;
+      border-radius: var(--radius-pill);
+      background: var(--gray-200);
+      overflow: hidden;
+    }
+
+    .ov-bar > span {
+      display: block;
+      height: 100%;
+      width: 81%;
+      background: var(--highlight);
+    }
+
+    /* 03 触发待办配角（静默安心态 vs 行动态占位） */
+    .tr-calm {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .tr-calm__msg {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--highlight-text);
+    }
+
+    .tr-calm__sub {
+      margin: 0;
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .tr-active-mock {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tr-mock-box {
+      flex: 1 1 auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* ========== 目标复盘 / 专题页原生回流模拟视图 ========== */
+    .spoke-view {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 412px;
+    }
+
+    .spoke-bar {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .spoke-bar--done {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+    }
+
+    .spoke-bar__left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .spoke-body {
+      flex: 1 1 auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .spoke-context-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .spoke-ctx-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .spoke-ctx-card span {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .spoke-ctx-card strong {
+      font-size: 13px;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .spoke-textarea {
+      width: 100%;
+      min-height: 76px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 13px;
+      resize: vertical;
+    }
+
+    .spoke-textarea:focus {
+      outline: none;
+      border-color: var(--gray-900);
+    }
+
+    /* ========== 居中背景虚化弹窗（未来计划 · 按周期分栏横向节拍看板） ========== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 24, 27, 0.32);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 60;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 780px;
+      max-height: 86vh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .modal__head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal__head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .modal__sub {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .modal__body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 横向 3 列节拍看板：打破外部纵向清单的审美疲劳 */
+    .future-board {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .future-col {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .future-col__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--gray-200);
+    }
+
+    .future-col__title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .future-col__eta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 1px 7px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .future-col__cards {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1 1 auto;
+    }
+
+    .future-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: opacity 0.16s ease, border-color 0.14s ease;
+    }
+
+    .future-card:hover {
+      border-color: var(--gray-300);
+    }
+
+    .future-card--paused {
+      opacity: 0.56;
+      background: var(--surface-subtle);
+    }
+
+    .future-card__top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .future-card__date {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .future-card__title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+
+    .future-card--paused .future-card__title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .future-card__desc {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    .future-card__foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 6px;
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .future-card__toggle {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      font-size: 11px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .future-card__toggle:hover {
+      color: var(--text-primary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .modal__foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ========== 普适设计逻辑 ↔ 业务示例对照表 ========== */
+    .logic-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .logic-panel__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .logic-panel__head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .logic-panel__head span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .logic-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .logic-table th,
+    .logic-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .logic-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      background: var(--bg);
+      border-top: none;
+    }
+
+    .logic-table td:first-child {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .logic-code {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 820px) {
+      .wb-mid,
+      .spoke-context-grid,
+      .future-board {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+      }
+      .wb-card {
+        height: auto;
+        overflow: visible;
+      }
+      .wb-slot-overview,
+      .wb-card.wb-slot-main,
+      .wb-card.wb-slot-sub {
+        grid-column: span 1;
+        grid-row: auto;
+        padding: 14px 16px;
+      }
+      .wb-seam-swap {
+        grid-column: span 1;
+        grid-row: auto;
+        justify-self: center;
+        transform: none;
+        width: auto;
+        height: 26px;
+        padding: 0 10px;
+        gap: 5px;
+      }
+      .wb-seam-swap::after {
+        content: "对调主次位";
+        font-size: 11px;
+      }
+      .wb-seam-swap__tip {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a>
+        <span>/</span>
+        <span>工作台</span>
+        <span>/</span>
+        <strong>04 定期待办</strong>
+      </div>
+      <div class="toolbar__group">
+        <a class="btn" href="../../../index.html">返回展厅</a>
+        <a class="btn" href="https://github.com/ZLC721/product-pattern-book/blob/main/patterns/workbench/04-routine-todo/spec.md" target="_blank" rel="noreferrer">查看设计规范 spec.md</a>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>04 定期待办（Routine Todo · 周期节拍检查单）</h1>
+      <p>
+        静默态接棒左 7 列主舞台（L · 412px），仅展示「当前周期窗口内该做的」核心例行动作；复盘与补录类统一跳往独立专题页 <code>↗</code> 并原生保存联动打勾；已完成/已跳过项沉至列表底部变淡加删除线，随时可点击还原；错过即自然滚转、绝不叠逾期红债。
+      </p>
+    </section>
+
+    <section class="toolbar" aria-label="视角与场景控制栏">
+      <div class="toolbar__group" role="group" aria-label="切换展示视角">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn" data-view="example" aria-pressed="true">业务示例数据</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑</button>
+      </div>
+
+      <div class="toolbar__group" role="group" aria-label="切换场景状态">
+        <span class="toolbar__label">场景</span>
+        <button type="button" class="btn" data-preset="hero" aria-pressed="true">静默态接棒（左 7 列 · 本期 4 项）</button>
+        <button type="button" class="btn" data-preset="sub" aria-pressed="false">行动态退居次席（右下 5 列）</button>
+        <button type="button" class="btn" data-preset="done" aria-pressed="false">本期全部完成</button>
+      </div>
+    </section>
+
+    <p class="demo-note">
+      <strong>Demo 旁注（正式产品不显示）：</strong>
+      1) 主列表仅保留当前窗口任务，尚未到期的未来计划全收进右上角「未来计划 ▸」横向节拍看板（不重复列当前项）；
+      2) 试试直接点左侧勾选圈、点「跳过」，或点「去复盘 ↗」跳往独立复盘页（含持仓/平仓/大盘数据上下文）原生保存并联动打勾；
+      3) 点击中间公共接缝骑缝圆钮 <code>⇄</code> 可体验 04 与 03 的 760ms 收束交棒换位。
+    </p>
+
+    <section class="stage" aria-label="工作台与专题页回流舞台">
+      <!-- 视图 A：工作台主画布 -->
+      <div id="view-workbench">
+        <div class="stage__bar stage__bar--muted" style="margin-bottom:10px;">
+          <span id="ps-top-line">数据截止：2026-12-01 09:00 · 稳健执舵者 · 坚持 42 天 / 18 周</span>
+          <span>个人状态 ▾</span>
+        </div>
+
+        <div class="wb-mid">
+          <!-- 04 定期待办本体（在左 7 列主舞台与右下 5 列次席之间收束交棒） -->
+          <section id="wb-node-routine" class="wb-card wb-slot-main" aria-label="04 定期待办">
+            <!-- 形态 A：主舞台视图（左 7 列 L · 412px） -->
+            <div id="rt-hero-view" class="rt-hero">
+              <div class="rt-head">
+                <div class="rt-head__left">
+                  <h2 id="rt-hero-title" class="rt-head__title">定期待办</h2>
+                  <span id="rt-prog-pill" class="rt-pill">本期 1 / 4</span>
+                </div>
+                <button type="button" id="rt-open-plan" class="rt-plan-btn">未来计划 ▸</button>
+              </div>
+
+              <div class="rt-prog-track" aria-hidden="true">
+                <div id="rt-prog-fill" class="rt-prog-fill" style="transform:scaleX(0.25);"></div>
+              </div>
+
+              <div id="rt-all-done-banner" class="rt-all-done-banner" hidden>
+                <strong id="rt-done-msg">✓ 本期例行节拍已全部完成</strong>
+                <span id="rt-next-hint">下次例行：下周一</span>
+              </div>
+
+              <div id="rt-list" class="rt-list" role="list" aria-label="当前窗口定期待办列表"></div>
+
+              <div class="rt-foot-note">
+                <span id="rt-window-label">当前窗口：本周例行 + 本月 1 日例行（未到期项收在右上「未来计划 ▸」）</span>
+                <span>点已划掉项可随时还原</span>
+              </div>
+            </div>
+
+            <!-- 形态 B：次席只读紧凑预览（右下 5 列 S · 154px） -->
+            <div id="rt-sub-view" class="rt-sub" hidden>
+              <div class="rt-head">
+                <div class="rt-head__left">
+                  <h2 class="rt-head__title">定期待办</h2>
+                  <span id="rt-sub-pill" class="rt-pill">剩 3 项</span>
+                </div>
+                <button type="button" id="rt-open-plan-sub" class="rt-plan-btn">未来计划 ▸</button>
+              </div>
+              <div id="rt-sub-list" class="rt-sub-list"></div>
+              <div class="rt-sub-line" style="font-size:11px;color:var(--text-muted);">
+                <span id="rt-sub-more">其余 1 项例行任务</span>
+                <span>点左侧「⇄」可先处理</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 02 核心态势（永久固定右上 5 列 M） -->
+          <aside class="wb-card ov-card wb-slot-overview" aria-label="02 核心态势">
+            <div class="ov-pane">
+              <div class="ov-row">
+                <span class="ov-name">总账户年度收益率</span>
+                <span class="rt-pill">3 条业务线 ▸</span>
+              </div>
+              <div class="ov-row">
+                <span class="ov-val">+16.8%</span>
+                <span class="rt-pill rt-pill--ok">▲ 同比 +6.1%</span>
+              </div>
+              <div class="ov-row">
+                <span class="rt-pill">● 仓位 68%</span>
+                <span class="rt-pill">● 最大回撤 · 月 −3.2%</span>
+              </div>
+            </div>
+            <div class="ov-pane ov-pane--lt">
+              <div class="ov-row">
+                <span class="ov-name">年度预期被动收入</span>
+                <span class="rt-pill rt-pill--ok">▲ 同比 +14.2%</span>
+              </div>
+              <div class="ov-row">
+                <span class="ov-val ov-val--sm">¥48,600</span>
+                <span style="font-size:11px;color:var(--text-muted);">目标 ¥60,000 · 81%</span>
+              </div>
+              <div class="ov-bar"><span></span></div>
+            </div>
+          </aside>
+
+          <!-- 03 触发待办配角（静默态退居右下安心确认 ↔ 行动态坐镇左 7 列） -->
+          <section id="wb-node-trigger" class="wb-card wb-card--calm-sub wb-slot-sub" aria-label="03 触发待办">
+            <div id="tr-calm-view" class="tr-calm">
+              <div class="rt-head">
+                <div class="rt-head__left">
+                  <h2 class="rt-head__title">触发待办</h2>
+                  <span class="rt-pill rt-pill--ok">✓ 零触发</span>
+                </div>
+              </div>
+              <div>
+                <p class="tr-calm__msg">✓ 全部 12 条哨兵规则运行在安全线内</p>
+                <p class="tr-calm__sub">当前无需应急介入，左 7 列已交棒给「定期待办」。</p>
+              </div>
+            </div>
+
+            <div id="tr-active-view" class="tr-active-mock" hidden>
+              <div class="rt-head">
+                <div class="rt-head__left">
+                  <h2 class="rt-head__title">触发待办</h2>
+                  <span class="rt-pill rt-pill--warn">待处理 2 条</span>
+                </div>
+                <span class="rt-pill">行动态主角</span>
+              </div>
+              <div class="tr-mock-box">
+                <div>
+                  <span class="rt-pill rt-pill--warn">! 防线守卫</span>
+                  <h3 style="margin:8px 0 4px;font-size:15px;">策略 B 当月最大回撤逼近红线（−4.8% / −5.0%）</h3>
+                  <p style="margin:0;font-size:12px;color:var(--text-secondary);">行动态下触发待办稳居左 7 列，定期待办安静退居右下 5 列作紧凑预览；若想先做例行任务，点右侧接缝「⇄」即可临时换位。</p>
+                </div>
+                <span style="font-size:11px;color:var(--text-muted);">详细交互见「03 触发待办」独立 Demo</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 公共接缝骑缝圆钮 -->
+          <button type="button" id="wb-seam-swap" class="wb-seam-swap" aria-label="对调定期待办与触发待办主次位">
+            <span id="wb-seam-icon" class="wb-seam-swap__icon" aria-hidden="true">⇄</span>
+            <span id="wb-seam-tip" class="wb-seam-swap__tip" role="tooltip">对调主次位 · 切「触发待办」至主位</span>
+          </button>
+        </div>
+
+        <div class="stage__bar" style="margin-top:10px;">
+          <span style="color:var(--text-muted);">快捷入口（无框双行轻轨道 · ~60px）</span>
+          <div class="stage__bar-links">
+            <span>上次继续 · 样本 A ↗</span>
+            <span>分析洞察 / 策略 A 归因 ↗</span>
+            <span>全部 ▸</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 视图 B：模拟跳转后的独立专题页（如复盘页 / 补录页 / 观察单页，复用与 03 同源回流条） -->
+      <div id="view-spoke" class="spoke-view" hidden>
+        <div id="spoke-bar" class="spoke-bar">
+          <div class="spoke-bar__left">
+            <button type="button" id="spoke-back-btn" class="btn">← 返回工作台</button>
+            <span id="spoke-bar-text"></span>
+          </div>
+          <div id="spoke-bar-actions" class="toolbar__group" hidden>
+            <button type="button" id="spoke-return-primary" class="btn btn--primary">返回工作台 ←</button>
+            <button type="button" id="spoke-stay-btn" class="btn btn--ghost">留在当前页</button>
+          </div>
+        </div>
+
+        <div class="spoke-body">
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--border);">
+              <div>
+                <h3 id="spoke-title" style="margin:0;font-size:16px;">每周策略与交易复盘</h3>
+                <p id="spoke-sub" style="margin:4px 0 0;font-size:12px;color:var(--text-muted);"></p>
+              </div>
+              <span id="spoke-tag" class="rt-pill">独立复盘专题页</span>
+            </div>
+
+            <!-- 体现为何复盘必须去独立专题页：同屏对照持仓、平仓与大盘基准数据 -->
+            <div id="spoke-ctx-grid" class="spoke-context-grid"></div>
+
+            <div>
+              <label for="spoke-note" style="display:block;font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;" id="spoke-field-label">复盘结论 / 本期录入记录（复用专题页原生保存按钮）</label>
+              <textarea id="spoke-note" class="spoke-textarea" placeholder="对照上方完整业务数据，写下本期复盘结论或补充记录…"></textarea>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <span id="spoke-hint" style="font-size:12px;color:var(--text-muted);">点击原生保存后，后台自动将工作台对应的「定期待办」打勾沉底。</span>
+            <button type="button" id="spoke-save-btn" class="btn btn--primary">保存并自动完成该例行任务</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 普适设计逻辑 ↔ 业务示例对照表 -->
+    <section class="logic-panel" aria-label="普适设计逻辑与业务示例对照">
+      <div class="logic-panel__head">
+        <h2>普适设计逻辑 ↔ 业务示例对照（防遗忘备忘）</h2>
+        <span>跨任何行业工作台复用时，仅替换中间列任务名，3 类例行原型与窗口滚转/沉底划掉规则永久复用</span>
+      </div>
+      <table class="logic-table">
+        <thead>
+          <tr>
+            <th>界面槽位 / 规则</th>
+            <th>普适设计逻辑（抽象结构）</th>
+            <th>本 Demo 业务示例</th>
+            <th>核心设计意图</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>原型 1 · 保真</td>
+            <td><span class="logic-code">核对与补录型（跳录入页联动打勾 ↗）</span></td>
+            <td>每月 1 日 · 股息与现金流补录</td>
+            <td>补齐无法全自动采集的数据，保账实一致；本期无变动可直接勾选</td>
+          </tr>
+          <tr>
+            <td>原型 2 · 防盲区</td>
+            <td><span class="logic-code">周期巡检型（跳列表扫盘 ↗ 或原地勾选）</span></td>
+            <td>每周 · 固定观察单估值巡检</td>
+            <td>没触警报也按固定节拍扫一眼重点池子，防止长期失焦</td>
+          </tr>
+          <tr>
+            <td>原型 3 · 保纪律</td>
+            <td><span class="logic-code">复盘与保养型（统一跳独立复盘专题页 ↗）</span></td>
+            <td>每周日 · 每周策略与交易复盘</td>
+            <td>复盘需结合持仓/平仓/大盘多维数据，不硬塞工作台弹窗；原生保存自动打勾</td>
+          </tr>
+          <tr>
+            <td>范围与滚转</td>
+            <td><span class="logic-code">主表仅当前窗口 + 右上「未来计划 ▸」分栏节拍看板</span></td>
+            <td>主表仅本周/本月 1 日；未来下周/月末/季末并排 3 栏卡片</td>
+            <td>主表与弹窗彻底去重；横向节拍看板打破列表疲劳，过期温和滚转零红债</td>
+          </tr>
+          <tr>
+            <td>完成态反馈</td>
+            <td><span class="logic-code">留在列表底部变淡 + 删除线（一键还原）</span></td>
+            <td>已完成 / 已跳过项自动沉底变淡划掉</td>
+            <td>保留“一路划掉”的节拍成就感，误点直接再点即可无损恢复</td>
+          </tr>
+          <tr>
+            <td>双态换位</td>
+            <td><span class="logic-code">左 7 列检查单（412px）↔ 右下只读预览（154px）</span></td>
+            <td>静默态接棒主位，行动态收束右下只露 2 条</td>
+            <td>行动态次席零勾选框不抢 03 的戏；点骑缝「⇄」随时可先做例行</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- 「未来计划 ▸」居中背景虚化弹窗（仅未来项 · 按周期分栏横向节拍看板） -->
+  <div id="plan-modal-mask" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title">
+      <div class="modal__head">
+        <div>
+          <h2 id="plan-modal-title">未来周期计划（节拍看板）</h2>
+          <p id="plan-modal-sub" class="modal__sub">仅展示尚未进入当前窗口的未来安排（当前窗口项已在主列表），按周期横排，到期自动浮出</p>
+        </div>
+        <button type="button" id="plan-modal-close" class="btn">关闭</button>
+      </div>
+
+      <div id="plan-modal-body" class="modal__body"></div>
+
+      <div class="modal__foot">
+        <span style="font-size:12px;color:var(--text-muted);">卡片底部可临时暂停某项未来计划；增删与改频率统一收口于规则中心</span>
+        <button type="button" id="plan-jump-rules" class="btn btn--primary">管理周期与提醒策略 ↗</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const BASE_CURRENT = [
+        {
+          id: "rt-weekly-review",
+          archetype: "复盘保养",
+          abstractArchetype: "原型 3 · 复盘保养型",
+          cadence: "每周日",
+          abstractCadence: "周周期窗口",
+          title: "每周策略与交易复盘",
+          abstractTitle: "周期复盘任务（需结合全局多维数据）",
+          desc: "对照本周持仓、平仓记录与大盘基准，记录纪律偏离与反思",
+          abstractDesc: "统一跳往独立复盘专题页，原生保存后自动联动勾选",
+          actionLabel: "去复盘 ↗",
+          abstractAction: "跳独立复盘页 ↗",
+          spokeTitle: "第 48 周 · 策略与交易复盘页",
+          spokeSub: "独立复盘专题页：同屏加载本周持仓、平仓与大盘基准数据，原生保存即联动打勾",
+          spokeTag: "复盘保养 · 独立专题页",
+          spokeContexts: [
+            { k: "本周组合 vs 沪深300", v: "+1.4% / +0.6%" },
+            { k: "本周成交 / 平仓笔数", v: "2 笔买入 · 1 笔止盈" },
+            { k: "纪律偏离记录", v: "0 次情绪化追高" }
+          ],
+          spokePlaceholder: "对照上方本周持仓、平仓与大盘数据，记录本周做得好与待修正之处…"
+        },
+        {
+          id: "rt-monthly-cashflow",
+          archetype: "核对补录",
+          abstractArchetype: "原型 1 · 核对补录型",
+          cadence: "每月 1 日",
+          abstractCadence: "月周期窗口",
+          title: "月度股息与现金流补录",
+          abstractTitle: "周期补录 / 账实核对任务",
+          desc: "录入上月实际到账股息、分红与备用金变动（无变动可直接勾选）",
+          abstractDesc: "跳对应录入页原生保存并联动打勾，无变动可原地轻勾",
+          actionLabel: "去补录 ↗",
+          abstractAction: "跳录入页补录 ↗",
+          spokeTitle: "现金流与股息台账 · 11 月补录",
+          spokeSub: "已自动定位至 11 月现金流录入区，保存后自动完成工作台本月例行任务",
+          spokeTag: "核对补录 · 录入专题页",
+          spokeContexts: [
+            { k: "上月预计到账股息", v: "¥3,850（2 只标的）" },
+            { k: "备用金账户余额", v: "¥42,600" },
+            { k: "对账差异项", v: "待核对 1 笔分红" }
+          ],
+          spokePlaceholder: "核对实收金额与券商对账单，填写备注后点击原生保存…"
+        },
+        {
+          id: "rt-ledger-check",
+          archetype: "核对补录",
+          abstractArchetype: "原型 1 · 核对补录型",
+          cadence: "每周五",
+          abstractCadence: "周周期窗口",
+          title: "核对本周交易流水一致性",
+          abstractTitle: "低摩擦周期核对任务（可原地勾选）",
+          desc: "确认券商端成交均已同步入账，无漏记或重复记录",
+          abstractDesc: "无复杂上下文时可直接原地打勾，或跳台账页核查",
+          actionLabel: null,
+          abstractAction: null
+        },
+        {
+          id: "rt-watchlist-scan",
+          archetype: "周期巡检",
+          abstractArchetype: "原型 2 · 周期巡检型",
+          cadence: "每周",
+          abstractCadence: "周周期窗口",
+          title: "固定观察单估值巡检",
+          abstractTitle: "周期扫盘巡检任务（防盲区）",
+          desc: "扫视备选标的估值分位与基本面动态，保持备选池鲜活",
+          abstractDesc: "跳列表页扫一眼重点对象池，返回或原地勾选完成",
+          actionLabel: "去巡检 ↗",
+          abstractAction: "跳列表巡检 ↗",
+          spokeTitle: "观察单列表 · 每周估值巡检视图",
+          spokeSub: "展示 9 只重点关注标的的最新估值分位与周涨跌，确认巡检后联动完成待办",
+          spokeTag: "周期巡检 · 集合列表页",
+          spokeContexts: [
+            { k: "当前观察池数量", v: "9 只（上限 10 只）" },
+            { k: "近击球区标的", v: "2 只（距线 < 5%）" },
+            { k: "本周新增财报/公告", v: "3 条已汇总" }
+          ],
+          spokePlaceholder: "可选记一句本周巡检发现（如某标的估值接近舒适区）…"
+        }
+      ];
+
+      const UPCOMING_COLUMNS = [
+        {
+          key: "next-week",
+          title: "下周 · 周度",
+          abstractTitle: "近周期列 · 下个周窗口",
+          eta: "7 天后",
+          abstractEta: "T+7 天",
+          items: [
+            {
+              id: "up-w-watchlist",
+              archetype: "周期巡检",
+              abstractArchetype: "原型 2 · 巡检",
+              openDate: "12-08",
+              title: "固定观察单估值巡检",
+              abstractTitle: "周期扫盘巡检任务",
+              desc: "下周窗口开启时自动浮出至主列表，扫视备选池水位变化",
+              abstractDesc: "下周期准时浮出，防备选池长期失焦",
+              paused: false
+            },
+            {
+              id: "up-w-review",
+              archetype: "复盘保养",
+              abstractArchetype: "原型 3 · 复盘",
+              openDate: "12-13",
+              title: "第 49 周策略与交易复盘",
+              abstractTitle: "周期复盘任务（独立专页）",
+              desc: "对照下周持仓、平仓与大盘数据，前往复盘专题页归档",
+              abstractDesc: "到期跳独立复盘专题页，原生保存自动打勾",
+              paused: false
+            }
+          ]
+        },
+        {
+          key: "later-month",
+          title: "本月稍后 · 月度",
+          abstractTitle: "中周期列 · 月度窗口",
+          eta: "14 天后",
+          abstractEta: "T+14 天",
+          items: [
+            {
+              id: "up-m-dca",
+              archetype: "核对补录",
+              abstractArchetype: "原型 1 · 补录",
+              openDate: "12-15",
+              title: "月度定投扣款与配比核查",
+              abstractTitle: "周期账实核对任务",
+              desc: "核对本月定投执行与大类资产配比漂移，无异动可直接勾选",
+              abstractDesc: "周期性账实核对或人工补录入口",
+              paused: false
+            },
+            {
+              id: "up-m-report",
+              archetype: "复盘保养",
+              abstractArchetype: "原型 3 · 复盘",
+              openDate: "12-30",
+              title: "12 月账户收益归因月报",
+              abstractTitle: "月度汇总复盘任务",
+              desc: "月度收官复盘：对比各策略线贡献与仓位控制表现",
+              abstractDesc: "跨策略/多维度的月度复盘总结",
+              paused: false
+            }
+          ]
+        },
+        {
+          key: "quarter-year",
+          title: "季末 / 年末 · 长周期",
+          abstractTitle: "长周期列 · 季 / 年窗口",
+          eta: "30 天后",
+          abstractEta: "T+30 天",
+          items: [
+            {
+              id: "up-q-rules",
+              archetype: "复盘保养",
+              abstractArchetype: "原型 3 · 保养",
+              openDate: "12-31",
+              title: "季度规则与风险阈值体检",
+              abstractTitle: "规则与参数季度体检",
+              desc: "回顾本季哨兵规则是否过松或过敏，按需迭代规则版本",
+              abstractDesc: "低频系统级保养，防规则长期老化",
+              paused: false
+            },
+            {
+              id: "up-y-goal",
+              archetype: "复盘保养",
+              abstractArchetype: "原型 3 · 校准",
+              openDate: "12-31",
+              title: "年度投资系统与长期目标复核",
+              abstractTitle: "年度目标与边界校准",
+              desc: "校准次年被动收入长期目标与组合仓位上限边界",
+              abstractDesc: "反哺核心态势长期目标与个人锚点",
+              paused: false
+            }
+          ]
+        }
+      ];
+
+      /* DOM */
+      const wbView = document.getElementById("view-workbench");
+      const spokeView = document.getElementById("view-spoke");
+      const psTopLine = document.getElementById("ps-top-line");
+
+      const routNode = document.getElementById("wb-node-routine");
+      const trigNode = document.getElementById("wb-node-trigger");
+      const seamSwapBtn = document.getElementById("wb-seam-swap");
+      const seamIcon = document.getElementById("wb-seam-icon");
+      const seamTip = document.getElementById("wb-seam-tip");
+
+      const rtHeroView = document.getElementById("rt-hero-view");
+      const rtSubView = document.getElementById("rt-sub-view");
+      const rtHeroTitle = document.getElementById("rt-hero-title");
+      const rtProgPill = document.getElementById("rt-prog-pill");
+      const rtProgFill = document.getElementById("rt-prog-fill");
+      const rtAllDoneBanner = document.getElementById("rt-all-done-banner");
+      const rtDoneMsg = document.getElementById("rt-done-msg");
+      const rtNextHint = document.getElementById("rt-next-hint");
+      const rtList = document.getElementById("rt-list");
+      const rtWindowLabel = document.getElementById("rt-window-label");
+
+      const rtSubPill = document.getElementById("rt-sub-pill");
+      const rtSubList = document.getElementById("rt-sub-list");
+      const rtSubMore = document.getElementById("rt-sub-more");
+
+      const trCalmView = document.getElementById("tr-calm-view");
+      const trActiveView = document.getElementById("tr-active-view");
+
+      const spokeBar = document.getElementById("spoke-bar");
+      const spokeBackBtn = document.getElementById("spoke-back-btn");
+      const spokeBarText = document.getElementById("spoke-bar-text");
+      const spokeBarActions = document.getElementById("spoke-bar-actions");
+      const spokeReturnPrimary = document.getElementById("spoke-return-primary");
+      const spokeStayBtn = document.getElementById("spoke-stay-btn");
+      const spokeTitle = document.getElementById("spoke-title");
+      const spokeSub = document.getElementById("spoke-sub");
+      const spokeTag = document.getElementById("spoke-tag");
+      const spokeCtxGrid = document.getElementById("spoke-ctx-grid");
+      const spokeNote = document.getElementById("spoke-note");
+      const spokeHint = document.getElementById("spoke-hint");
+      const spokeSaveBtn = document.getElementById("spoke-save-btn");
+
+      const planModalMask = document.getElementById("plan-modal-mask");
+      const planModalBody = document.getElementById("plan-modal-body");
+      const planModalClose = document.getElementById("plan-modal-close");
+      const planJumpRules = document.getElementById("plan-jump-rules");
+      const openPlanBtn = document.getElementById("rt-open-plan");
+      const openPlanSubBtn = document.getElementById("rt-open-plan-sub");
+
+      const viewBtns = document.querySelectorAll("button[data-view]");
+      const presetBtns = document.querySelectorAll("button[data-preset]");
+
+      const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      let state = {
+        viewMode: "example",
+        preset: "hero",
+        mainOwner: "routine", // "routine" | "trigger"
+        hasActiveTrigger: false,
+        items: [],
+        spokeItemId: null,
+        spokeSaved: false,
+        animToken: 0,
+        seamTurns: 0
+      };
+
+      function getSeamCenter() {
+        const hr = seamSwapBtn.getBoundingClientRect();
+        if (hr.width > 0 && hr.height > 0) {
+          return { x: hr.left + hr.width / 2, y: hr.top + hr.height / 2 };
+        }
+        const rA = routNode.getBoundingClientRect();
+        const rB = trigNode.getBoundingClientRect();
+        return {
+          x: ((rA.left + rA.width / 2) + (rB.left + rB.width / 2)) / 2,
+          y: ((rA.top + rA.height / 2) + (rB.top + rB.height / 2)) / 2
+        };
+      }
+
+      function convergeSwapAnimate(applyDomChange) {
+        if (reducedMotion) {
+          applyDomChange();
+          return;
+        }
+        const token = ++state.animToken;
+        const nodes = [routNode, trigNode];
+
+        state.seamTurns += 1;
+        seamIcon.style.transform = "rotate(" + (state.seamTurns * 180) + "deg)";
+
+        nodes.forEach((el) => {
+          el.style.transition = "none";
+          el.style.transform = "";
+          el.style.opacity = "";
+        });
+
+        const hub = getSeamCenter();
+        nodes.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const dx = (hub.x - (r.left + r.width / 2)) * 0.34;
+          const dy = (hub.y - (r.top + r.height / 2)) * 0.34;
+          el.style.transformOrigin = "center center";
+          el.style.transition = "transform 260ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease-in";
+          el.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(0.93)";
+          el.style.opacity = "0.14";
+        });
+
+        window.setTimeout(() => {
+          if (token !== state.animToken) return;
+          applyDomChange();
+
+          const nextHub = getSeamCenter();
+          const nextRects = nodes.map((el) => el.getBoundingClientRect());
+          nodes.forEach((el, i) => {
+            const r = nextRects[i];
+            const dx = (nextHub.x - (r.left + r.width / 2)) * 0.3;
+            const dy = (nextHub.y - (r.top + r.height / 2)) * 0.3;
+            el.style.transition = "none";
+            el.style.transformOrigin = "center center";
+            el.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px) scale(0.93)";
+            el.style.opacity = "0.14";
+          });
+
+          routNode.getBoundingClientRect();
+          nodes.forEach((el) => {
+            const isHero = el.classList.contains("wb-slot-main");
+            const delay = isHero ? "0ms" : "70ms";
+            el.style.transition =
+              "transform 420ms cubic-bezier(0.16, 1, 0.3, 1) " + delay +
+              ", opacity 340ms ease-out " + delay;
+            el.style.transform = "translate(0, 0) scale(1)";
+            el.style.opacity = "1";
+          });
+
+          window.setTimeout(() => {
+            if (token !== state.animToken) return;
+            nodes.forEach((el) => {
+              el.style.transition = "";
+              el.style.transformOrigin = "";
+              el.style.transform = "";
+              el.style.opacity = "";
+            });
+          }, 520);
+        }, 270);
+      }
+
+      function applySlotLayout(owner, animate) {
+        const update = () => {
+          state.mainOwner = owner;
+          const routIsMain = owner === "routine";
+
+          if (routIsMain) {
+            routNode.className = "wb-card wb-slot-main";
+            trigNode.className = state.hasActiveTrigger ? "wb-card wb-slot-sub" : "wb-card wb-card--calm-sub wb-slot-sub";
+            rtHeroView.hidden = false;
+            rtSubView.hidden = true;
+            trCalmView.hidden = state.hasActiveTrigger;
+            trActiveView.hidden = !state.hasActiveTrigger;
+            seamTip.textContent = "对调主次位 · 切「触发待办」至主位";
+          } else {
+            routNode.className = "wb-card wb-slot-sub";
+            trigNode.className = state.hasActiveTrigger ? "wb-card wb-slot-main" : "wb-card wb-card--calm-sub wb-slot-main";
+            rtHeroView.hidden = true;
+            rtSubView.hidden = false;
+            trCalmView.hidden = state.hasActiveTrigger;
+            trActiveView.hidden = !state.hasActiveTrigger;
+            seamTip.textContent = "对调主次位 · 切「定期待办」至主位";
+          }
+          renderRoutine();
+        };
+
+        if (animate && owner !== state.mainOwner) {
+          convergeSwapAnimate(update);
+        } else {
+          update();
+        }
+      }
+
+      function renderRoutine() {
+        const isAbs = state.viewMode === "abstract";
+        const total = state.items.length;
+        const doneCount = state.items.filter((x) => x.status === "done").length;
+        const settledCount = state.items.filter((x) => x.status !== "pending").length;
+        const pendingCount = total - settledCount;
+
+        rtHeroTitle.textContent = isAbs ? "定期待办（当前窗口检查单）" : "定期待办";
+        rtProgPill.textContent = "本期 " + settledCount + " / " + total;
+        rtProgPill.className = pendingCount === 0 ? "rt-pill rt-pill--ok" : "rt-pill";
+        rtProgFill.style.transform = "scaleX(" + (total ? (settledCount / total).toFixed(3) : 0) + ")";
+
+        rtAllDoneBanner.hidden = pendingCount > 0;
+        rtDoneMsg.textContent = isAbs
+          ? "✓ 当前周期窗口已全部闭合（过期温和滚转，零逾期红债）"
+          : "✓ 本期例行节拍已全部完成（已反哺个人状态连续周数）";
+        rtNextHint.textContent = isAbs ? "下期窗口按周期自动开启" : "下次例行：下周一";
+        rtWindowLabel.textContent = isAbs
+          ? "展示规则：仅当前周期窗口任务；未来周期收在右上「未来计划 ▸」分栏看板"
+          : "当前窗口：本周例行 + 本月 1 日例行（未到期项收在右上「未来计划 ▸」）";
+
+        psTopLine.textContent =
+          "数据截止：2026-12-01 09:00 · 稳健执舵者 · 坚持 " + (42 + (doneCount > 1 ? 1 : 0)) + " 天 / 18 周";
+
+        // 排序：待办在前，已完成与已跳过自然沉至列表底部（变淡 + 删除线）
+        const ordered = state.items
+          .filter((x) => x.status === "pending")
+          .concat(state.items.filter((x) => x.status === "done"))
+          .concat(state.items.filter((x) => x.status === "skipped"));
+
+        rtList.innerHTML = "";
+        ordered.forEach((item) => {
+          const isDone = item.status === "done";
+          const isSkipped = item.status === "skipped";
+          const row = document.createElement("div");
+          row.setAttribute("role", "listitem");
+          row.className = "rt-row" + (isDone ? " rt-row--done" : isSkipped ? " rt-row--skipped" : "");
+
+          const left = document.createElement("div");
+          left.className = "rt-row__left";
+
+          const check = document.createElement("button");
+          check.type = "button";
+          check.className = "rt-check";
+          check.setAttribute("data-checked", isDone ? "true" : "false");
+          check.setAttribute("data-skipped", isSkipped ? "true" : "false");
+          check.setAttribute("aria-label", isDone ? "取消完成并恢复待办" : isSkipped ? "取消跳过并恢复待办" : "打勾完成：" + item.title);
+          check.title = isDone || isSkipped ? "点击恢复至待办" : "点击打勾完成";
+          check.textContent = isDone ? "✓" : isSkipped ? "−" : "";
+          check.addEventListener("click", () => {
+            item.status = item.status === "pending" ? "done" : "pending";
+            renderRoutine();
+          });
+
+          const info = document.createElement("div");
+          info.className = "rt-row__info";
+
+          const titleText = isAbs ? item.abstractTitle : item.title;
+          const descText = isAbs ? item.abstractDesc : item.desc;
+          const cadenceText = isAbs ? item.abstractCadence : item.cadence;
+          const archText = isAbs ? item.abstractArchetype : item.archetype;
+
+          info.innerHTML =
+            '<div class="rt-row__title-line">' +
+              '<span class="rt-row__title">' + titleText + "</span>" +
+              '<span class="rt-tag">' + cadenceText + "</span>" +
+              '<span class="rt-tag">' + archText + "</span>" +
+            "</div>" +
+            '<span class="rt-row__desc">' + descText + "</span>";
+
+          left.appendChild(check);
+          left.appendChild(info);
+
+          const ops = document.createElement("div");
+          ops.className = "rt-row__ops";
+
+          if (item.status === "pending") {
+            const actText = isAbs ? item.abstractAction : item.actionLabel;
+            if (actText) {
+              const goBtn = document.createElement("button");
+              goBtn.type = "button";
+              goBtn.className = "rt-go-btn";
+              goBtn.textContent = actText;
+              goBtn.addEventListener("click", () => openSpokePage(item));
+              ops.appendChild(goBtn);
+            }
+
+            const skipBtn = document.createElement("button");
+            skipBtn.type = "button";
+            skipBtn.className = "rt-skip-btn";
+            skipBtn.textContent = "跳过";
+            skipBtn.title = "仅跳过本期窗口，下周期自动再来";
+            skipBtn.addEventListener("click", () => {
+              item.status = "skipped";
+              renderRoutine();
+            });
+            ops.appendChild(skipBtn);
+          } else {
+            const tag = document.createElement("span");
+            tag.className = "rt-done-label";
+            tag.textContent = isDone ? "已完成" : "本期已跳过";
+
+            const restoreBtn = document.createElement("button");
+            restoreBtn.type = "button";
+            restoreBtn.className = "rt-skip-btn";
+            restoreBtn.textContent = "还原";
+            restoreBtn.addEventListener("click", () => {
+              item.status = "pending";
+              renderRoutine();
+            });
+
+            ops.appendChild(tag);
+            ops.appendChild(restoreBtn);
+          }
+
+          row.appendChild(left);
+          row.appendChild(ops);
+          rtList.appendChild(row);
+        });
+
+        // 同步右下 5 列 S 级只读紧凑预览（最多露 2 条）
+        const pendingList = state.items.filter((x) => x.status === "pending");
+        rtSubPill.textContent = pendingList.length === 0 ? "本期已全清" : "剩 " + pendingList.length + " 项";
+        rtSubPill.className = pendingList.length === 0 ? "rt-pill rt-pill--ok" : "rt-pill";
+
+        rtSubList.innerHTML = "";
+        const preview = pendingList.length > 0 ? pendingList.slice(0, 2) : state.items.slice(0, 2);
+        preview.forEach((it) => {
+          const line = document.createElement("div");
+          line.className = "rt-sub-line";
+          const t = isAbs ? it.abstractTitle : it.title;
+          const c = isAbs ? it.abstractCadence : it.cadence;
+          line.innerHTML = "<strong>" + t + "</strong><span>" + c + "</span>";
+          rtSubList.appendChild(line);
+        });
+
+        const restCount = Math.max(0, pendingList.length - 2);
+        rtSubMore.textContent = pendingList.length === 0
+          ? "本期例行已全部完成"
+          : (restCount > 0 ? "其余 " + restCount + " 项待做" : "本期例行均在视野内");
+      }
+
+      function openSpokePage(item) {
+        state.spokeItemId = item.id;
+        state.spokeSaved = false;
+
+        spokeBar.className = "spoke-bar";
+        spokeBackBtn.hidden = false;
+        spokeBarActions.hidden = true;
+        spokeBarText.textContent = "正在执行工作台例行任务：" + item.title;
+
+        spokeTitle.textContent = item.spokeTitle || item.title;
+        spokeSub.textContent = item.spokeSub || item.desc;
+        spokeTag.textContent = item.spokeTag || item.archetype;
+
+        spokeCtxGrid.innerHTML = "";
+        (item.spokeContexts || []).forEach((c) => {
+          const card = document.createElement("div");
+          card.className = "spoke-ctx-card";
+          card.innerHTML = "<span>" + c.k + "</span><strong>" + c.v + "</strong>";
+          spokeCtxGrid.appendChild(card);
+        });
+
+        spokeNote.value = "";
+        spokeNote.placeholder = item.spokePlaceholder || "填写本期记录…";
+        spokeSaveBtn.disabled = false;
+        spokeSaveBtn.textContent = "保存（专题页原生提交）";
+        spokeHint.textContent = "点击原生保存后，后台自动将工作台对应的「定期待办」打勾沉底。";
+
+        wbView.hidden = true;
+        spokeView.hidden = false;
+      }
+
+      function returnToWorkbench() {
+        spokeView.hidden = true;
+        wbView.hidden = false;
+        renderRoutine();
+      }
+
+      function renderPlanModal() {
+        const isAbs = state.viewMode === "abstract";
+        const modalTitleEl = document.getElementById("plan-modal-title");
+        const modalSubEl = document.getElementById("plan-modal-sub");
+        if (modalTitleEl) {
+          modalTitleEl.textContent = isAbs ? "未来周期计划（按周期分栏横向节拍看板）" : "未来周期计划（节拍看板）";
+        }
+        if (modalSubEl) {
+          modalSubEl.textContent = isAbs
+            ? "去重原则：仅展示未来尚未进入当前窗口的周期项；采用横向分栏卡片，与主列表纵向清单拉开视觉节奏"
+            : "仅展示尚未进入当前窗口的未来安排（当前窗口项已在主列表），按周期横排，到期自动浮出";
+        }
+
+        planModalBody.innerHTML = "";
+        const board = document.createElement("div");
+        board.className = "future-board";
+
+        UPCOMING_COLUMNS.forEach((col) => {
+          const colEl = document.createElement("div");
+          colEl.className = "future-col";
+
+          const head = document.createElement("div");
+          head.className = "future-col__head";
+          head.innerHTML =
+            '<span class="future-col__title">' + (isAbs ? col.abstractTitle : col.title) + "</span>" +
+            '<span class="future-col__eta">' + (isAbs ? col.abstractEta : col.eta) + "</span>";
+          colEl.appendChild(head);
+
+          const cardsWrap = document.createElement("div");
+          cardsWrap.className = "future-col__cards";
+
+          col.items.forEach((item) => {
+            const card = document.createElement("article");
+            card.className = "future-card" + (item.paused ? " future-card--paused" : "");
+
+            const top = document.createElement("div");
+            top.className = "future-card__top";
+            top.innerHTML =
+              '<span class="rt-tag">' + (isAbs ? item.abstractArchetype : item.archetype) + "</span>" +
+              '<span class="future-card__date">' + item.openDate + " 开启</span>";
+
+            const title = document.createElement("div");
+            title.className = "future-card__title";
+            title.textContent = isAbs ? item.abstractTitle : item.title;
+
+            const desc = document.createElement("p");
+            desc.className = "future-card__desc";
+            desc.textContent = isAbs ? item.abstractDesc : item.desc;
+
+            const foot = document.createElement("div");
+            foot.className = "future-card__foot";
+
+            const statusSpan = document.createElement("span");
+            statusSpan.textContent = item.paused ? "已暂停（暂不浮出）" : "到期自动浮出";
+
+            const toggleBtn = document.createElement("button");
+            toggleBtn.type = "button";
+            toggleBtn.className = "future-card__toggle";
+            toggleBtn.textContent = item.paused ? "恢复" : "暂停";
+            toggleBtn.addEventListener("click", () => {
+              item.paused = !item.paused;
+              renderPlanModal();
+            });
+
+            foot.appendChild(statusSpan);
+            foot.appendChild(toggleBtn);
+
+            card.appendChild(top);
+            card.appendChild(title);
+            card.appendChild(desc);
+            card.appendChild(foot);
+            cardsWrap.appendChild(card);
+          });
+
+          colEl.appendChild(cardsWrap);
+          board.appendChild(colEl);
+        });
+
+        planModalBody.appendChild(board);
+      }
+
+      function applyPreset(preset) {
+        state.preset = preset;
+        spokeView.hidden = true;
+        wbView.hidden = false;
+
+        state.items = BASE_CURRENT.map((x, idx) => Object.assign({}, x, {
+          status: preset === "done" ? "done" : (idx === 3 ? "done" : "pending")
+        }));
+
+        if (preset === "sub") {
+          state.hasActiveTrigger = true;
+          applySlotLayout("trigger", state.mainOwner !== "trigger");
+        } else {
+          state.hasActiveTrigger = false;
+          applySlotLayout("routine", state.mainOwner !== "routine");
+        }
+
+        presetBtns.forEach((b) => {
+          b.setAttribute("aria-pressed", b.getAttribute("data-preset") === preset ? "true" : "false");
+        });
+      }
+
+      viewBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+          state.viewMode = b.getAttribute("data-view");
+          viewBtns.forEach((btn) => {
+            btn.setAttribute("aria-pressed", btn.getAttribute("data-view") === state.viewMode ? "true" : "false");
+          });
+          renderRoutine();
+        });
+      });
+
+      presetBtns.forEach((b) => {
+        b.addEventListener("click", () => applyPreset(b.getAttribute("data-preset")));
+      });
+
+      seamSwapBtn.addEventListener("click", () => {
+        applySlotLayout(state.mainOwner === "routine" ? "trigger" : "routine", true);
+      });
+
+      spokeBackBtn.addEventListener("click", returnToWorkbench);
+      spokeReturnPrimary.addEventListener("click", returnToWorkbench);
+      spokeStayBtn.addEventListener("click", () => {
+        spokeBarActions.hidden = true;
+        spokeBackBtn.hidden = false;
+        spokeBarText.textContent = "已保存并同步勾选工作台定期待办，随时可点左侧返回";
+      });
+
+      spokeSaveBtn.addEventListener("click", () => {
+        if (!state.spokeItemId || state.spokeSaved) return;
+        state.spokeSaved = true;
+        const target = state.items.find((x) => x.id === state.spokeItemId);
+        if (target) target.status = "done";
+
+        const remain = state.items.filter((x) => x.status === "pending").length;
+        spokeSaveBtn.disabled = true;
+        spokeSaveBtn.textContent = "✓ 已保存并自动勾选";
+        spokeHint.textContent = "专题页记录已归档，工作台对应定期待办已同步打勾沉底。";
+        spokeBar.className = "spoke-bar spoke-bar--done";
+        spokeBackBtn.hidden = true;
+        spokeBarActions.hidden = false;
+
+        if (remain === 0) {
+          spokeBarText.textContent = "✓ 已保存 · 本期定期待办已全部完成";
+          spokeReturnPrimary.textContent = "返回工作台 ←";
+        } else {
+          spokeBarText.textContent = "✓ 已保存并自动完成该例行任务";
+          spokeReturnPrimary.textContent = "返回工作台（本期剩 " + remain + " 项）←";
+        }
+      });
+
+      function openPlanModal() {
+        renderPlanModal();
+        planModalMask.hidden = false;
+      }
+
+      function closePlanModal() {
+        planModalMask.hidden = true;
+      }
+
+      openPlanBtn.addEventListener("click", openPlanModal);
+      openPlanSubBtn.addEventListener("click", openPlanModal);
+      planModalClose.addEventListener("click", closePlanModal);
+      planModalMask.addEventListener("click", (e) => {
+        if (e.target === planModalMask) closePlanModal();
+      });
+      planJumpRules.addEventListener("click", () => {
+        planJumpRules.textContent = "已模拟跳往「规则与提醒中心 ↗」";
+        window.setTimeout(() => {
+          planJumpRules.textContent = "管理周期与提醒策略 ↗";
+        }, 2000);
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !planModalMask.hidden) closePlanModal();
+      });
+
+      applyPreset("hero");
+    })();
+  </script>
+</body>
+</html>
