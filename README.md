@@ -12,7 +12,7 @@
 通用组件库提供的是“砖头”（按钮、表单、弹窗），而这个仓库沉淀的是**“预制房间”**——面向真实业务场景的普适性设计模式。
 
 - **全库视觉铁律（灰阶白模）**：所有 Demo 先不上品牌色，整体仅用深浅灰阶拉开结构层级，只在需要强突出/达成/连续亮点的位置克制地使用单一亮色（绿），局部风险预警直接落在触线指标自身 UI 上。换皮复用时只改 `tokens.css`。
-- **每块积木三位一体**：`spec.md`（设计原则与反模式）+ 最小数据契约 + 零构建活 Demo（`demo.html`）。
+- **每块积木四位一体（单一事实源）**：`spec.md`（设计原则与反模式）+ 唯一组件源码（`module.css` + `module.js`）+ 独立展厅壳（`demo.html`）。总装页直接挂载各模块源码，杜绝分模块与总装页漂移，详见 [零构建单一事实源架构规范](patterns/module-architecture.md)。
 
 ---
 
@@ -56,25 +56,33 @@ product-pattern-book/
 ├── tokens.css                                  # 灰阶白模 + 极克制语义视觉变量
 └── patterns/
     ├── page-types.md                           # 工作平台六类页面 + 横切边界态
+    ├── module-architecture.md                  # 零构建单一事实源架构规范（PPBModules）
     ├── visual-theming.md                       # 视觉主题与 6 类组件分类换肤规划（待建）
     └── workbench/                              # 01 工作台
         ├── README.md                           # 工作台模式总纲
-        ├── demo.html                           # 完整工作台总装 Demo（01~05 全模块合体 + 可选壳层）
+        ├── demo.html                           # 三层驾驶舱总装（顶层准则 + 中层系统窗口 + 底层 AI Agent）
         ├── 01-personal-status/                 # 模块 01：个人状态
         │   ├── spec.md                         # 原则、数据契约、状态与反模式
-        │   └── demo.html                       # 零构建可交互白模 Demo
+        │   ├── module.css / module.js          # 唯一组件源码（.ps-* 命名空间）
+        │   └── demo.html                       # 独立展厅壳（调用 ./module.{css,js}）
         ├── 02-core-overview/                   # 模块 02：核心态势
         │   ├── spec.md                         # 原则、符号正交规范、数据契约与反模式
-        │   └── demo.html                       # 零构建可交互白模 Demo
+        │   ├── module.css / module.js          # 唯一组件源码（.co-* 命名空间）
+        │   └── demo.html                       # 独立展厅壳（调用 ./module.{css,js}）
         ├── 03-trigger-todo/                    # 模块 03：触发待办
         │   ├── spec.md                         # 4 类原型、三层防丢消解、观望与反模式
-        │   └── demo.html                       # 零构建可交互白模 Demo
+        │   ├── module.css / module.js          # 唯一组件源码（.tt-* 命名空间）
+        │   └── demo.html                       # 独立展厅壳（调用 ./module.{css,js}）
         ├── 04-routine-todo/                    # 模块 04：定期待办
         │   ├── spec.md                         # 3 类周期原型、窗口滚转、沉底划掉与反模式
-        │   └── demo.html                       # 零构建可交互白模 Demo
+        │   ├── module.css / module.js          # 唯一组件源码（.rt-* 命名空间）
+        │   └── demo.html                       # 独立展厅壳（调用 ./module.{css,js}）
         └── 05-quick-access/                    # 模块 05：快捷入口
             ├── spec.md                         # 原则、与全局边界、置顶/缓补规则与反模式
-            └── demo.html                       # 零构建可交互白模 Demo
+            ├── module.css / module.js          # 唯一组件源码（.qa-* 命名空间）
+            └── demo.html                       # 独立展厅壳（调用 ./module.{css,js}）
+        └── 06-ai-copilot/                      # 底层：全局纪要与 AI Agent
+            └── module.css / module.js          # 唯一组件源码（.ai-* 命名空间，跨页面常驻）
 ```
 
 ## License
