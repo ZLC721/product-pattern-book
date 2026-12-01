@@ -450,7 +450,7 @@
       padding: 13px 14px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-start;
       gap: 10px;
     }
 
@@ -617,11 +617,12 @@
     }
 
     .tt-actions {
+      margin-top: auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding-top: 2px;
+      padding-top: 6px;
     }
 
     .tt-actions__main {
@@ -929,7 +930,45 @@
     .spoke-form {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
+    }
+
+    /* 目标页原生条目列表：自动定位并轻高亮目标项，不另造孤立操作框 */
+    .spoke-native-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .spoke-native-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .spoke-native-row--target {
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      padding: 12px 14px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      color: var(--text-primary);
+    }
+
+    .spoke-native-target-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
     }
 
     .spoke-foot {
@@ -1000,10 +1039,18 @@
     .modal__foot {
       display: flex;
       align-items: center;
-      justify-content: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
       padding-top: 10px;
       border-top: 1px solid var(--border);
+    }
+
+    .modal__foot-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
     }
 
     .df-label {
@@ -1045,7 +1092,7 @@
 
     .df-exits {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
 
@@ -1344,9 +1391,8 @@
       </div>
       <div class="toolbar__group" role="group" aria-label="切换演示场景">
         <span class="toolbar__label">场景</span>
-        <button type="button" class="btn" data-preset="four" aria-pressed="true">4 类原型（4 条）</button>
+        <button type="button" class="btn" data-preset="queue" aria-pressed="true">多条队列（4 类原型 · 7 条）</button>
         <button type="button" class="btn" data-preset="last1" aria-pressed="false">仅剩 1 条（体验清零交棒）</button>
-        <button type="button" class="btn" data-preset="overload" aria-pressed="false">过载队列（7 条）</button>
         <button type="button" class="btn" data-preset="firstCalm" aria-pressed="false">静默首进巡检（方案 A）</button>
       </div>
     </section>
@@ -1391,10 +1437,6 @@
                   <div class="tt-focus__meta">
                     <div class="tt-focus__tags">
                       <span id="tt-type-pill" class="tt-pill tt-pill--p0"><span class="tt-ic" aria-hidden="true">!</span><span>防线守卫</span></span>
-                      <span class="tip-anchor">
-                        <span id="tt-channel" class="tt-pill" tabindex="0"><span class="tt-ic" aria-hidden="true">●</span><span>微信</span></span>
-                        <span id="tt-channel-tip" class="tip-pop" role="tooltip"></span>
-                      </span>
                     </div>
                     <span id="tt-time" class="tt-focus__time">11-30 同步</span>
                   </div>
@@ -1410,16 +1452,17 @@
                   <p class="tt-quote">
                     <span id="tt-quote-tag" class="tt-quote__tag"></span><span id="tt-rationale"></span>
                   </p>
-                </div>
 
-                <div class="tt-hist-bar">
-                  <span id="tt-history" class="tt-hist-bar__text"></span>
-                  <button type="button" id="tt-open-hist" class="tt-inline-link">明细 ▸</button>
+                  <div class="tt-hist-bar">
+                    <span id="tt-history" class="tt-hist-bar__text"></span>
+                    <button type="button" id="tt-open-hist" class="tt-inline-link">明细 ▸</button>
+                  </div>
                 </div>
 
                 <div class="tt-actions">
                   <div class="tt-actions__main">
                     <button type="button" id="tt-btn-primary" class="btn btn--primary">去处理并记录 ↗</button>
+                    <button type="button" id="tt-btn-keep" class="btn" hidden>确认维持</button>
                     <button type="button" id="tt-btn-defer" class="btn">明确观望</button>
                   </div>
                   <button type="button" id="tt-btn-rule" class="btn btn--ghost tt-rule-jump">改规则 ↗</button>
@@ -1465,7 +1508,7 @@
               </div>
               <div>
                 <p class="tt-calm__msg">全部 12 条哨兵规则均在安全线内</p>
-                <p id="tt-calm-desc" class="tt-calm__sub">微信通道保持静默，无需应急介入。</p>
+                <p id="tt-calm-desc" class="tt-calm__sub">全部哨兵规则运行在安全线内，无需应急介入。</p>
               </div>
               <div class="tt-calm__foot">
                 <span>上次巡检：11-30 18:30</span>
@@ -1586,25 +1629,40 @@
               <span id="spoke-type-pill" class="tt-pill"></span>
             </div>
 
-            <div class="spoke-context">
-              <strong id="spoke-ctx-line"></strong>
-              <span id="spoke-ctx-quote"></span>
-            </div>
+            <!-- 模拟目标页原生多条目列表：自动滚定并轻高亮目标项，直接复用原生操作区与保存按钮 -->
+            <div class="spoke-native-list">
+              <div class="spoke-native-row">
+                <span>常规条目 A · 运行在安全区间内</span>
+                <span>正常</span>
+              </div>
 
-            <div>
-              <span class="df-label">1. 选择本次执行动作（保存后将与触发待办联动消解）</span>
-              <div id="spoke-action-chips" class="df-chips"></div>
-            </div>
+              <div class="spoke-native-row spoke-native-row--target">
+                <div class="spoke-native-target-head">
+                  <strong id="spoke-ctx-line" style="font-size:13px;"></strong>
+                  <span class="badge">已自动定位并轻高亮 · 携带 todoId</span>
+                </div>
+                <span id="spoke-ctx-quote" style="font-size:12px;color:var(--text-secondary);"></span>
 
-            <div>
-              <span class="df-label">2. 补充操作备注（自动归档至操作日志与未来历史参照）</span>
-              <input id="spoke-note-input" class="df-input" type="text" placeholder="例如：按规则减仓 20%，将单月回撤敞口压回安全区" />
-            </div>
-          </div>
+                <div>
+                  <span class="df-label">页面原生操作项（复用原生保存，无需另造工作台弹窗）</span>
+                  <div id="spoke-action-chips" class="df-chips"></div>
+                </div>
 
-          <div class="spoke-foot">
-            <span id="spoke-status-hint" style="font-size:12px;color:var(--text-muted);">提交业务记录后，系统自动消解对应的工作台触发待办，无需重复打勾。</span>
-            <button type="button" id="spoke-submit-btn" class="btn btn--primary">保存记录并消解待办</button>
+                <div>
+                  <input id="spoke-note-input" class="df-input" type="text" placeholder="原生备注栏（保存时自动归档至操作日志与未来历史参照）" />
+                </div>
+
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:4px;">
+                  <span id="spoke-status-hint" style="font-size:11px;color:var(--text-muted);">点击目标页原生保存后，后台按 URL/会话 todoId 或业务事实自动消解工作台待办。</span>
+                  <button type="button" id="spoke-submit-btn" class="btn btn--primary">保存（页面原生提交）</button>
+                </div>
+              </div>
+
+              <div class="spoke-native-row">
+                <span>常规条目 C · 运行在安全区间内</span>
+                <span>正常</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1645,9 +1703,15 @@
           </tr>
           <tr>
             <td>主操作与暂缓</td>
-            <td><span class="logic-code">跳页录入联动消解 ↗ / 原地消解 + 明确观望三出口</span></td>
-            <td>去调仓并记录 ↗ / 明确观望（定时重审 / 转新条件 / 忽略）</td>
-            <td>需记账动作与专题页保存强绑定，杜绝「勾了待办却漏录入」</td>
+            <td><span class="logic-code">目标页原生高亮联动消解（三层防丢）+ 契约重审 3 出口继承原定位</span></td>
+            <td>去处理并记录 ↗ /（契约重审增「确认维持」）/ 明确观望 2 出口</td>
+            <td>URL 直达 + 会话上下文条跟随 + 后台业务事实兜底；观望派生重审必须继承原定位锚点不断链</td>
+          </tr>
+          <tr>
+            <td>观望理由骨架</td>
+            <td><span class="logic-code">跨行业普适 4 类理由（信息未齐 / 短期噪音 / 资源受限 / 规则过敏）</span></td>
+            <td>等回踩确认 · 情绪先观察 · 资金不匹配 · 阈值偏敏感</td>
+            <td>帮人诚实记录暂缓前提并留作未来原话；若想另盯条件直接外跳新建窗口规则</td>
           </tr>
           <tr>
             <td>可逆与清零态</td>
@@ -1673,12 +1737,12 @@
 
       <div class="modal__body">
         <div>
-          <span class="df-label">1. 观望理由（存入操作日志，作为未来重审原话）</span>
+          <span class="df-label">1. 观望理由（跨行业 4 类普适骨架，存入日志作未来重审原话）</span>
           <div id="df-reason-chips" class="df-chips" role="group" aria-label="快捷观望理由">
-            <button type="button" class="df-chip" data-reason="等待二次确认 / 回踩" aria-pressed="true">等待二次确认 / 回踩</button>
-            <button type="button" class="df-chip" data-reason="情绪波动先观察一拍" aria-pressed="false">情绪波动先观察一拍</button>
-            <button type="button" class="df-chip" data-reason="等待关键数据落地" aria-pressed="false">等待关键数据落地</button>
-            <button type="button" class="df-chip" data-reason="资金节奏暂未匹配" aria-pressed="false">资金节奏暂未匹配</button>
+            <button type="button" class="df-chip" data-reason-key="info" data-example="等待二次确认 / 数据落地" data-abstract="1. 信息未齐 · 等确认" aria-pressed="true">等待二次确认 / 数据落地</button>
+            <button type="button" class="df-chip" data-reason-key="noise" data-example="短期波动先冷静一拍" data-abstract="2. 短期噪音 · 先冷静" aria-pressed="false">短期波动先冷静一拍</button>
+            <button type="button" class="df-chip" data-reason-key="resource" data-example="资金 / 节奏暂未匹配" data-abstract="3. 资源受限 · 节奏不配" aria-pressed="false">资金 / 节奏暂未匹配</button>
+            <button type="button" class="df-chip" data-reason-key="rule" data-example="规则阈值偏敏感（待调）" data-abstract="4. 规则过敏 · 阈值待调" aria-pressed="false">规则阈值偏敏感（待调）</button>
           </div>
         </div>
 
@@ -1688,10 +1752,6 @@
             <button type="button" class="df-exit" data-exit="timer" aria-pressed="true">
               <span class="df-exit__title">定时重审</span>
               <span class="df-exit__desc">到期以「契约重审」带回原话敲门</span>
-            </button>
-            <button type="button" class="df-exit" data-exit="condition" aria-pressed="false">
-              <span class="df-exit__title">转设新条件</span>
-              <span class="df-exit__desc">派生「窗口捕捉」规则并继承前情</span>
             </button>
             <button type="button" class="df-exit" data-exit="ignore" aria-pressed="false">
               <span class="df-exit__title">本轮忽略</span>
@@ -1709,18 +1769,17 @@
           </div>
         </div>
 
-        <div id="df-cond-opt" class="df-sub" hidden>
-          <span id="df-cond-preview"></span>
-        </div>
-
         <div>
           <input id="df-note-input" class="df-input" type="text" placeholder="可选补充一句给未来自己的短句（不填则使用上方理由）" />
         </div>
       </div>
 
       <div class="modal__foot">
-        <button type="button" id="df-cancel-btn" class="btn btn--ghost">取消</button>
-        <button type="button" id="df-confirm-btn" class="btn btn--primary">确认暂缓并消解</button>
+        <button type="button" id="df-new-window-btn" class="tt-inline-link">或去新建窗口规则 ↗</button>
+        <div class="modal__foot-actions">
+          <button type="button" id="df-cancel-btn" class="btn btn--ghost">取消</button>
+          <button type="button" id="df-confirm-btn" class="btn btn--primary">确认暂缓并消解</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1826,11 +1885,12 @@
             { date: "2026-09-20", choice: "核对原话后按约止盈半仓", outcome: "锁定 +21% 收益，随后标的回吐 −8%。" },
             { date: "2026-07-05", choice: "核心假设强化，解除预警", outcome: "继续持有并上调止盈防线。" }
           ],
-          mode: "inline",
-          primaryAction: "确认维持并消解",
-          targetPage: "消费样本 C · 持仓复盘页",
-          targetSub: "如需执行止盈请前往录入交易记录",
-          spokeActions: ["分批止盈 50%"],
+          mode: "jump",
+          primaryAction: "去止盈并记录 ↗",
+          secondaryInlineAction: "确认维持",
+          targetPage: "消费样本 C · 持仓与止盈操作页",
+          targetSub: "继承自 14 天前「止盈触发」上下文：已自动定位高亮消费样本 C 持仓条目，保存止盈记录后自动消解",
+          spokeActions: ["按约分批止盈 50%", "全仓止盈落袋", "上移趋势止盈防线"],
           followUpTemplate: "派生窗口捕捉：改盯跌破趋势止盈线 −4% 时唤醒（21 天有效）"
         },
         {
@@ -1936,6 +1996,7 @@
           ],
           mode: "jump",
           primaryAction: "去清理观察单 ↗",
+          secondaryInlineAction: "确认维持",
           targetPage: "观察单管理页",
           targetSub: "勾选并移出弱逻辑标的，保存后自动消解待办",
           spokeActions: ["移出 4 只已失效标的", "仅移出 2 只、其余延期观察"],
@@ -2014,7 +2075,10 @@
           quoteTag: m.quoteTag,
           quote: m.quote,
           historyStat: '日志自动聚合：历史同类 N 次 · 执行 / 观望分布 · 后续均效',
-          primaryAction: it.mode === 'jump' ? '跳专题页录入并联动消解 ↗' : '原地确认并消解'
+          primaryAction: it.mode === 'jump'
+            ? (it.secondaryInlineAction ? '按约跳原定位页并联动消解 ↗' : '跳目标页原生保存联动消解 ↗')
+            : '原地确认并消解',
+          secondaryInlineAction: it.secondaryInlineAction ? '确认维持（原地消解）' : null
         });
       }
       const trigNode = document.getElementById('wb-node-trigger');
@@ -2038,8 +2102,6 @@
 
       const countPill = document.getElementById('tt-count-pill');
       const typePill = document.getElementById('tt-type-pill');
-      const chanEl = document.getElementById('tt-channel');
-      const chanTip = document.getElementById('tt-channel-tip');
       const timeEl = document.getElementById('tt-time');
       const titleEl = document.getElementById('tt-title');
       const curEl = document.getElementById('tt-cur');
@@ -2050,6 +2112,7 @@
       const historyEl = document.getElementById('tt-history');
       const openHistBtn = document.getElementById('tt-open-hist');
       const primaryBtn = document.getElementById('tt-btn-primary');
+      const keepBtn = document.getElementById('tt-btn-keep');
       const deferBtn = document.getElementById('tt-btn-defer');
       const ruleJumpBtn = document.getElementById('tt-btn-rule');
 
@@ -2090,11 +2153,10 @@
       const dfClose = document.getElementById('df-modal-close');
       const dfCancel = document.getElementById('df-cancel-btn');
       const dfConfirm = document.getElementById('df-confirm-btn');
+      const dfNewWindowBtn = document.getElementById('df-new-window-btn');
       const dfReasonChips = document.querySelectorAll('#df-reason-chips .df-chip');
       const dfExitBtns = document.querySelectorAll('.df-exit');
       const dfTimerOpt = document.getElementById('df-timer-opt');
-      const dfCondOpt = document.getElementById('df-cond-opt');
-      const dfCondPreview = document.getElementById('df-cond-preview');
       const dfDayChips = document.querySelectorAll('#df-timer-opt .df-chip');
       const dfNoteInput = document.getElementById('df-note-input');
 
@@ -2130,7 +2192,7 @@
       };
 
       let deferState = {
-        reason: '等待二次确认 / 回踩',
+        reasonKey: 'info',
         exit: 'timer',
         days: '14 天后'
       };
@@ -2299,8 +2361,8 @@
           calmView.hidden = false;
           const doneCount = opLogs.filter((l) => !l.undone).length;
           calmDesc.textContent = doneCount > 0
-            ? '本轮 ' + doneCount + ' 条触发待办已全部消解，微信通道恢复静默。'
-            : '微信通道保持静默，无需应急介入。';
+            ? '本轮 ' + doneCount + ' 条触发待办已全部消解，全部哨兵规则运行在安全线内。'
+            : '全部哨兵规则运行在安全线内，无需应急介入。';
           return;
         }
 
@@ -2329,8 +2391,6 @@
 
         typePill.className = 'tt-pill ' + vCur.pillClass;
         typePill.innerHTML = '<span class="tt-ic" aria-hidden="true">' + vCur.icon + '</span><span>' + vCur.typeLabel + '</span>';
-        chanEl.innerHTML = '<span class="tt-ic" aria-hidden="true">' + vCur.channelIcon + '</span><span>' + vCur.channelLabel + '</span>';
-        chanTip.textContent = vCur.channelTip;
         timeEl.textContent = vCur.time;
         titleEl.textContent = vCur.title;
 
@@ -2343,6 +2403,12 @@
         historyEl.textContent = vCur.historyStat;
         openHistBtn.textContent = '明细 (' + vCur.historyRecords.length + ') ▸';
         primaryBtn.textContent = vCur.primaryAction;
+        if (vCur.secondaryInlineAction) {
+          keepBtn.hidden = false;
+          keepBtn.textContent = vCur.secondaryInlineAction;
+        } else {
+          keepBtn.hidden = true;
+        }
 
         const rest = items.filter((it) => it.id !== curItem.id);
         if (rest.length === 0) {
@@ -2487,8 +2553,8 @@
 
         spokeNoteInput.value = '';
         spokeSubmitBtn.disabled = false;
-        spokeSubmitBtn.textContent = '保存记录并消解待办';
-        spokeStatusHint.textContent = '提交业务记录后，系统自动消解对应的工作台触发待办，无需重复打勾。';
+        spokeSubmitBtn.textContent = '保存（页面原生提交）';
+        spokeStatusHint.textContent = '点击目标页原生保存后，后台按 URL/会话 todoId 或业务事实自动消解工作台待办。';
 
         wbView.hidden = true;
         spokeView.hidden = false;
@@ -2513,8 +2579,10 @@
 
       /* 观望轻弹窗 */
       function syncDeferModal(item) {
+        const isAbs = currentViewMode === 'abstract';
         dfReasonChips.forEach((c) => {
-          c.setAttribute('aria-pressed', c.getAttribute('data-reason') === deferState.reason ? 'true' : 'false');
+          c.textContent = isAbs ? c.getAttribute('data-abstract') : c.getAttribute('data-example');
+          c.setAttribute('aria-pressed', c.getAttribute('data-reason-key') === deferState.reasonKey ? 'true' : 'false');
         });
         dfExitBtns.forEach((b) => {
           b.setAttribute('aria-pressed', b.getAttribute('data-exit') === deferState.exit ? 'true' : 'false');
@@ -2523,10 +2591,9 @@
           c.setAttribute('aria-pressed', c.getAttribute('data-days') === deferState.days ? 'true' : 'false');
         });
         dfTimerOpt.hidden = deferState.exit !== 'timer';
-        dfCondOpt.hidden = deferState.exit !== 'condition';
         if (item) {
-          dfSub.textContent = '[' + item.typeLabel + '] ' + item.title;
-          dfCondPreview.textContent = item.followUpTemplate;
+          const v = viewItem(item);
+          dfSub.textContent = '[' + v.typeLabel + '] ' + v.title;
         }
       }
 
@@ -2617,16 +2684,12 @@
           b.setAttribute('aria-pressed', b.getAttribute('data-preset') === name ? 'true' : 'false');
         });
 
-        if (name === 'four') {
-          items = SAMPLE_ITEMS.slice(0, 4).map((x) => Object.assign({}, x));
+        if (name === 'queue') {
+          items = SAMPLE_ITEMS.map((x) => Object.assign({}, x));
           focusedId = items[0].id;
           applySlotLayout('trigger', mainSlotOwner !== 'trigger', () => renderTriggerContent(false));
         } else if (name === 'last1') {
           items = [Object.assign({}, SAMPLE_ITEMS[0])];
-          focusedId = items[0].id;
-          applySlotLayout('trigger', mainSlotOwner !== 'trigger', () => renderTriggerContent(false));
-        } else if (name === 'overload') {
-          items = SAMPLE_ITEMS.map((x) => Object.assign({}, x));
           focusedId = items[0].id;
           applySlotLayout('trigger', mainSlotOwner !== 'trigger', () => renderTriggerContent(false));
         } else if (name === 'firstCalm') {
@@ -2655,8 +2718,14 @@
         if (cur.mode === 'jump') {
           openSpokePage(cur);
         } else {
-          resolveItemById(cur.id, 'inline', cur.primaryAction, '原地确认维持现状，无新增交易记录', false);
+          resolveItemById(cur.id, 'inline', cur.primaryAction, '原地确认并消解，无新增业务记录', false);
         }
+      });
+
+      keepBtn.addEventListener('click', () => {
+        const cur = items.find((it) => it.id === focusedId);
+        if (!cur) return;
+        resolveItemById(cur.id, 'inline', '复核后确认维持现状', '到期核对原话后决定维持不变，无新增业务记录', false);
       });
 
       spokeBackBtn.addEventListener('click', returnToWorkbench);
@@ -2704,7 +2773,7 @@
 
       dfReasonChips.forEach((c) => {
         c.addEventListener('click', () => {
-          deferState.reason = c.getAttribute('data-reason');
+          deferState.reasonKey = c.getAttribute('data-reason-key');
           syncDeferModal(items.find((it) => it.id === focusedId));
         });
       });
@@ -2723,15 +2792,28 @@
         });
       });
 
+      dfNewWindowBtn.addEventListener('click', () => {
+        const cur = items.find((it) => it.id === focusedId);
+        closeDeferModal();
+        openInfoModal(
+          '前往「窗口捕捉」新建条件规则 ↗',
+          '不在观望弹窗内另造建规则表单，统一回到规则中心创建新的窗口捕捉哨兵',
+          '<div class="hist-row">' +
+            '<div class="hist-row__top"><span class="hist-row__choice">预带上下文：' + (cur ? cur.title : '') + '</span><span class="hist-row__date">窗口捕捉</span></div>' +
+            '<p class="hist-row__outcome">在规则中心设置新的客观指标阈值与有效期，由窗口捕捉体系独立监听提醒。</p>' +
+          '</div>'
+        );
+      });
+
       dfConfirm.addEventListener('click', () => {
         const cur = items.find((it) => it.id === focusedId);
         if (!cur) return;
-        const note = dfNoteInput.value.trim() || deferState.reason;
+        const activeChip = document.querySelector('#df-reason-chips .df-chip[data-reason-key="' + deferState.reasonKey + '"]');
+        const chipText = activeChip ? activeChip.textContent : '';
+        const note = dfNoteInput.value.trim() || chipText;
         closeDeferModal();
         if (deferState.exit === 'timer') {
           resolveItemById(cur.id, 'defer', '明确观望 · ' + deferState.days + '转契约重审', '理由：' + note, false);
-        } else if (deferState.exit === 'condition') {
-          resolveItemById(cur.id, 'defer', '明确观望 · 派生窗口捕捉新条件', '继承理由：' + note, false);
         } else {
           resolveItemById(cur.id, 'defer', '本轮忽略（条件解除前不提示）', '理由：' + note, false);
         }
@@ -2802,7 +2884,7 @@
         });
       });
 
-      loadPreset('four');
+      loadPreset('queue');
     })();
   </script>
 </body>
