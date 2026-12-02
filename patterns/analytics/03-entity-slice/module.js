@@ -42,6 +42,7 @@
   function mount(container, options) {
     const opts = options || {};
     let currentView = VIEWS.some((v) => v.key === opts.view) ? opts.view : "pareto";
+    let paretoLayout = "dual"; // dual（默认左右双列对阵：拖累 vs 引擎）| single（紧凑单列总榜）
     let currentMode = opts.mode || "normal";
     let currentViewMode = opts.viewMode || "example";
     let selectedId = "e5";
@@ -94,39 +95,94 @@
       } else if (currentView === "pareto") {
         const sorted = list.slice().sort((a, b) => a.contrib - b.contrib);
         const maxAbs = Math.max.apply(null, sorted.map((x) => Math.abs(x.contrib)).concat([1]));
-        bodyHtml =
-          '<div class="an-es-pareto">' +
-            '<div class="an-es-phead" aria-hidden="true">' +
-              "<span>" + (isAbs ? "对象 / 分组" : "标的 / 所属策略") + "</span>" +
-              "<span>" + (isAbs ? "产出贡献" : "收益贡献") + "</span>" +
-              '<span class="an-es-col-hide">正负贡献分布</span>' +
-              '<span class="an-es-col-hide">' + (isAbs ? "代价" : "最大回撤") + "</span>" +
-              '<span class="an-es-col-hide">权重</span>' +
+        const posItems = list.filter((e) => e.contrib >= 0).sort((a, b) => b.contrib - a.contrib);
+        const posSum = posItems.reduce((s, e) => s + e.contrib, 0);
+
+        const barHtml =
+          '<div class="an-es-pareto-bar">' +
+            "<span>" + (paretoLayout === "dual" ? "按正负贡献左右对阵，一眼定位核心拖累与主力引擎" : "按统一零轴纵览全部对象贡献排序") + "</span>" +
+            '<div class="an-es-subseg" role="group" aria-label="切换排行方式">' +
+              '<button type="button" class="an-es-subseg-btn" data-pareto-layout="dual" aria-pressed="' + (paretoLayout === "dual" ? "true" : "false") + '">双列对阵</button>' +
+              '<button type="button" class="an-es-subseg-btn" data-pareto-layout="single" aria-pressed="' + (paretoLayout === "single" ? "true" : "false") + '">单列总榜</button>' +
             "</div>" +
-            sorted
-              .map((e) => {
-                const pctW = Math.max(8, Math.round((Math.abs(e.contrib) / maxAbs) * 100));
-                const isPos = e.contrib >= 0;
-                const isSel = e.id === selectedId;
-                return (
-                  '<button type="button" class="an-es-row" data-eid="' + e.id + '" data-alert="' + (e.alert || "none") + '" aria-pressed="' + (isSel ? "true" : "false") + '">' +
-                    '<div class="an-es-entity">' +
-                      '<span class="an-es-entity__name">' + (isAbs ? e.nameAbs : e.nameEx) + "</span>" +
-                      '<span class="an-es-entity__meta">' + (isAbs ? e.groupAbs : e.groupEx) + "</span>" +
-                    "</div>" +
-                    '<span class="an-es-num ' + (isPos ? "an-es-num--pos" : "an-es-num--neg") + '">' + fmtPct(e.contrib) + "</span>" +
-                    '<div class="an-es-bipolar an-es-col-hide" aria-hidden="true">' +
-                      '<div class="an-es-bipolar__neg">' + (!isPos ? '<span class="an-es-bar an-es-bar--neg" style="width:' + pctW + '%;"></span>' : "") + "</div>" +
-                      '<div class="an-es-bipolar__zero"></div>' +
-                      '<div class="an-es-bipolar__pos">' + (isPos ? '<span class="an-es-bar an-es-bar--pos" style="width:' + pctW + '%;"></span>' : "") + "</div>" +
-                    "</div>" +
-                    '<span class="an-es-num an-es-num--muted an-es-col-hide">' + fmtPct(e.dd) + "</span>" +
-                    '<span class="an-es-num an-es-num--muted an-es-col-hide">' + e.weight + "%</span>" +
-                  "</button>"
-                );
-              })
-              .join("") +
           "</div>";
+
+        if (paretoLayout === "dual") {
+          const renderColRows = (items, isPos) =>
+            items.length
+              ? items.map((e) => {
+                  const pctW = Math.max(10, Math.round((Math.abs(e.contrib) / maxAbs) * 100));
+                  const isSel = e.id === selectedId;
+                  return (
+                    '<button type="button" class="an-es-drow" data-eid="' + e.id + '" data-alert="' + (e.alert || "none") + '" aria-pressed="' + (isSel ? "true" : "false") + '">' +
+                      '<div class="an-es-drow__top">' +
+                        '<span><span class="an-es-drow__name">' + (isAbs ? e.nameAbs : e.nameEx) + '</span><span class="an-es-drow__grp">' + (isAbs ? e.groupAbs : e.groupEx) + "</span></span>" +
+                        '<span class="an-es-num ' + (isPos ? "an-es-num--pos" : "an-es-num--neg") + '">' + fmtPct(e.contrib) + "</span>" +
+                      "</div>" +
+                      '<div class="an-es-drow__bot">' +
+                        '<div class="an-es-dbar-track"><div class="an-es-dbar-fill ' + (isPos ? "an-es-bar--pos" : "an-es-bar--neg") + '" style="width:' + pctW + '%;"></div></div>' +
+                        '<span class="an-es-drow__meta">回撤 ' + fmtPct(e.dd) + " · 权重 " + e.weight + "%</span>" +
+                      "</div>" +
+                    "</button>"
+                  );
+                }).join("")
+              : '<div style="padding:14px 8px;text-align:center;font-size:11.5px;color:var(--text-muted);">当前区间无负贡献拖累项</div>';
+
+          bodyHtml =
+            '<div class="an-es-pareto">' +
+              barHtml +
+              '<div class="an-es-dual">' +
+                '<div class="an-es-col an-es-col--warn">' +
+                  '<div class="an-es-col__head">' +
+                    "<span>" + (isAbs ? "负贡献 / 拖累列" : "拖累项（负贡献）") + " · " + negItems.length + " 项</span>" +
+                    '<span class="an-es-col__sum an-es-num--neg">' + fmtPct(-negSum) + "</span>" +
+                  "</div>" +
+                  renderColRows(negItems, false) +
+                "</div>" +
+                '<div class="an-es-col">' +
+                  '<div class="an-es-col__head">' +
+                    "<span>" + (isAbs ? "正贡献 / 引擎列" : "贡献引擎（正贡献）") + " · " + posItems.length + " 项</span>" +
+                    '<span class="an-es-col__sum an-es-num--pos">' + fmtPct(posSum) + "</span>" +
+                  "</div>" +
+                  renderColRows(posItems, true) +
+                "</div>" +
+              "</div>" +
+            "</div>";
+        } else {
+          bodyHtml =
+            '<div class="an-es-pareto">' +
+              barHtml +
+              '<div class="an-es-phead" aria-hidden="true">' +
+                "<span>" + (isAbs ? "对象 / 分组" : "标的 / 所属策略") + "</span>" +
+                "<span>" + (isAbs ? "产出贡献" : "收益贡献") + "</span>" +
+                '<span class="an-es-col-hide">正负贡献分布</span>' +
+                '<span class="an-es-col-hide">' + (isAbs ? "代价" : "最大回撤") + "</span>" +
+                '<span class="an-es-col-hide">权重</span>' +
+              "</div>" +
+              sorted
+                .map((e) => {
+                  const pctW = Math.max(8, Math.round((Math.abs(e.contrib) / maxAbs) * 100));
+                  const isPos = e.contrib >= 0;
+                  const isSel = e.id === selectedId;
+                  return (
+                    '<button type="button" class="an-es-row" data-eid="' + e.id + '" data-alert="' + (e.alert || "none") + '" aria-pressed="' + (isSel ? "true" : "false") + '">' +
+                      '<div class="an-es-entity">' +
+                        '<span class="an-es-entity__name">' + (isAbs ? e.nameAbs : e.nameEx) + ' <span style="font-size:10.5px;font-weight:400;color:var(--text-muted);">' + (isAbs ? e.groupAbs : e.groupEx) + "</span></span>" +
+                      "</div>" +
+                      '<span class="an-es-num ' + (isPos ? "an-es-num--pos" : "an-es-num--neg") + '">' + fmtPct(e.contrib) + "</span>" +
+                      '<div class="an-es-bipolar an-es-col-hide" aria-hidden="true">' +
+                        '<div class="an-es-bipolar__neg">' + (!isPos ? '<span class="an-es-bar an-es-bar--neg" style="width:' + pctW + '%;"></span>' : "") + "</div>" +
+                        '<div class="an-es-bipolar__zero"></div>' +
+                        '<div class="an-es-bipolar__pos">' + (isPos ? '<span class="an-es-bar an-es-bar--pos" style="width:' + pctW + '%;"></span>' : "") + "</div>" +
+                      "</div>" +
+                      '<span class="an-es-num an-es-num--muted an-es-col-hide">' + fmtPct(e.dd) + "</span>" +
+                      '<span class="an-es-num an-es-num--muted an-es-col-hide">' + e.weight + "%</span>" +
+                    "</button>"
+                  );
+                })
+                .join("") +
+            "</div>";
+        }
       } else if (currentView === "group") {
         const map = {};
         list.forEach((e) => {
@@ -317,6 +373,15 @@
           const next = btn.getAttribute("data-es-view");
           if (!next || next === currentView) return;
           currentView = next;
+          render();
+        });
+      });
+
+      container.querySelectorAll("[data-pareto-layout]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = btn.getAttribute("data-pareto-layout");
+          if (!next || next === paretoLayout) return;
+          paretoLayout = next;
           render();
         });
       });

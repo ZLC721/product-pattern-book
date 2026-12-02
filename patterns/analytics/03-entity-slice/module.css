@@ -97,19 +97,172 @@
   box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
 }
 
-/* 视图 1：帕累托双向排行 */
-.an-es-pareto {
+/* 视图 1：帕累托排行（默认双列对阵：拖累项 vs 贡献引擎；可切单列总榜） */
+.an-es-pareto-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.an-es-subseg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.an-es-subseg-btn {
+  height: 20px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.an-es-subseg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+}
+
+.an-es-dual {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.an-es-col {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.an-es-col--warn {
+  border-color: #fde68a;
+  background: rgba(255, 251, 235, 0.55);
+}
+
+.an-es-col__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding-bottom: 5px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.an-es-col__sum {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.an-es-drow {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 7px 9px;
   display: flex;
   flex-direction: column;
   gap: 5px;
+  cursor: pointer;
+  transition: opacity 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.an-es-drow:hover {
+  border-color: var(--gray-400);
+}
+
+.an-es-drow[aria-pressed="true"] {
+  border-color: var(--gray-600);
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.07);
+}
+
+.an-es-drow[data-alert="warn"][aria-pressed="true"] {
+  border-color: var(--warn);
+  box-shadow: 0 2px 8px rgba(180, 83, 9, 0.1);
+}
+
+.an-es-drow__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.an-es-drow__name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.an-es-drow__grp {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-left: 5px;
+  font-weight: 400;
+}
+
+.an-es-drow__bot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.an-es-dbar-track {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--gray-100);
+  overflow: hidden;
+}
+
+.an-es-dbar-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+
+.an-es-drow__meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.an-es-pareto {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .an-es-phead {
   display: grid;
-  grid-template-columns: minmax(150px, 1.3fr) 78px minmax(180px, 2.2fr) 74px 64px;
+  grid-template-columns: minmax(150px, 1.3fr) 74px minmax(160px, 2fr) 70px 58px;
   align-items: center;
-  gap: 10px;
-  padding: 0 11px 3px;
+  gap: 8px;
+  padding: 0 10px 2px;
   font-size: 11px;
   color: var(--text-muted);
 }
@@ -129,10 +282,10 @@
   text-align: left;
   font: inherit;
   display: grid;
-  grid-template-columns: minmax(150px, 1.3fr) 78px minmax(180px, 2.2fr) 74px 64px;
+  grid-template-columns: minmax(150px, 1.3fr) 74px minmax(160px, 2fr) 70px 58px;
   align-items: center;
-  gap: 10px;
-  padding: 7px 11px;
+  gap: 8px;
+  padding: 5px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg);
@@ -464,6 +617,7 @@
     display: none;
   }
   .an-es-groups,
+  .an-es-dual,
   .an-es-quad-wrap {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -373,6 +373,48 @@
       font-weight: 600;
     }
 
+    .an-l3-wrap {
+      margin-top: 10px;
+      padding-left: 14px;
+      border-left: 2px solid var(--gray-300);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .an-l3-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .an-l3-head__left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .an-l3-badge {
+      display: inline-flex;
+      align-items: center;
+      height: 19px;
+      padding: 0 6px;
+      border-radius: var(--radius-pill);
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .an-l3-head strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
     /* 原始证据下钻反馈条 */
     .an-ev-toast {
       padding: 9px 13px;
@@ -478,9 +520,8 @@
       </div>
       <div class="toolbar__group" role="group" aria-label="页面边界态">
         <span class="toolbar__label">全局场景</span>
-        <button type="button" class="btn" data-mode="normal" aria-pressed="true">常态</button>
-        <button type="button" class="btn" data-mode="warn" aria-pressed="false">偏离预警（策略 B 触线）</button>
-        <button type="button" class="btn" data-mode="stale" aria-pressed="false">数据过期（横切态）</button>
+        <button type="button" class="btn" data-mode="normal" aria-pressed="true">静默态（常态稳健）</button>
+        <button type="button" class="btn" data-mode="warn" aria-pressed="false">行动态（策略 B 预警）</button>
         <button type="button" class="btn" data-mode="empty" aria-pressed="false">冷启动 / 无数据</button>
       </div>
     </section>
@@ -600,6 +641,7 @@
       let currentStd = "subjective";
       let currentLens = null; // null（默认收起保高度） | down | slice | time | compare
       let activeLensInst = null;
+      let activeL3Inst = null;
 
       const lensSlot = document.getElementById("slot-lens");
       const benchWrap = document.getElementById("bench-wrap");
@@ -651,7 +693,15 @@
         return { spinePreset: "math-overview", defaultLens: "compare", comparePair: "exec-mech" };
       }
 
+      function destroyL3() {
+        if (activeL3Inst && typeof activeL3Inst.destroy === "function") {
+          activeL3Inst.destroy();
+          activeL3Inst = null;
+        }
+      }
+
       function mountLens(lensKey, opts) {
+        destroyL3();
         if (activeLensInst && typeof activeLensInst.destroy === "function") {
           activeLensInst.destroy();
           activeLensInst = null;
@@ -681,14 +731,100 @@
         const cfg = scopeToConfig(currentScope);
         if (lensKey === "down") {
           const recPreset = (opts && opts.recursePreset) || (currentScope === "strategy-a" ? "process-funnel" : "qual-strategy-a");
-          activeLensInst = window.PPBModules.analyticsLogicSpine.mount(lensSlot, {
+          const l2Mount = document.createElement("div");
+          const l3Wrap = document.createElement("div");
+          l3Wrap.className = "an-l3-wrap";
+          l3Wrap.hidden = true;
+          const l3Head = document.createElement("div");
+          l3Head.className = "an-l3-head";
+          const l3Mount = document.createElement("div");
+          l3Wrap.appendChild(l3Head);
+          l3Wrap.appendChild(l3Mount);
+          lensSlot.appendChild(l2Mount);
+          lensSlot.appendChild(l3Wrap);
+
+          let currentL3Key = null;
+
+          function clearL3() {
+            destroyL3();
+            l3Mount.innerHTML = "";
+            l3Wrap.hidden = true;
+            currentL3Key = null;
+            if (activeLensInst && activeLensInst.setActiveAnalysis) activeLensInst.setActiveAnalysis(null);
+          }
+
+          function mountL3(mKey, childNode) {
+            const sig = childNode.id + ":" + mKey;
+            if (currentL3Key === sig) { clearL3(); return; }
+            destroyL3();
+            l3Mount.innerHTML = "";
+            currentL3Key = sig;
+            l3Wrap.hidden = false;
+            const mLabels = { down: "向下拆", slice: "横向切", time: "纵向拉", compare: "对照比" };
+            const nodeLabel = currentView === "abstract" ? childNode.nameAbs : childNode.nameEx;
+            l3Head.innerHTML =
+              '<div class="an-l3-head__left">' +
+                '<span class="an-l3-badge">三级延展</span>' +
+                "<strong>" + nodeLabel + "</strong>" +
+                "<span>→ " + (mLabels[mKey] || mKey) + "</span>" +
+              "</div>" +
+              '<button type="button" class="an-bench-close" data-l3-close>收起三级 ✕</button>';
+            l3Head.querySelector("[data-l3-close]").addEventListener("click", clearL3);
+
+            if (mKey === "down") {
+              activeL3Inst = window.PPBModules.analyticsLogicSpine.mount(l3Mount, {
+                preset: childNode.recursePreset || "process-funnel",
+                standard: currentStd,
+                mode: currentMode,
+                viewMode: currentView,
+                level: 3,
+                showHandoff: false,
+                onOpenEvidence(leaf) {
+                  showToast("三级延展 · 原始证据下钻：「" + leaf.nameEx + "」→ 前往 03 集合列表 / 05 决策复盘。");
+                }
+              });
+            } else if (mKey === "slice") {
+              activeL3Inst = window.PPBModules.analyticsEntitySlice.mount(l3Mount, {
+                view: "pareto",
+                mode: currentMode,
+                viewMode: currentView,
+                onDrillEntity(ent) {
+                  showToast("三级延展 · 横向切下钻：打开「" + ent.nameEx + "」04 对象详情页。");
+                }
+              });
+            } else if (mKey === "time") {
+              activeL3Inst = window.PPBModules.analyticsTimeTrajectory.mount(l3Mount, {
+                metric: currentMode === "warn" ? "drawdown" : "return",
+                benchmarkOn: currentBenchOn,
+                mode: currentMode,
+                viewMode: currentView,
+                onOpenEventRecord(ev) {
+                  showToast("三级延展 · 纵向拉回放：打开 " + ev.date + "「" + ev.labelEx + "」《决策复盘》。");
+                }
+              });
+            } else {
+              activeL3Inst = window.PPBModules.analyticsControlCompare.mount(l3Mount, {
+                pair: cfg.comparePair,
+                mode: currentMode,
+                viewMode: currentView,
+                onOpenRecord(rec) {
+                  showToast("三级延展 · 对照比核查：打开 " + rec.date + "「" + rec.objEx + "」《决策复盘》。");
+                }
+              });
+            }
+          }
+
+          activeLensInst = window.PPBModules.analyticsLogicSpine.mount(l2Mount, {
             preset: recPreset,
             standard: currentStd,
             mode: currentMode,
             viewMode: currentView,
             level: 2,
+            onNodeSelect() {
+              clearL3();
+            },
             onAnalyze(mKey, childNode) {
-              if (mKey !== "down") mountLens(mKey, { targetName: childNode.nameEx });
+              mountL3(mKey, childNode);
             },
             onOpenEvidence(childNode) {
               showToast("分析终点 · 原始证据下钻：「" + childNode.nameEx + "」→ 携带筛选参数前往 03 集合列表 / 05 决策复盘。");
@@ -818,6 +954,7 @@
           spine.setViewMode(currentView);
           syncBenchMeta();
           if (activeLensInst && activeLensInst.setViewMode) activeLensInst.setViewMode(currentView);
+          if (activeL3Inst && activeL3Inst.setViewMode) activeL3Inst.setViewMode(currentView);
           if (ai && ai.setViewMode) ai.setViewMode(currentView);
           document.querySelectorAll("button[data-view]").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
         });

@@ -631,6 +631,46 @@
 
     .an-bench-idle strong { color: var(--text-secondary); font-weight: 600; }
 
+    /* 三级延展钻探容器（在二级向下拆下方原地继续生长，不覆盖上一级） */
+    .an-l3-wrap {
+      margin-top: 10px;
+      padding-left: 14px;
+      border-left: 2px solid var(--gray-300);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .an-l3-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .an-l3-head__left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .an-l3-badge {
+      display: inline-flex;
+      align-items: center;
+      height: 19px;
+      padding: 0 6px;
+      border-radius: var(--radius-pill);
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .an-l3-head strong { color: var(--text-primary); font-weight: 600; }
+
     /* ========== 专题页 / 待建二级页（严格等高 628px，切页 0px 跳动） ========== */
     .spoke-view {
       display: flex;
@@ -927,7 +967,6 @@
         <span class="toolbar__label">全局场景</span>
         <button type="button" class="btn" data-scene="warn" aria-pressed="true">行动态（策略 B 预警）</button>
         <button type="button" class="btn" data-scene="calm" aria-pressed="false">静默态（常态稳健）</button>
-        <button type="button" class="btn" data-scene="stale" aria-pressed="false">数据过期（横切态）</button>
         <button type="button" class="btn" data-scene="empty" aria-pressed="false">冷启动 / 无数据</button>
       </div>
 
@@ -1196,6 +1235,7 @@
       let anStd = "subjective";
       let anLens = null; // 默认收起阶段二，保持与工作台 708px 等高
       let anLensInst = null;
+      let anL3Inst = null;
 
       let ps = null, co = null, tt = null, rt = null, qa = null;
       let anSb = null, anSpine = null;
@@ -1787,7 +1827,15 @@
         return { spinePreset: "math-overview", defaultLens: "compare", comparePair: "exec-mech" };
       }
 
+      function destroyAnL3() {
+        if (anL3Inst && typeof anL3Inst.destroy === "function") {
+          anL3Inst.destroy();
+          anL3Inst = null;
+        }
+      }
+
       function mountAnLens(lensKey, opts) {
+        destroyAnL3();
         if (anLensInst && typeof anLensInst.destroy === "function") {
           anLensInst.destroy();
           anLensInst = null;
@@ -1818,21 +1866,167 @@
         const cfg = scopeToConfig(anScope);
         if (anLens === "down") {
           const recPreset = (opts && opts.recursePreset) || (anScope === "strategy-a" ? "process-funnel" : "qual-strategy-a");
-          anLensInst = window.PPBModules.analyticsLogicSpine.mount(anLensSlot, {
+          const l2Mount = document.createElement("div");
+          const l3Wrap = document.createElement("div");
+          l3Wrap.className = "an-l3-wrap";
+          l3Wrap.hidden = true;
+          const l3Head = document.createElement("div");
+          l3Head.className = "an-l3-head";
+          const l3Mount = document.createElement("div");
+          l3Wrap.appendChild(l3Head);
+          l3Wrap.appendChild(l3Mount);
+          anLensSlot.appendChild(l2Mount);
+          anLensSlot.appendChild(l3Wrap);
+
+          let currentL3Key = null;
+
+          function clearL3() {
+            destroyAnL3();
+            l3Mount.innerHTML = "";
+            l3Wrap.hidden = true;
+            currentL3Key = null;
+            if (anLensInst && anLensInst.setActiveAnalysis) anLensInst.setActiveAnalysis(null);
+          }
+
+          function mountL3(mKey, childNode) {
+            const sig = childNode.id + ":" + mKey;
+            if (currentL3Key === sig) { clearL3(); return; }
+            destroyAnL3();
+            l3Mount.innerHTML = "";
+            currentL3Key = sig;
+            l3Wrap.hidden = false;
+            const mLabels = { down: "向下拆", slice: "横向切", time: "纵向拉", compare: "对照比" };
+            const nodeLabel = currentView === "abstract" ? childNode.nameAbs : childNode.nameEx;
+            l3Head.innerHTML =
+              '<div class="an-l3-head__left">' +
+                '<span class="an-l3-badge">三级延展</span>' +
+                "<strong>" + nodeLabel + "</strong>" +
+                "<span>→ " + (mLabels[mKey] || mKey) + "</span>" +
+              "</div>" +
+              '<button type="button" class="an-bench-close" data-l3-close>收起三级 ✕</button>';
+            l3Head.querySelector("[data-l3-close]").addEventListener("click", clearL3);
+
+            if (mKey === "down") {
+              const nextPreset = childNode.recursePreset || "process-funnel";
+              anL3Inst = window.PPBModules.analyticsLogicSpine.mount(l3Mount, {
+                preset: nextPreset,
+                standard: anStd,
+                mode: anMode,
+                viewMode: currentView,
+                level: 3,
+                showHandoff: false,
+                onOpenEvidence(leafNode) {
+                  openSpoke({
+                    navKey: "decision",
+                    kind: "analytics-evidence",
+                    title: "原始证据核查 · " + leafNode.nameEx,
+                    sub: "由「02 分析洞察 · 三级延展」直达原始交易与复盘记录",
+                    tag: "02 分析洞察 → 原始证据",
+                    route: "/decision/evidence/" + leafNode.id,
+                    barText: "正在核查「" + leafNode.nameEx + "」底层原始记录",
+                    contexts: [
+                      { k: "钻探层级", v: "三级延展 · " + nodeLabel },
+                      { k: "定位节点", v: leafNode.nameEx },
+                      { k: "关联记录", v: (leafNode.recordsNormal || 6) + " 条原始记录" }
+                    ],
+                    canComplete: true,
+                    completeLabel: "记录核查结论至《决策复盘》"
+                  });
+                }
+              });
+            } else if (mKey === "slice") {
+              anL3Inst = window.PPBModules.analyticsEntitySlice.mount(l3Mount, {
+                view: "pareto",
+                mode: anMode,
+                viewMode: currentView,
+                onDrillEntity(ent) {
+                  openSpoke({
+                    navKey: "list",
+                    kind: "entity-detail",
+                    title: ent.nameEx + " · 对象详情档案",
+                    sub: "由「三级延展 · " + nodeLabel + " · 横向切」下钻至 04 对象详情",
+                    tag: "04 对象详情（下钻）",
+                    route: "/entities/" + ent.id,
+                    barText: "对象详情：" + ent.nameEx + "（" + ent.groupEx + "）",
+                    contexts: [
+                      { k: "上级指标", v: nodeLabel },
+                      { k: "所属分组", v: ent.groupEx },
+                      { k: "来源切刀", v: "三级延展 · 横向切" }
+                    ]
+                  });
+                }
+              });
+            } else if (mKey === "time") {
+              anL3Inst = window.PPBModules.analyticsTimeTrajectory.mount(l3Mount, {
+                metric: anMode === "warn" ? "drawdown" : "return",
+                benchmarkOn: true,
+                mode: anMode,
+                viewMode: currentView,
+                onOpenEventRecord(ev) {
+                  openSpoke({
+                    navKey: "decision",
+                    kind: "event-review",
+                    title: ev.date + " · " + ev.labelEx + "（事件回放）",
+                    sub: "由「三级延展 · " + nodeLabel + " · 纵向拉」直达《决策复盘》历史记录",
+                    tag: "决策复盘 · 事后验证",
+                    route: "/decision/event/" + ev.date,
+                    barText: "正在回放历史决策事件：" + ev.date + " " + ev.labelEx,
+                    contexts: [
+                      { k: "上级指标", v: nodeLabel },
+                      { k: "事件日期", v: ev.date },
+                      { k: "动作标签", v: ev.labelEx }
+                    ],
+                    canComplete: true,
+                    completeLabel: "补充事后复盘结论"
+                  });
+                }
+              });
+            } else {
+              anL3Inst = window.PPBModules.analyticsControlCompare.mount(l3Mount, {
+                pair: cfg.comparePair,
+                mode: anMode,
+                viewMode: currentView,
+                onOpenRecord(rec) {
+                  openSpoke({
+                    navKey: "decision",
+                    kind: "compare-diff",
+                    title: rec.date + " · " + rec.objEx + "（分歧样本核查）",
+                    sub: "由「三级延展 · " + nodeLabel + " · 对照比」直达《决策复盘》",
+                    tag: "对照比 · 分歧样本",
+                    route: "/decision/compare/" + rec.date,
+                    barText: "正在复核机制分歧样本：" + rec.objEx + "（净效应 " + rec.delta + "）",
+                    contexts: [
+                      { k: "上级指标", v: nodeLabel },
+                      { k: "涉及标的", v: rec.objEx },
+                      { k: "机制净效应 Δ", v: rec.delta }
+                    ],
+                    canComplete: true,
+                    completeLabel: "保存分歧归因结论"
+                  });
+                }
+              });
+            }
+            ai.logEvent("分析洞察：已在二级节点「" + childNode.nameEx + "」下方继续延展三级「" + (mLabels[mKey] || mKey) + "」。");
+          }
+
+          anLensInst = window.PPBModules.analyticsLogicSpine.mount(l2Mount, {
             preset: recPreset,
             standard: anStd,
             mode: anMode,
             viewMode: currentView,
             level: 2,
+            onNodeSelect() {
+              clearL3();
+            },
             onAnalyze(mKey, childNode) {
-              if (mKey !== "down") mountAnLens(mKey, { targetName: childNode.nameEx });
+              mountL3(mKey, childNode);
             },
             onOpenEvidence(childNode) {
               openSpoke({
                 navKey: "decision",
                 kind: "analytics-evidence",
                 title: "原始证据核查 · " + childNode.nameEx,
-                sub: "由「02 分析洞察 · 向下拆」携带筛选参数直达原始决策与成交记录",
+                sub: "由「02 分析洞察 · 二级向下拆」携带筛选参数直达原始决策与成交记录",
                 tag: "02 分析洞察 → 原始证据",
                 route: "/decision/evidence/" + childNode.id,
                 barText: "正在核查「" + childNode.nameEx + "」对应的底层原始记录",
@@ -2174,6 +2368,7 @@
           anSpine.setViewMode(currentView);
           syncAnBenchMeta();
           if (anLensInst && anLensInst.setViewMode) anLensInst.setViewMode(currentView);
+          if (anL3Inst && anL3Inst.setViewMode) anL3Inst.setViewMode(currentView);
           ai.setViewMode(currentView);
           syncShellLabels();
           renderMotto();

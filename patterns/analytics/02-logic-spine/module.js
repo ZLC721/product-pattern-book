@@ -41,8 +41,8 @@
         recursePreset: "qual-strategy-a",
         standards: {
           subjective: {
-            normal: { ref: "≥ +15.0%", diff: "+1.8%", status: "ok", tick: 62, pos: 74 },
-            warn: { ref: "≥ +15.0%", diff: "−2.9%", status: "warn", tick: 62, pos: 46 }
+            normal: { ref: "目标 ≥ +15.0%", diff: "+1.8%", status: "ok", tick: 62, pos: 74 },
+            warn: { ref: "目标 ≥ +15.0%", diff: "−2.9%", status: "warn", tick: 62, pos: 46 }
           },
           historical: {
             normal: { ref: "近3年均 +11.4%", diff: "+5.4%", status: "ok", tick: 52, pos: 78 },
@@ -412,7 +412,7 @@
     let currentStandard = STANDARD_META[opts.standard] ? opts.standard : "subjective";
     let currentMode = opts.mode || "normal"; // normal | warn | stale | empty
     let currentViewMode = opts.viewMode || "example"; // example | abstract
-    const level = opts.level === 2 ? 2 : 1;
+    const level = opts.level === 3 ? 3 : (opts.level === 2 ? 2 : 1);
     const showHandoff = opts.showHandoff !== undefined ? Boolean(opts.showHandoff) : (level === 2);
     let selectedId = null;
     let activeAnalysisKey = opts.activeAnalysisKey || null;
@@ -658,10 +658,10 @@
       }
 
       container.innerHTML =
-        '<section class="an-ls" data-level="' + level + '" data-has-handoff="' + ((showHandoff || isEmpty) ? "true" : "false") + '" data-stale="' + (isStale ? "true" : "false") + '" aria-label="02 主逻辑骨架与判断标准">' +
+        '<section class="an-ls" data-level="' + level + '" data-empty="' + (isEmpty ? "true" : "false") + '" data-has-handoff="' + ((showHandoff || isEmpty) ? "true" : "false") + '" data-stale="' + (isStale ? "true" : "false") + '" aria-label="02 主逻辑骨架与判断标准">' +
           '<div class="an-ls-head">' +
             '<div class="an-ls-head__left">' +
-              (level === 2 ? '<span class="an-ls-chip an-ls-chip--level">二级下拆</span>' : "") +
+              (level === 2 ? '<span class="an-ls-chip an-ls-chip--level">二级下拆</span>' : (level === 3 ? '<span class="an-ls-chip an-ls-chip--level">三级下拆</span>' : "")) +
               '<h2 class="an-ls-title">' + (isAbs ? preset.titleAbs : preset.titleEx) + "</h2>" +
               (isAbs ? '<span class="an-ls-chip">' + preset.kindAbs + "</span>" : "") +
               countChip +
