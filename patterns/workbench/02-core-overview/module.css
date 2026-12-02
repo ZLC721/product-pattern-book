@@ -13,11 +13,11 @@
 }
 
 .co-pane {
-  padding: 14px 16px;
+  padding: 15px 18px 13px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -26,7 +26,8 @@
   flex: 0 0 auto;
   border-top: 1px solid var(--border);
   background: var(--bg);
-  padding: 11px 16px;
+  padding: 12px 18px 13px;
+  gap: 7px;
   border-bottom-left-radius: var(--radius-md);
   border-bottom-right-radius: var(--radius-md);
 }
@@ -164,24 +165,26 @@
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 12px;
 }
 
 .co-val {
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
 .co-val--xl {
-  font-size: 25px;
-  line-height: 1.1;
+  font-size: 40px;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
 }
 
 .co-val--lg {
-  font-size: 20px;
-  line-height: 1.15;
+  font-size: 23px;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
 }
 
 /* 图标胶囊系统（纯圆胶囊，只读展示） */
@@ -189,21 +192,21 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
 }
 
 .co-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 9px;
   box-sizing: border-box;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -211,7 +214,7 @@
 }
 
 .co-pill--trend {
-  min-width: 84px;
+  min-width: 88px;
   justify-content: center;
 }
 
@@ -259,6 +262,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
 }
 
 /* 长期主义进度条（全模块唯一进度条） */
@@ -273,7 +278,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -285,7 +290,7 @@
 
 .co-track {
   width: 100%;
-  height: 5px;
+  height: 6px;
   border-radius: var(--radius-pill);
   background: var(--gray-200);
   overflow: hidden;

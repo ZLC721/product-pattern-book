@@ -393,19 +393,19 @@
       gap: 12px;
     }
 
-    /* 7:5 恒定高度中段舞台（472px = 284 + 12 + 176） */
+    /* 7:5 恒定高度中段舞台（472px = 272 + 12 + 188） */
     .wb-mid {
       position: relative;
       display: grid;
       grid-template-columns: repeat(12, minmax(0, 1fr));
-      grid-template-rows: 284px 176px;
+      grid-template-rows: 272px 188px;
       gap: 12px;
     }
 
     .wb-slot-overview {
       grid-column: 8 / span 5;
       grid-row: 1;
-      height: 284px;
+      height: 272px;
       min-width: 0;
     }
 
@@ -432,7 +432,7 @@
     .wb-slot-sub {
       grid-column: 8 / span 5;
       grid-row: 2;
-      height: 176px;
+      height: 188px;
       padding: 14px 18px 14px 26px;
     }
 
@@ -981,9 +981,9 @@
         <tbody>
           <tr><td>顶层 · 投资准则</td><td><code>demo.html (.cockpit-motto)</code></td><td>整个系统窗口正上方 · 跨全站页面常驻</td><td>无边框按日静止的心智锚点，防止盘中情绪化偏离规则</td><td>全局常驻</td></tr>
           <tr><td>中层 · 01 个人状态</td><td><code>./01-personal-status/module.{css,js}</code></td><td>系统窗口内 · 工作台顶部通栏（48px）</td><td>接收 03/04 完成事件 → <code>bumpStreak()</code></td><td><a href="./01-personal-status/demo.html">打开 ↗</a></td></tr>
-          <tr><td>中层 · 02 核心态势</td><td><code>./02-core-overview/module.{css,js}</code></td><td>系统窗口内 · 工作台右上 5 列（284px）</td><td>随 03 是否含 P0 预警自动切换 <code>warn/normal</code></td><td><a href="./02-core-overview/demo.html">打开 ↗</a></td></tr>
-          <tr><td>中层 · 03 触发待办</td><td><code>./03-trigger-todo/module.{css,js}</code></td><td>系统窗口内 · 左 7 列 / 右下 5 列（472 / 176px）</td><td>点击建仓/调仓跳转时向底层 Agent 派发开仓风险审计事件</td><td><a href="./03-trigger-todo/demo.html">打开 ↗</a></td></tr>
-          <tr><td>中层 · 04 定期待办</td><td><code>./04-routine-todo/module.{css,js}</code></td><td>系统窗口内 · 右下 5 列 / 左 7 列（176 / 472px）</td><td>静默态自动接棒主舞台；专题页保存自动打勾并反哺 01</td><td><a href="./04-routine-todo/demo.html">打开 ↗</a></td></tr>
+          <tr><td>中层 · 02 核心态势</td><td><code>./02-core-overview/module.{css,js}</code></td><td>系统窗口内 · 工作台右上 5 列（272px）</td><td>随 03 是否含 P0 预警自动切换 <code>warn/normal</code></td><td><a href="./02-core-overview/demo.html">打开 ↗</a></td></tr>
+          <tr><td>中层 · 03 触发待办</td><td><code>./03-trigger-todo/module.{css,js}</code></td><td>系统窗口内 · 左 7 列 / 右下 5 列（472 / 188px）</td><td>点击建仓/调仓跳转时向底层 Agent 派发开仓风险审计事件</td><td><a href="./03-trigger-todo/demo.html">打开 ↗</a></td></tr>
+          <tr><td>中层 · 04 定期待办</td><td><code>./04-routine-todo/module.{css,js}</code></td><td>系统窗口内 · 右下 5 列 / 左 7 列（188 / 472px）</td><td>静默态自动接棒主舞台；专题页保存自动打勾并反哺 01</td><td><a href="./04-routine-todo/demo.html">打开 ↗</a></td></tr>
           <tr><td>中层 · 05 快捷入口</td><td><code>./05-quick-access/module.{css,js}</code></td><td>系统窗口内 · 工作台底部轻轨道（56px）</td><td>任意子页返航自动刷新「上次继续」；支持子页钉到工作台</td><td><a href="./05-quick-access/demo.html">打开 ↗</a></td></tr>
           <tr><td>底层 · 06 全局纪要与 AI Agent</td><td><code>./06-ai-copilot/module.{css,js}</code></td><td>整个系统窗口正下方 · 跨全站页面常驻（全宽对齐 1440px）</td><td>实时打字机纪要 + 自动 Agent 开关 + 下方宽幅报告 + 一键回写《决策复盘》</td><td>全局常驻</td></tr>
         </tbody>
