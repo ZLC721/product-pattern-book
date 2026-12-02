@@ -13,6 +13,11 @@
   min-width: 0;
 }
 
+/* 一级主逻辑框固定统一高度，切换不同业务线视角（数学 / 定性 / 链路）时外框与下方工具栏 0px 抖动 */
+.an-ls[data-level="1"]:not([data-has-handoff="true"]) {
+  height: 236px;
+}
+
 .an-ls[data-level="2"] {
   background: var(--bg);
   border-style: dashed;
@@ -134,10 +139,12 @@
 
 /* 中段：逻辑骨架舞台 */
 .an-ls-stage {
+  flex: 1 1 auto;
   display: flex;
   align-items: stretch;
   gap: 8px;
   min-width: 0;
+  min-height: 0;
 }
 
 /* 连接符（严格数学 = / + / −；定性相关 ← / ·；有序链路 → 转化率） */
@@ -676,6 +683,10 @@
 }
 
 @media (max-width: 960px) {
+  .an-ls[data-level="1"]:not([data-has-handoff="true"]) {
+    height: auto;
+  }
+
   .an-ls-stage,
   .an-ls-nodes {
     flex-direction: column;

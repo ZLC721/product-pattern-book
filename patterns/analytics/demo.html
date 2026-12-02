@@ -316,21 +316,6 @@
       box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
     }
 
-    .an-bench-tab__rec {
-      font-size: 10px;
-      padding: 0 4px;
-      line-height: 15px;
-      border-radius: 3px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      font-weight: 500;
-    }
-
-    .an-bench-tab[data-rec="true"]:not([aria-pressed="true"]) {
-      color: var(--text-primary);
-    }
-
     .an-bench-ev {
       height: 28px;
       padding: 0 10px;
@@ -550,10 +535,10 @@
                 </div>
                 <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <div class="an-bench-tabs" role="group" aria-label="按需展开四类分析方法">
-                    <button type="button" class="an-bench-tab" data-lens="down" aria-pressed="false"><span>向下拆</span><span class="an-bench-tab__rec" hidden>优先</span></button>
-                    <button type="button" class="an-bench-tab" data-lens="slice" aria-pressed="false"><span>横向切</span><span class="an-bench-tab__rec" hidden>优先</span></button>
-                    <button type="button" class="an-bench-tab" data-lens="time" aria-pressed="false"><span>纵向拉</span><span class="an-bench-tab__rec" hidden>优先</span></button>
-                    <button type="button" class="an-bench-tab" data-lens="compare" aria-pressed="false"><span>对照比</span><span class="an-bench-tab__rec" hidden>优先</span></button>
+                    <button type="button" class="an-bench-tab" data-lens="down" aria-pressed="false">向下拆</button>
+                    <button type="button" class="an-bench-tab" data-lens="slice" aria-pressed="false">横向切</button>
+                    <button type="button" class="an-bench-tab" data-lens="time" aria-pressed="false">纵向拉</button>
+                    <button type="button" class="an-bench-tab" data-lens="compare" aria-pressed="false">对照比</button>
                   </div>
                   <button type="button" id="bench-ev" class="an-bench-ev">原始记录 (14) ↗</button>
                   <button type="button" id="bench-close" class="an-bench-close" hidden>收起分析 ✕</button>
@@ -657,12 +642,6 @@
         if (!sel) return;
         benchTarget.textContent = currentView === "abstract" ? sel.nameAbs : sel.nameEx;
         benchEv.textContent = "原始记录 (" + (sel.recordsCount || 0) + ") ↗";
-        lensTabs.forEach((b) => {
-          const isRec = b.getAttribute("data-lens") === sel.recAnalysis;
-          b.setAttribute("data-rec", isRec ? "true" : "false");
-          const tag = b.querySelector(".an-bench-tab__rec");
-          if (tag) tag.hidden = !isRec;
-        });
       }
 
       function scopeToConfig(scopeId) {

@@ -652,16 +652,14 @@
           "</div>";
       } else if (showHandoff) {
         const methodsHtml = ANALYSIS_METHODS.map((m) => {
-          const isRec = m.key === activeNode.recAnalysis;
           const isAct = m.key === activeAnalysisKey;
           const disabledDown = m.key === "down" && !activeNode.canRecurse && level === 2;
           if (disabledDown) return "";
           return (
             '<button type="button" class="an-ls-act' +
-              (isAct ? " an-ls-act--active" : (isRec ? " an-ls-act--rec" : "")) +
+              (isAct ? " an-ls-act--active" : "") +
               '" data-analyze="' + m.key + '">' +
               "<span>" + (isAbs ? m.labelAbs : m.labelEx) + "</span>" +
-              (isRec ? '<span class="an-ls-act__badge">优先</span>' : "") +
             "</button>"
           );
         }).join("");
@@ -681,7 +679,7 @@
       }
 
       container.innerHTML =
-        '<section class="an-ls" data-level="' + level + '" data-stale="' + (isStale ? "true" : "false") + '" aria-label="02 主逻辑骨架与判断标准">' +
+        '<section class="an-ls" data-level="' + level + '" data-has-handoff="' + (showHandoff ? "true" : "false") + '" data-stale="' + (isStale ? "true" : "false") + '" aria-label="02 主逻辑骨架与判断标准">' +
           '<div class="an-ls-head">' +
             '<div class="an-ls-head__left">' +
               (level === 2 ? '<span class="an-ls-chip an-ls-chip--level">二级下拆</span>' : "") +
