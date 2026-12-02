@@ -15,7 +15,7 @@
 
 /* 一级主逻辑框固定统一高度，切换不同业务线视角（数学 / 定性 / 链路）时外框与下方工具栏 0px 抖动 */
 .an-ls[data-level="1"]:not([data-has-handoff="true"]) {
-  height: 236px;
+  height: 212px;
 }
 
 .an-ls[data-level="2"] {
@@ -236,10 +236,11 @@
 
 /* 结果主节点（严格数学 / 定性相关左端，同样支持选中与二级分析） */
 .an-ls-outcome {
-  flex: 0 0 210px;
+  position: relative;
+  flex: 0 0 212px;
   text-align: left;
   font: inherit;
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--gray-300);
   border-radius: var(--radius-md);
   background: var(--surface);
   padding: 12px 14px;
@@ -249,26 +250,24 @@
   gap: 8px;
   min-width: 0;
   cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
 }
 
 .an-ls-outcome:hover {
-  border-color: var(--gray-900);
-}
-
-.an-ls-outcome[aria-pressed="true"] {
-  border-color: var(--gray-900);
-  box-shadow: 0 0 0 1px var(--gray-900);
+  border-color: var(--gray-500);
 }
 
 .an-ls-outcome[data-status="warn"] {
-  border-color: var(--warn);
+  border-color: #f59e0b;
   background: var(--warn-soft);
 }
 
+.an-ls-outcome[aria-pressed="true"],
 .an-ls-outcome[data-status="warn"][aria-pressed="true"] {
-  border-color: var(--warn);
-  box-shadow: 0 0 0 1px var(--warn);
+  border-color: var(--gray-900);
+  box-shadow: inset 0 3px 0 0 var(--gray-900), 0 0 0 1px var(--gray-900), 0 6px 14px rgba(24, 24, 27, 0.08);
+  transform: translateY(-1px);
+  z-index: 2;
 }
 
 .an-ls-outcome[data-empty="true"] {
@@ -288,6 +287,7 @@
 }
 
 .an-ls-node {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   text-align: left;
@@ -301,7 +301,7 @@
   justify-content: space-between;
   gap: 8px;
   cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
 }
 
 .an-ls[data-level="2"] .an-ls-node {
@@ -313,25 +313,28 @@
   background: var(--surface);
 }
 
-.an-ls-node[aria-pressed="true"] {
-  border-color: var(--gray-900);
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--gray-900);
-}
-
 .an-ls-node[data-status="warn"] {
   border-color: #f59e0b;
   background: var(--warn-soft);
 }
 
+.an-ls-node[aria-pressed="true"],
 .an-ls-node[data-status="warn"][aria-pressed="true"] {
-  border-color: var(--warn);
-  box-shadow: 0 0 0 1px var(--warn);
+  border-color: var(--gray-900);
+  background: var(--surface);
+  box-shadow: inset 0 3px 0 0 var(--gray-900), 0 0 0 1px var(--gray-900), 0 6px 14px rgba(24, 24, 27, 0.08);
+  transform: translateY(-1px);
+  z-index: 2;
+}
+
+.an-ls-node[data-status="warn"][aria-pressed="true"] {
+  background: var(--warn-soft);
 }
 
 .an-ls-node[data-empty="true"] {
   border-style: dashed;
   background: var(--bg);
+  cursor: default;
 }
 
 /* 节点内部排版 */

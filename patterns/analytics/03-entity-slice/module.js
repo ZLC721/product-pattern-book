@@ -29,10 +29,10 @@
   ];
 
   const QUAD_META = {
-    engine: { labelEx: "核心引擎（高贡献 · 低回撤）", labelAbs: "象限 I · 优质引擎" },
-    highvol: { labelEx: "高波博弈（高贡献 · 高回撤）", labelAbs: "象限 II · 高波区" },
-    idle: { labelEx: "低效占仓（低贡献 · 低回撤）", labelAbs: "象限 III · 观察区" },
-    drag: { labelEx: "拖累失血（负贡献 · 高回撤）", labelAbs: "象限 IV · 异常拖累", alert: "warn" }
+    engine: { titleEx: "核心引擎", subEx: "高贡献 · 低回撤", titleAbs: "象限 I", subAbs: "高产出 · 低代价" },
+    highvol: { titleEx: "高波博弈", subEx: "高贡献 · 高回撤", titleAbs: "象限 II", subAbs: "高产出 · 高代价" },
+    idle: { titleEx: "低效占仓", subEx: "低贡献 · 低回撤", titleAbs: "象限 III", subAbs: "低产出 · 低代价" },
+    drag: { titleEx: "拖累失血", subEx: "负贡献 · 高回撤", titleAbs: "象限 IV", subAbs: "低产出 · 高代价", alert: "warn" }
   };
 
   function fmtPct(v) {
@@ -45,6 +45,16 @@
     let currentMode = opts.mode || "normal";
     let currentViewMode = opts.viewMode || "example";
     let selectedId = "e5";
+    let lastQuadW = 0;
+    let resizeTimer = null;
+
+    function getQuadWidth() {
+      const box = container.querySelector(".an-es-quad-box");
+      if (box && box.clientWidth > 260) return Math.round(box.clientWidth - 24);
+      const cw = container.clientWidth || 0;
+      if (cw > 520) return Math.round((cw - 48) * 0.61);
+      return 520;
+    }
 
     function getList() {
       return currentMode === "warn" ? ENTITIES_WARN : ENTITIES_NORMAL;
@@ -86,6 +96,13 @@
         const maxAbs = Math.max.apply(null, sorted.map((x) => Math.abs(x.contrib)).concat([1]));
         bodyHtml =
           '<div class="an-es-pareto">' +
+            '<div class="an-es-phead" aria-hidden="true">' +
+              "<span>" + (isAbs ? "对象 / 分组" : "标的 / 所属策略") + "</span>" +
+              "<span>" + (isAbs ? "产出贡献" : "收益贡献") + "</span>" +
+              '<span class="an-es-col-hide">正负贡献分布</span>' +
+              '<span class="an-es-col-hide">' + (isAbs ? "代价" : "最大回撤") + "</span>" +
+              '<span class="an-es-col-hide">权重</span>' +
+            "</div>" +
             sorted
               .map((e) => {
                 const pctW = Math.max(8, Math.round((Math.abs(e.contrib) / maxAbs) * 100));
@@ -98,13 +115,13 @@
                       '<span class="an-es-entity__meta">' + (isAbs ? e.groupAbs : e.groupEx) + "</span>" +
                     "</div>" +
                     '<span class="an-es-num ' + (isPos ? "an-es-num--pos" : "an-es-num--neg") + '">' + fmtPct(e.contrib) + "</span>" +
-                    '<div class="an-es-bipolar" aria-hidden="true">' +
+                    '<div class="an-es-bipolar an-es-col-hide" aria-hidden="true">' +
                       '<div class="an-es-bipolar__neg">' + (!isPos ? '<span class="an-es-bar an-es-bar--neg" style="width:' + pctW + '%;"></span>' : "") + "</div>" +
                       '<div class="an-es-bipolar__zero"></div>' +
                       '<div class="an-es-bipolar__pos">' + (isPos ? '<span class="an-es-bar an-es-bar--pos" style="width:' + pctW + '%;"></span>' : "") + "</div>" +
                     "</div>" +
-                    '<span class="an-es-num an-es-num--muted an-es-col-hide">回撤 ' + fmtPct(e.dd) + "</span>" +
-                    '<span class="an-es-num an-es-num--muted an-es-col-hide">权重 ' + e.weight + "%</span>" +
+                    '<span class="an-es-num an-es-num--muted an-es-col-hide">' + fmtPct(e.dd) + "</span>" +
+                    '<span class="an-es-num an-es-num--muted an-es-col-hide">' + e.weight + "%</span>" +
                   "</button>"
                 );
               })
@@ -143,32 +160,66 @@
               .join("") +
           "</div>";
       } else {
-        /* 二维张力象限（原生 SVG：X轴=回撤代价，Y轴=收益贡献） */
-        const W = 520;
-        const H = 224;
-        const padL = 42;
-        const padR = 20;
-        const padT = 18;
-        const padB = 28;
+        /* 二维张力象限（全宽自适应原生 SVG：带网格刻度 + 四角象限区 + 智能防碰撞标签） */
+        const W = Math.max(420, getQuadWidth());
+        lastQuadW = W;
+        const H = 264;
+        const padL = 46;
+        const padR = 22;
+        const padT = 22;
+        const padB = 34;
         const plotW = W - padL - padR;
         const plotH = H - padT - padB;
-        const mapX = (dd) => padL + (Math.min(11, Math.abs(dd)) / 11) * plotW;
-        const mapY = (c) => padT + ((7 - c) / 12) * plotH;
+        const xMax = 11.5;
+        const yMin = -5.5;
+        const yMax = 7.2;
+        const mapX = (dd) => padL + (Math.min(xMax, Math.abs(dd)) / xMax) * plotW;
+        const mapY = (c) => padT + ((yMax - c) / (yMax - yMin)) * plotH;
         const midX = mapX(5.0);
         const midY = mapY(1.5);
 
+        /* 刻度与淡灰网格 */
+        const yTicks = [6, 3, 0, -4];
+        const xTicks = [0, 2.5, 5, 7.5, 10];
+        const yGridSvg = yTicks.map((v) => {
+          const y = mapY(v).toFixed(1);
+          const lbl = (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) + "%";
+          return (
+            '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="' + (v === 0 ? "#d4d4d8" : "#ececef") + '" stroke-width="1"/>' +
+            '<text x="' + (padL - 7) + '" y="' + (parseFloat(y) + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" fill="#71717a">' + lbl + "</text>"
+          );
+        }).join("");
+
+        const xGridSvg = xTicks.map((v) => {
+          const x = mapX(v).toFixed(1);
+          const lbl = v === 0 ? "0%" : (v === 5 ? "−5% 红线" : "−" + v + "%");
+          return (
+            '<line x1="' + x + '" y1="' + padT + '" x2="' + x + '" y2="' + (H - padB) + '" stroke="' + (v === 5 ? "#a1a1aa" : "#ececef") + '" stroke-width="1"' + (v === 5 ? ' stroke-dasharray="4 3"' : "") + "/>" +
+            '<text x="' + x + '" y="' + (H - padB + 15) + '" text-anchor="middle" font-size="10" fill="' + (v === 5 ? "#52525b" : "#71717a") + '" font-weight="' + (v === 5 ? "600" : "400") + '">' + lbl + "</text>"
+          );
+        }).join("");
+
+        /* 散点（权重影响半径 + 防碰边/防叠字智能锚点） */
         const dotsSvg = list
           .map((e) => {
-            const cx = mapX(e.dd).toFixed(1);
-            const cy = mapY(e.contrib).toFixed(1);
+            const cxNum = mapX(e.dd);
+            const cyNum = mapY(e.contrib);
+            const cx = cxNum.toFixed(1);
+            const cy = cyNum.toFixed(1);
             const isSel = e.id === selectedId;
             const fill = e.alert === "warn" ? "#b45309" : e.quad === "engine" ? "#16a34a" : "#52525b";
-            const r = isSel ? 7.5 : 5.5;
+            const baseR = 4.8 + Math.min(3.2, e.weight / 9);
+            const r = (isSel ? baseR + 1.4 : baseR).toFixed(1);
+            const nearRight = cxNum > W - padR - 92;
+            const nearBottom = cyNum > H - padB - 24;
+            const tx = nearRight ? (cxNum - parseFloat(r) - 6).toFixed(1) : (cxNum + parseFloat(r) + 6).toFixed(1);
+            const ty = nearBottom ? (cyNum - 2).toFixed(1) : (cyNum + 3.5).toFixed(1);
+            const anchor = nearRight ? "end" : "start";
             return (
               '<g class="an-es-quad-point" data-eid="' + e.id + '">' +
-                (isSel ? '<circle cx="' + cx + '" cy="' + cy + '" r="11.5" fill="none" stroke="' + fill + '" stroke-width="1.5" stroke-dasharray="2 2"/>' : "") +
-                '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + fill + '" stroke="#ffffff" stroke-width="1.5"/>' +
-                '<text x="' + (parseFloat(cx) + 9).toFixed(1) + '" y="' + (parseFloat(cy) + 4).toFixed(1) + '" font-size="10.5" font-weight="' + (isSel ? "600" : "500") + '" fill="#18181b">' +
+                (isSel ? '<circle cx="' + cx + '" cy="' + cy + '" r="' + (parseFloat(r) + 4.5).toFixed(1) + '" fill="none" stroke="#18181b" stroke-width="1.5" stroke-dasharray="2.5 2"/>' : "") +
+                '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + fill + '" fill-opacity="0.92" stroke="#ffffff" stroke-width="1.6"/>' +
+                '<text x="' + tx + '" y="' + ty + '" text-anchor="' + anchor + '" font-size="10.5" font-weight="' + (isSel ? "600" : "500") + '" fill="#18181b">' +
                   (isAbs ? e.nameAbs : e.nameEx) +
                 "</text>" +
               "</g>"
@@ -183,11 +234,19 @@
             return (
               '<div class="an-es-qsum" data-alert="' + (qm.alert || "none") + '">' +
                 '<div class="an-es-qsum__head">' +
-                  "<span>" + (isAbs ? qm.labelAbs : qm.labelEx) + "</span>" +
+                  "<span>" + (isAbs ? qm.titleAbs : qm.titleEx) + '<span class="an-es-qsum__sub">' + (isAbs ? qm.subAbs : qm.subEx) + "</span></span>" +
                   '<span class="an-es-chip' + (qm.alert ? " an-es-chip--warn" : "") + '">' + items.length + "</span>" +
                 "</div>" +
                 '<div class="an-es-qsum__items">' +
-                  (items.length ? items.map((x) => (isAbs ? x.nameAbs : x.nameEx) + " (" + fmtPct(x.contrib) + ")").join(" · ") : "无对象") +
+                  (items.length
+                    ? items
+                        .map((x) =>
+                          '<button type="button" class="an-es-qpill" data-eid="' + x.id + '" aria-pressed="' + (x.id === selectedId ? "true" : "false") + '">' +
+                            (isAbs ? x.nameAbs : x.nameEx) + " " + fmtPct(x.contrib) +
+                          "</button>"
+                        )
+                        .join("")
+                    : "<span>暂无对象</span>") +
                 "</div>" +
               "</div>"
             );
@@ -198,16 +257,23 @@
           '<div class="an-es-quad-wrap">' +
             '<div class="an-es-quad-box">' +
               '<svg class="an-es-quad-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="对象二维张力象限图">' +
-                '<rect x="' + padL + '" y="' + padT + '" width="' + (midX - padL) + '" height="' + (midY - padT) + '" fill="#f0fdf4" opacity="0.6"/>' +
-                '<rect x="' + midX + '" y="' + midY + '" width="' + (W - padR - midX) + '" height="' + (H - padB - midY) + '" fill="#fffbeb" opacity="0.8"/>' +
-                '<line x1="' + padL + '" y1="' + (H - padB) + '" x2="' + (W - padR) + '" y2="' + (H - padB) + '" stroke="#d4d4d8" stroke-width="1"/>' +
-                '<line x1="' + padL + '" y1="' + padT + '" x2="' + padL + '" y2="' + (H - padB) + '" stroke="#d4d4d8" stroke-width="1"/>' +
-                '<line x1="' + midX + '" y1="' + padT + '" x2="' + midX + '" y2="' + (H - padB) + '" stroke="#a1a1aa" stroke-width="1" stroke-dasharray="4 3"/>' +
+                /* 四象限温和分区底色 */
+                '<rect x="' + padL + '" y="' + padT + '" width="' + (midX - padL) + '" height="' + (midY - padT) + '" fill="#f0fdf4" opacity="0.65"/>' +
+                '<rect x="' + midX + '" y="' + padT + '" width="' + (W - padR - midX) + '" height="' + (midY - padT) + '" fill="#ffffff" opacity="0.55"/>' +
+                '<rect x="' + padL + '" y="' + midY + '" width="' + (midX - padL) + '" height="' + (H - padB - midY) + '" fill="#ffffff" opacity="0.55"/>' +
+                '<rect x="' + midX + '" y="' + midY + '" width="' + (W - padR - midX) + '" height="' + (H - padB - midY) + '" fill="#fffbeb" opacity="0.85"/>' +
+                yGridSvg +
+                xGridSvg +
                 '<line x1="' + padL + '" y1="' + midY + '" x2="' + (W - padR) + '" y2="' + midY + '" stroke="#a1a1aa" stroke-width="1" stroke-dasharray="4 3"/>' +
-                '<text x="' + (padL + 6) + '" y="' + (padT + 12) + '" font-size="10" fill="#15803d">' + (isAbs ? "高产出 · 低代价" : "核心引擎") + "</text>" +
-                '<text x="' + (W - padR - 6) + '" y="' + (H - padB - 6) + '" text-anchor="end" font-size="10" fill="#b45309">' + (isAbs ? "低产出 · 高代价" : "拖累失血") + "</text>" +
-                '<text x="' + (W - padR) + '" y="' + (H - 6) + '" text-anchor="end" font-size="10" fill="#71717a">' + (isAbs ? "X 轴：风险/代价 →" : "X 轴：最大回撤代价（红线 5%）→") + "</text>" +
-                '<text x="' + padL + '" y="' + (padT - 5) + '" font-size="10" fill="#71717a">' + (isAbs ? "↑ Y 轴：结果贡献" : "↑ Y 轴：收益贡献") + "</text>" +
+                '<rect x="' + padL + '" y="' + padT + '" width="' + plotW + '" height="' + plotH + '" fill="none" stroke="#e4e4e7" stroke-width="1"/>' +
+                /* 四角齐整象限微标签 */
+                '<text x="' + (padL + 8) + '" y="' + (padT + 14) + '" font-size="10" font-weight="600" fill="#15803d" opacity="0.85">' + (isAbs ? "I · 高产出低代价" : "核心引擎") + "</text>" +
+                '<text x="' + (W - padR - 8) + '" y="' + (padT + 14) + '" text-anchor="end" font-size="10" font-weight="500" fill="#71717a">' + (isAbs ? "II · 高产出高代价" : "高波博弈") + "</text>" +
+                '<text x="' + (padL + 8) + '" y="' + (H - padB - 7) + '" font-size="10" font-weight="500" fill="#71717a">' + (isAbs ? "III · 低产出低代价" : "低效占仓") + "</text>" +
+                '<text x="' + (W - padR - 8) + '" y="' + (H - padB - 7) + '" text-anchor="end" font-size="10" font-weight="600" fill="#b45309" opacity="0.85">' + (isAbs ? "IV · 低产出高代价" : "拖累失血") + "</text>" +
+                /* 轴标题 */
+                '<text x="' + padL + '" y="' + (padT - 7) + '" font-size="10" fill="#71717a">' + (isAbs ? "↑ 产出贡献" : "↑ 收益贡献") + "</text>" +
+                '<text x="' + (W - padR) + '" y="' + (H - 4) + '" text-anchor="end" font-size="10" fill="#71717a">' + (isAbs ? "风险 / 代价 →" : "最大回撤代价 →") + "</text>" +
                 dotsSvg +
               "</svg>" +
             "</div>" +
@@ -277,6 +343,19 @@
 
     render();
 
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => {
+        if (currentView !== "quadrant") return;
+        const w = getQuadWidth();
+        if (Math.abs(w - lastQuadW) >= 14) {
+          window.clearTimeout(resizeTimer);
+          resizeTimer = window.setTimeout(render, 60);
+        }
+      });
+      ro.observe(container);
+    }
+
     return {
       setView(v) {
         if (!VIEWS.some((x) => x.key === v)) return;
@@ -293,6 +372,8 @@
       },
       getSummary,
       destroy() {
+        if (ro) ro.disconnect();
+        window.clearTimeout(resizeTimer);
         container.innerHTML = "";
       }
     };

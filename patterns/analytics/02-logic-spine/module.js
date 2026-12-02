@@ -610,28 +610,7 @@
         })
         .join("");
 
-      /* 3. 仅严格数学模式展示客观构成占比条（选中最左侧总结果项时全段高亮） */
-      const isOutcomeSelected = Boolean(preset.outcome && selId === preset.outcome.id);
-      let shareHtml = "";
-      if (preset.kind === "math") {
-        const segs = isEmpty
-          ? '<div class="an-ls-share__seg an-ls-share__seg--dim" style="width:100%;"></div>'
-          : preset.nodes
-              .map((n) => {
-                const st = getNodeStd(n).status;
-                const w = isWarn ? n.shareWarn : n.shareNormal;
-                const cls = st === "ok" ? "an-ls-share__seg an-ls-share__seg--ok" : (st === "warn" ? "an-ls-share__seg an-ls-share__seg--warn" : "an-ls-share__seg");
-                return '<div class="' + cls + (isOutcomeSelected || n.id === selId ? "" : " an-ls-share__seg--dim") + '" style="width:' + w + '%;"></div>';
-              })
-              .join("");
-        shareHtml =
-          '<div class="an-ls-share">' +
-            "<span>构成占比</span>" +
-            '<div class="an-ls-share__track" aria-hidden="true">' + segs + "</div>" +
-          "</div>";
-      }
-
-      /* 4. 底部交棒条：默认在一级总装态隐藏（避免与下方唯一分析工具栏重复）；仅在冷启动空态或显式开启（单组件演示/二级下拆）时展示，且绝不复述上方卡片数值 */
+      /* 3. 底部交棒条：默认在一级总装态隐藏（避免与下方唯一分析工具栏重复）；仅在冷启动空态或显式开启（单组件演示/二级下拆）时展示，且绝不复述上方卡片数值 */
       const activeNode = findItem(preset, selId) || preset.nodes[0];
       const activeStd = getNodeStd(activeNode);
       const activeStatus = isEmpty ? "neutral" : activeStd.status;
@@ -679,7 +658,7 @@
       }
 
       container.innerHTML =
-        '<section class="an-ls" data-level="' + level + '" data-has-handoff="' + (showHandoff ? "true" : "false") + '" data-stale="' + (isStale ? "true" : "false") + '" aria-label="02 主逻辑骨架与判断标准">' +
+        '<section class="an-ls" data-level="' + level + '" data-has-handoff="' + ((showHandoff || isEmpty) ? "true" : "false") + '" data-stale="' + (isStale ? "true" : "false") + '" aria-label="02 主逻辑骨架与判断标准">' +
           '<div class="an-ls-head">' +
             '<div class="an-ls-head__left">' +
               (level === 2 ? '<span class="an-ls-chip an-ls-chip--level">二级下拆</span>' : "") +
@@ -697,7 +676,6 @@
             outcomeHtml +
             '<div class="an-ls-nodes">' + nodesHtml + "</div>" +
           "</div>" +
-          shareHtml +
           handoffHtml +
         "</section>";
 
