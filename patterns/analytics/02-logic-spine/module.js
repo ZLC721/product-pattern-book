@@ -399,6 +399,7 @@
     let currentMode = opts.mode || "normal"; // normal | warn | stale | empty
     let currentViewMode = opts.viewMode || "example"; // example | abstract
     const level = opts.level === 2 ? 2 : 1;
+    const showHandoff = opts.showHandoff !== undefined ? Boolean(opts.showHandoff) : (level === 2);
     let selectedId = null;
     let activeAnalysisKey = opts.activeAnalysisKey || null;
 
@@ -421,6 +422,8 @@
     function getSummary() {
       const preset = getPreset();
       const selId = ensureSelected(preset);
+      const selNode = preset.nodes.find((n) => n.id === selId) || preset.nodes[0];
+      const isWarn = currentMode === "warn";
       const warnCount = currentMode === "empty"
         ? 0
         : preset.nodes.filter((n) => getNodeStd(n).status === "warn").length;
@@ -430,6 +433,17 @@
         standard: currentStandard,
         mode: currentMode,
         selectedNodeId: selId,
+        selectedNode: selNode ? {
+          id: selNode.id,
+          nameEx: selNode.nameEx,
+          nameAbs: selNode.nameAbs,
+          recAnalysis: selNode.recAnalysis,
+          canRecurse: Boolean(selNode.canRecurse),
+          recursePreset: selNode.recursePreset || null,
+          recordsCount: isWarn ? selNode.recordsWarn : selNode.recordsNormal,
+          valDisplay: isWarn ? (selNode.valWarnDisplay || selNode.valWarn) : selNode.valNormal,
+          status: currentMode === "empty" ? "neutral" : getNodeStd(selNode).status
+        } : null,
         warnCount: warnCount
       };
     }
@@ -589,14 +603,11 @@
           "</div>";
       }
 
-      /* 4. 底部确定性交棒条（零小作文：客观坐标 + 四类分析切刀 + 原始证据） */
+      /* 4. 底部交棒条：默认在一级总装态隐藏（避免与下方唯一分析工具栏重复）；仅在冷启动空态或显式开启（单组件演示/二级下拆）时展示，且绝不复述上方卡片数值 */
       const activeNode = preset.nodes.find((n) => n.id === selId) || preset.nodes[0];
       const activeStd = getNodeStd(activeNode);
       const activeStatus = isEmpty ? "neutral" : activeStd.status;
       const activeRecCount = isWarn ? activeNode.recordsWarn : activeNode.recordsNormal;
-      const activeValDisplay = isEmpty
-        ? "—"
-        : (isWarn ? (activeNode.valWarnDisplay || activeNode.valWarn) : activeNode.valNormal);
 
       let handoffHtml = "";
       if (isEmpty) {
@@ -611,7 +622,7 @@
               (isAbs ? "去 06 录入首笔数据 ↗" : "去台账录入首笔记录 ↗") +
             "</button>" +
           "</div>";
-      } else {
+      } else if (showHandoff) {
         const methodsHtml = ANALYSIS_METHODS.map((m) => {
           const isRec = m.key === activeNode.recAnalysis;
           const isAct = m.key === activeAnalysisKey;
@@ -631,9 +642,6 @@
           '<div class="an-ls-handoff" data-status="' + activeStatus + '">' +
             '<div class="an-ls-handoff__fact">' +
               "<strong>" + (isAbs ? activeNode.nameAbs : activeNode.nameEx) + "</strong>" +
-              "<span>实际 " + activeValDisplay + "</span>" +
-              "<span>/ [" + stdMeta.short + "] " + activeStd.ref + "</span>" +
-              "<span>(" + activeStd.diff + ")</span>" +
             "</div>" +
             '<div class="an-ls-handoff__actions">' +
               methodsHtml +

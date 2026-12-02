@@ -1,0 +1,2248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>个人决策驾驶舱 · 全站总装 Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <!-- 单一事实源：零拷贝加载 01 工作台 + 02 分析洞察 + 06 全局 AI Agent 共 11 份独立模块样式 -->
+  <link rel="stylesheet" href="./patterns/workbench/01-personal-status/module.css" />
+  <link rel="stylesheet" href="./patterns/workbench/02-core-overview/module.css" />
+  <link rel="stylesheet" href="./patterns/workbench/03-trigger-todo/module.css" />
+  <link rel="stylesheet" href="./patterns/workbench/04-routine-todo/module.css" />
+  <link rel="stylesheet" href="./patterns/workbench/05-quick-access/module.css" />
+  <link rel="stylesheet" href="./patterns/analytics/01-scope-bar/module.css" />
+  <link rel="stylesheet" href="./patterns/analytics/02-logic-spine/module.css" />
+  <link rel="stylesheet" href="./patterns/analytics/03-entity-slice/module.css" />
+  <link rel="stylesheet" href="./patterns/analytics/04-time-trajectory/module.css" />
+  <link rel="stylesheet" href="./patterns/analytics/05-control-compare/module.css" />
+  <link rel="stylesheet" href="./patterns/workbench/06-ai-copilot/module.css" />
+  <style>
+    .page {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: var(--space-5) var(--space-5) 80px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .crumb strong { color: var(--text-primary); font-weight: 600; }
+
+    .intro h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .intro p {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+      max-width: 1020px;
+      line-height: 1.6;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .toolbar__group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toolbar__label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    /* ========== 三层个人决策驾驶舱（全局唯一，切页零刷新） ========== */
+    .cockpit-shell {
+      border-radius: 16px;
+      background: #eff1f5;
+      border: 1px solid var(--border);
+      padding: 14px 18px 20px;
+    }
+
+    .cockpit-shell--live {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      width: 100vw;
+      height: 100vh;
+      border: none;
+      border-radius: 0;
+      background: #eef0f4;
+      overflow-y: auto;
+      padding: 14px 24px 40px;
+    }
+
+    .cockpit-canvas {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cockpit-shell--live .cockpit-canvas {
+      max-width: 1440px;
+    }
+
+    /* ① 顶层：投资准则横眉（跨全站页面常驻） */
+    .cockpit-motto {
+      position: relative;
+      padding: 2px 4px 1px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 3px;
+    }
+
+    .cockpit-motto__meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .cockpit-motto__title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: 0.02em;
+      line-height: 1.32;
+    }
+
+    .cockpit-motto__next {
+      background: none;
+      border: none;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font: inherit;
+      font-size: 11px;
+      color: var(--text-muted);
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.16s ease, color 0.14s ease, background 0.14s ease;
+    }
+
+    .cockpit-motto:hover .cockpit-motto__next,
+    .cockpit-motto__next:focus-visible { opacity: 1; }
+
+    .cockpit-motto__next:hover {
+      color: var(--text-primary);
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    .cockpit-live-exit {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 26px;
+      padding: 0 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--gray-300);
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .cockpit-live-exit:hover {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+      background: #ffffff;
+    }
+
+    /* ② 中层：独立「个人投资系统」整体窗口（左栏 + 顶栏 + 主页面，708px 首屏等高基线） */
+    .sys-window {
+      border: 1px solid #d4d4d8;
+      border-radius: 14px;
+      background: var(--bg);
+      box-shadow: 0 10px 32px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      overflow: visible;
+      display: flex;
+      min-height: 708px;
+    }
+
+    .app-sidebar {
+      position: relative;
+      z-index: 10;
+      width: 204px;
+      flex: 0 0 204px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      border-radius: 13px 0 0 13px;
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .app-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .app-brand__dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .app-nav { display: flex; flex-direction: column; gap: 2px; }
+
+    .app-nav__item {
+      height: 34px;
+      padding: 0 10px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 13px;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .app-nav__left {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .app-nav__ic {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      opacity: 0.78;
+    }
+
+    .app-nav__item[aria-current="page"] .app-nav__ic { opacity: 1; }
+    .app-nav__item:hover { background: var(--surface-subtle); color: var(--text-primary); }
+
+    .app-nav__item[aria-current="page"] {
+      background: var(--gray-900);
+      color: #ffffff;
+      font-weight: 500;
+    }
+
+    .app-nav__tag {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .app-nav__item[aria-current="page"] .app-nav__tag {
+      background: rgba(255, 255, 255, 0.16);
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .app-sidebar__foot {
+      margin-top: auto;
+      padding: 10px 8px 2px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .fresh-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--highlight);
+      flex-shrink: 0;
+    }
+
+    .fresh-dot[data-stale="true"] { background: var(--warn); }
+
+    .app-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-header {
+      position: relative;
+      z-index: 10;
+      height: 48px;
+      padding: 0 22px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      border-radius: 0 13px 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .app-header__left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      min-width: 0;
+    }
+
+    .app-header__left strong { color: var(--text-primary); font-weight: 600; white-space: nowrap; }
+
+    .app-search-btn {
+      height: 29px;
+      min-width: 224px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .app-search-btn:hover { border-color: var(--gray-400); color: var(--text-primary); }
+
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+    }
+
+    .app-content {
+      padding: 12px 22px 18px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    /* ========== 页面 01：工作台（最新 472px = 272 + 12 + 188 比例） ========== */
+    .wb-view {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .wb-mid {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: 272px 188px;
+      gap: 12px;
+    }
+
+    .wb-slot-overview {
+      grid-column: 8 / span 5;
+      grid-row: 1;
+      height: 272px;
+      min-width: 0;
+    }
+
+    .wb-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      will-change: transform, opacity;
+    }
+
+    .wb-slot-main {
+      grid-column: 1 / span 7;
+      grid-row: 1 / span 2;
+      height: 472px;
+      border: 1.5px solid var(--border-strong);
+      padding: 18px 26px 18px 20px;
+    }
+
+    .wb-slot-sub {
+      grid-column: 8 / span 5;
+      grid-row: 2;
+      height: 188px;
+      padding: 14px 18px 14px 26px;
+    }
+
+    .wb-card--calm-main {
+      border-color: var(--highlight-light);
+      background: linear-gradient(180deg, var(--highlight-soft) 0%, var(--surface) 44%);
+    }
+
+    .wb-card--calm-sub {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+    }
+
+    .wb-seam-swap {
+      grid-column: 8 / span 5;
+      grid-row: 2;
+      align-self: center;
+      justify-self: start;
+      transform: translateX(calc(-50% - 6px));
+      position: relative;
+      z-index: 20;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      color: var(--text-muted);
+      box-shadow: 0 0 0 3px var(--bg), 0 1px 3px rgba(0, 0, 0, 0.06);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+    }
+
+    .wb-seam-swap:hover,
+    .wb-seam-swap:focus-visible {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+      background: var(--surface-subtle);
+      outline: none;
+    }
+
+    .wb-seam-swap__icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+      transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .wb-seam-swap__tip {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 9px);
+      transform: translate(-50%, 3px);
+      white-space: nowrap;
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 500;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .wb-seam-swap:hover .wb-seam-swap__tip,
+    .wb-seam-swap:focus-visible .wb-seam-swap__tip {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, 0);
+    }
+
+    /* ========== 页面 02：分析洞察（默认收起阶段二，首屏严守 628px / 708px 等高基线） ========== */
+    .an-view {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 628px;
+    }
+
+    .an-bench-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .an-bench-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      padding: 0 2px;
+    }
+
+    .an-bench-head__left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .an-bench-head__left strong { color: var(--text-primary); font-weight: 600; }
+
+    .an-bench-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .an-bench-tab {
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 4px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .an-bench-tab:hover { color: var(--text-primary); }
+
+    .an-bench-tab[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+    }
+
+    .an-bench-tab__rec {
+      font-size: 10px;
+      padding: 0 4px;
+      line-height: 15px;
+      border-radius: 3px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .an-bench-tab[data-rec="true"]:not([aria-pressed="true"]) {
+      color: var(--text-primary);
+    }
+
+    .an-bench-ev {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .an-bench-ev:hover {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+    }
+
+    .an-bench-close {
+      height: 28px;
+      padding: 0 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    .an-bench-close:hover {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+    }
+
+    .an-bench-idle {
+      border: 1px dashed var(--gray-300);
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.55);
+      padding: 20px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .an-bench-idle strong { color: var(--text-secondary); font-weight: 600; }
+
+    /* ========== 专题页 / 待建二级页（严格等高 628px，切页 0px 跳动） ========== */
+    .spoke-view {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      height: 628px;
+    }
+
+    .spoke-bar {
+      min-height: 30px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .spoke-bar--done {
+      border-color: var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+    }
+
+    .spoke-bar__left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .spoke-back-link {
+      background: none;
+      border: none;
+      padding: 2px 4px;
+      margin-left: -4px;
+      border-radius: 4px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .spoke-back-link:hover { color: var(--text-primary); background: rgba(0, 0, 0, 0.04); }
+
+    .spoke-bar__sep { width: 1px; height: 12px; background: var(--gray-300); flex-shrink: 0; }
+
+    .spoke-pin-btn {
+      height: 22px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .spoke-pin-btn:hover:not(:disabled) { border-color: var(--gray-900); color: var(--text-primary); }
+    .spoke-pin-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .spoke-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .spoke-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .spoke-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
+    .spoke-head p { margin: 4px 0 0; font-size: 12px; color: var(--text-muted); }
+
+    .spoke-ctx-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .spoke-ctx-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .spoke-ctx-card span { font-size: 11px; color: var(--text-muted); }
+    .spoke-ctx-card strong { font-size: 13px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+    .spoke-textarea {
+      width: 100%;
+      min-height: 120px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--gray-300);
+      background: var(--surface);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.55;
+      resize: vertical;
+    }
+
+    .spoke-textarea:focus { outline: none; border-color: var(--gray-900); }
+
+    .spoke-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .spoke-route {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ③ 底层：全局实时纪要与 AI 副驾 Agent */
+    .cockpit-ai { width: 100%; }
+
+    /* 全局 ⌘K 弹窗 */
+    .cmd-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 24, 27, 0.32);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 88px 20px 20px;
+      z-index: 70;
+    }
+
+    .cmd-dialog {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.14);
+    }
+
+    .cmd-input {
+      width: 100%;
+      height: 46px;
+      padding: 0 16px;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 14px;
+    }
+
+    .cmd-input:focus { outline: none; }
+
+    .cmd-list {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    .cmd-item {
+      padding: 9px 10px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .cmd-item:hover { background: var(--surface-subtle); }
+    .cmd-item span:last-child { font-size: 11px; color: var(--text-muted); }
+
+    /* 装配说明 */
+    .arch-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .arch-panel__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .arch-panel__head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .arch-panel__head span { font-size: 12px; color: var(--text-muted); }
+
+    .arch-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .arch-table th, .arch-table td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--border); vertical-align: top; }
+    .arch-table th { color: var(--text-muted); font-weight: 600; background: var(--bg); border-top: none; }
+    .arch-table td:first-child { font-weight: 600; color: var(--text-primary); white-space: nowrap; }
+
+    [hidden] { display: none !important; }
+
+    @media (max-width: 960px) {
+      .sys-window { flex-direction: column; min-height: 0; }
+      .app-sidebar { width: 100%; flex: none; border-right: none; border-bottom: 1px solid var(--border); border-radius: 13px 13px 0 0; }
+      .app-header { border-radius: 0; }
+      .spoke-view { height: auto; min-height: 440px; }
+      .wb-mid, .spoke-ctx-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+      .wb-card, .wb-slot-overview { height: auto; overflow: visible; }
+      .wb-slot-main, .wb-slot-overview, .wb-slot-sub { grid-column: span 1; grid-row: auto; }
+      .wb-slot-main, .wb-slot-sub { padding: 14px 16px; }
+      .wb-seam-swap { grid-column: span 1; grid-row: auto; justify-self: center; transform: none; width: auto; height: 26px; padding: 0 10px; }
+      .wb-seam-swap::after { content: " 对调主次位"; font-size: 11px; }
+      .wb-seam-swap__tip { display: none; }
+      .cockpit-live-exit { position: static; transform: none; margin-top: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="crumb">
+        <a href="./index.html">product-pattern-book</a>
+        <span>/</span>
+        <strong>全站三层驾驶舱总装（01 工作台 × 02 分析洞察 × 06 全局 AI Agent）</strong>
+      </div>
+      <div class="toolbar__group">
+        <a class="btn" href="./index.html">返回展厅首页</a>
+        <a class="btn" href="./patterns/workbench/demo.html">01 工作台专项页</a>
+        <a class="btn" href="./patterns/analytics/demo.html">02 分析洞察专项页</a>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>个人决策驾驶舱 · 全站统一总装（切页零刷新 · 11 块单一事实源积木合体）</h1>
+      <p>
+        顶层投资准则、中层独立「个人投资系统」窗口（左栏 + 顶栏 + 六类业务页面）与底层全局实时纪要 &amp; AI Agent <strong>全局只挂载一次</strong>。在左侧导航或工作台入口间无缝切换 <strong>01 工作台</strong> 与 <strong>02 分析洞察</strong>（阶段二分析默认收起，与工作台 708px 等高零跳动），跨页记录持续沉淀至底部实时纪要与 AI Agent。
+      </p>
+    </section>
+
+    <section class="toolbar" aria-label="全站视角、场景与全屏控制栏">
+      <div class="toolbar__group" role="group" aria-label="展示视角">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn" data-view="example" aria-pressed="true">业务示例数据</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑</button>
+      </div>
+
+      <div class="toolbar__group" role="group" aria-label="全局业务场景">
+        <span class="toolbar__label">全局场景</span>
+        <button type="button" class="btn" data-scene="warn" aria-pressed="true">行动态（策略 B 预警）</button>
+        <button type="button" class="btn" data-scene="calm" aria-pressed="false">静默态（常态稳健）</button>
+        <button type="button" class="btn" data-scene="stale" aria-pressed="false">数据过期（横切态）</button>
+        <button type="button" class="btn" data-scene="empty" aria-pressed="false">冷启动 / 无数据</button>
+      </div>
+
+      <div class="toolbar__group" role="group" aria-label="预览模式">
+        <span class="toolbar__label">预览模式</span>
+        <button type="button" class="btn" data-shell="framed" aria-pressed="true">展厅模式（1400px）</button>
+        <button type="button" class="btn btn--primary" data-shell="live" aria-pressed="false">模拟正式上线（全屏 1440px）</button>
+      </div>
+    </section>
+
+    <!-- 三层个人决策驾驶舱（全站唯一容器） -->
+    <div id="cockpit-shell" class="cockpit-shell">
+      <div class="cockpit-canvas">
+        <!-- ① 顶层：跨全站常驻投资准则 -->
+        <header class="cockpit-motto" aria-label="个人投资准则">
+          <div class="cockpit-motto__meta">
+            <span id="motto-eyebrow">2026-12-01 · 投资准则</span>
+            <button type="button" id="motto-next" class="cockpit-motto__next" title="手动切换下一句（平时静止不自动轮播）">换一句 ↻</button>
+          </div>
+          <h2 id="motto-text" class="cockpit-motto__title">慢即是快，规则之外不伸手。</h2>
+          <button type="button" id="live-exit-btn" class="cockpit-live-exit" hidden>退出全屏 (Esc)</button>
+        </header>
+
+        <!-- ② 中层：独立「个人投资系统」整体窗口 -->
+        <div class="sys-window">
+          <aside class="app-sidebar" aria-label="个人投资系统一级目录">
+            <div class="app-brand">
+              <span class="app-brand__dot">P</span>
+              <span id="shell-brand-text">个人投资系统</span>
+            </div>
+            <nav class="app-nav">
+              <button type="button" class="app-nav__item" data-nav="workbench" aria-current="page">
+                <span class="app-nav__left">
+                  <svg class="app-nav__ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="7" height="12" rx="1.4"/><rect x="11" y="2" width="3" height="6.5" rx="1"/><rect x="11" y="10.5" width="3" height="3.5" rx="1"/></svg>
+                  <span data-nav-label>工作台</span>
+                </span>
+              </button>
+              <button type="button" class="app-nav__item" data-nav="analytics">
+                <span class="app-nav__left">
+                  <svg class="app-nav__ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12.5h11"/><path d="M3.5 10l3-3.2 2.5 2L13 4.2"/><path d="M10.5 4.2H13v2.5"/></svg>
+                  <span data-nav-label>分析洞察</span>
+                </span>
+              </button>
+              <button type="button" class="app-nav__item" data-nav="list">
+                <span class="app-nav__left">
+                  <svg class="app-nav__ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.2" cy="4.2" r="0.8" fill="currentColor"/><path d="M6 4.2h7.5"/><circle cx="3.2" cy="8" r="0.8" fill="currentColor"/><path d="M6 8h7.5"/><circle cx="3.2" cy="11.8" r="0.8" fill="currentColor"/><path d="M6 11.8h7.5"/></svg>
+                  <span data-nav-label>观察池</span>
+                </span>
+                <span class="app-nav__tag">待建</span>
+              </button>
+              <button type="button" class="app-nav__item" data-nav="decision">
+                <span class="app-nav__left">
+                  <svg class="app-nav__ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/></svg>
+                  <span data-nav-label>决策复盘</span>
+                </span>
+                <span class="app-nav__tag">待建</span>
+              </button>
+              <button type="button" class="app-nav__item" data-nav="form">
+                <span class="app-nav__left">
+                  <svg class="app-nav__ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11"/><circle cx="5.5" cy="4.5" r="1.4" fill="var(--surface)"/><path d="M2.5 8.5h11"/><circle cx="10.5" cy="8.5" r="1.4" fill="var(--surface)"/><path d="M2.5 12.5h11"/><circle cx="6.5" cy="12.5" r="1.4" fill="var(--surface)"/></svg>
+                  <span data-nav-label>台账与规则</span>
+                </span>
+                <span class="app-nav__tag">待建</span>
+              </button>
+            </nav>
+            <div class="app-sidebar__foot">
+              <span id="fresh-dot" class="fresh-dot" data-stale="false"></span>
+              <span id="fresh-side-text">数据同步正常</span>
+            </div>
+          </aside>
+
+          <div class="app-main">
+            <header class="app-header">
+              <div class="app-header__left">
+                <strong id="header-page-title">工作台</strong>
+                <span id="header-page-meta" style="color:var(--text-muted);">· 数据截止 2026-12-01 收盘</span>
+              </div>
+              <button type="button" id="open-cmd-btn" class="app-search-btn">
+                <span id="header-cmd-text">全局搜索标的 / 规则 / 页面…</span>
+                <span class="kbd">⌘K</span>
+              </button>
+            </header>
+
+            <div class="app-content">
+              <!-- 页面 01：真实工作台 -->
+              <section id="page-workbench" class="wb-view" aria-label="01 工作台">
+                <div id="wb-slot-ps"></div>
+                <div class="wb-mid">
+                  <section id="wb-node-trigger" class="wb-card wb-slot-main" aria-label="03 触发待办"></section>
+                  <aside id="wb-slot-overview" class="wb-slot-overview" aria-label="02 核心态势"></aside>
+                  <section id="wb-node-routine" class="wb-card wb-slot-sub" aria-label="04 定期待办"></section>
+                  <button type="button" id="wb-seam-swap" class="wb-seam-swap" aria-label="对调触发待办与定期待办主次位">
+                    <span id="wb-seam-icon" class="wb-seam-swap__icon" aria-hidden="true">⇄</span>
+                    <span id="wb-seam-tip" class="wb-seam-swap__tip" role="tooltip">对调主次位 · 切「定期待办」至主位</span>
+                  </button>
+                </div>
+                <div id="wb-slot-quick"></div>
+              </section>
+
+              <!-- 页面 02：真实分析洞察（默认收起二级分析台，保持 708px 等高基线） -->
+              <section id="page-analytics" class="an-view" aria-label="02 分析洞察" hidden>
+                <div id="an-slot-scope"></div>
+                <div id="an-slot-spine"></div>
+
+                <div id="an-bench-wrap" class="an-bench-wrap">
+                  <div class="an-bench-head">
+                    <div class="an-bench-head__left">
+                      <span>聚焦</span>
+                      <strong id="an-bench-target">策略 B · 波段轮动</strong>
+                    </div>
+                    <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <div class="an-bench-tabs" role="group" aria-label="按需展开四类分析方法">
+                        <button type="button" class="an-bench-tab" data-lens="down" aria-pressed="false"><span>向下拆</span><span class="an-bench-tab__rec" hidden>优先</span></button>
+                        <button type="button" class="an-bench-tab" data-lens="slice" aria-pressed="false"><span>横向切</span><span class="an-bench-tab__rec" hidden>优先</span></button>
+                        <button type="button" class="an-bench-tab" data-lens="time" aria-pressed="false"><span>纵向拉</span><span class="an-bench-tab__rec" hidden>优先</span></button>
+                        <button type="button" class="an-bench-tab" data-lens="compare" aria-pressed="false"><span>对照比</span><span class="an-bench-tab__rec" hidden>优先</span></button>
+                      </div>
+                      <button type="button" id="an-bench-ev" class="an-bench-ev">原始记录 (18) ↗</button>
+                      <button type="button" id="an-bench-close" class="an-bench-close" hidden>收起分析 ✕</button>
+                    </div>
+                  </div>
+                  <div id="an-bench-idle" class="an-bench-idle">
+                    <span><strong>二级分析台默认收起</strong>（保持首屏与工作台 708px 等高）· 选中上方骨架节点，点击右侧四类切刀按需展开</span>
+                  </div>
+                  <div id="an-slot-lens" hidden></div>
+                </div>
+              </section>
+
+              <!-- 专题页 / 待建二级页统一回流视图（等高 628px） -->
+              <section id="page-spoke" class="spoke-view" aria-label="业务专题页" hidden>
+                <div id="spoke-bar" class="spoke-bar">
+                  <div class="spoke-bar__left">
+                    <button type="button" id="spoke-back-btn" class="spoke-back-link">← 返回工作台</button>
+                    <span id="spoke-bar-sep" class="spoke-bar__sep" aria-hidden="true"></span>
+                    <span id="spoke-bar-text"></span>
+                  </div>
+                  <div class="toolbar__group">
+                    <button type="button" id="spoke-pin-btn" class="spoke-pin-btn" hidden>☆ 钉到工作台</button>
+                    <div id="spoke-done-actions" class="toolbar__group" hidden>
+                      <button type="button" id="spoke-return-primary" class="btn btn--primary" style="height:24px;padding:0 8px;font-size:11px;">返回工作台 ←</button>
+                      <button type="button" id="spoke-stay-btn" class="spoke-back-link" style="font-size:11px;">留在当前页</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="spoke-body">
+                  <div style="display:flex;flex-direction:column;gap:14px;">
+                    <div class="spoke-head">
+                      <div>
+                        <h3 id="spoke-title">专题页</h3>
+                        <p id="spoke-sub"></p>
+                      </div>
+                      <span id="spoke-tag" class="badge">专题页</span>
+                    </div>
+
+                    <div id="spoke-ctx-grid" class="spoke-ctx-grid"></div>
+
+                    <div id="spoke-note-wrap">
+                      <label for="spoke-note" style="display:block;font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;">原生业务录入 / 决策与风控记录</label>
+                      <textarea id="spoke-note" class="spoke-textarea" placeholder="写下处理备注或本期复盘结论…"></textarea>
+                    </div>
+                  </div>
+
+                  <div class="spoke-foot">
+                    <span id="spoke-route" class="spoke-route">/workbench</span>
+                    <div class="toolbar__group">
+                      <button type="button" id="spoke-audit-btn" class="btn" hidden>让下方 Agent 先审开仓风险 ↓</button>
+                      <button type="button" id="spoke-complete-btn" class="btn btn--primary" hidden>完成并保存（同步工作台）</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- ③ 底层：全局唯一实时纪要与 AI 副驾 Agent（切页不断流） -->
+        <div id="global-slot-ai" class="cockpit-ai"></div>
+      </div>
+    </div>
+
+    <section class="arch-panel" aria-label="全站总装已接入页面清单">
+      <div class="arch-panel__head">
+        <h2>全站总装接入进度（每完成一类页面，直接插入中层路由槽）</h2>
+        <span>零构建单一事实源 · 直接双击本地 app.html 即可完整试玩</span>
+      </div>
+      <table class="arch-table">
+        <thead>
+          <tr><th>页面 / 外环</th><th>接入状态</th><th>已装载模块（PPBModules）</th><th>跨页真联动</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>外环 · 顶层准则 &amp; 底层 AI Agent</td><td><strong>已接入（全局常驻）</strong></td><td><code>.cockpit-motto</code> + <code>06-ai-copilot</code></td><td>切页不刷新；连续记录跨页纪要；报告一键回写《决策复盘》</td></tr>
+          <tr><td>01 工作台</td><td><strong>已接入（全功能）</strong></td><td><code>01 状态</code> / <code>02 态势</code> / <code>03 触发</code> / <code>04 定期</code> / <code>05 快捷</code></td><td>点 02「进入指标体系页 ↗」与 05「策略 A 归因」直接切至真实 02 分析洞察</td></tr>
+          <tr><td>02 分析洞察</td><td><strong>已接入（全功能）</strong></td><td><code>01 口径壳</code> / <code>02 逻辑骨架</code> / <code>03 横向切</code> / <code>04 纵向拉</code> / <code>05 对照比</code></td><td>默认收起二级分析保 708px 等高；纵向拉全宽自适应 + 加高附图槽；证据直跳复盘</td></tr>
+          <tr><td>03 观察池 / 05 决策复盘 / 06 台账规则</td><td>轻占位联调中</td><td>统一等高专题回流视图</td><td>后续按单一事实源逐一替换为真实页面模块</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- 全局 ⌘K 速查弹窗 -->
+  <div id="cmd-mask" class="cmd-mask" hidden>
+    <div class="cmd-dialog" role="dialog" aria-modal="true" aria-label="全局快速跳转">
+      <input id="cmd-input" class="cmd-input" type="text" placeholder="搜索页面、策略视角、分析切刀或 AI Agent…（Esc 关闭）" />
+      <div id="cmd-list" class="cmd-list"></div>
+    </div>
+  </div>
+
+  <!-- 单一事实源：加载全部 11 块独立模块 -->
+  <script src="./patterns/workbench/01-personal-status/module.js"></script>
+  <script src="./patterns/workbench/02-core-overview/module.js"></script>
+  <script src="./patterns/workbench/03-trigger-todo/module.js"></script>
+  <script src="./patterns/workbench/04-routine-todo/module.js"></script>
+  <script src="./patterns/workbench/05-quick-access/module.js"></script>
+  <script src="./patterns/analytics/01-scope-bar/module.js"></script>
+  <script src="./patterns/analytics/02-logic-spine/module.js"></script>
+  <script src="./patterns/analytics/03-entity-slice/module.js"></script>
+  <script src="./patterns/analytics/04-time-trajectory/module.js"></script>
+  <script src="./patterns/analytics/05-control-compare/module.js"></script>
+  <script src="./patterns/workbench/06-ai-copilot/module.js"></script>
+
+  <script>
+    (function () {
+      const cockpitShell = document.getElementById("cockpit-shell");
+      const liveExitBtn = document.getElementById("live-exit-btn");
+      const headerTitle = document.getElementById("header-page-title");
+      const headerMeta = document.getElementById("header-page-meta");
+      const freshDot = document.getElementById("fresh-dot");
+      const freshSideText = document.getElementById("fresh-side-text");
+
+      const pageWorkbench = document.getElementById("page-workbench");
+      const pageAnalytics = document.getElementById("page-analytics");
+      const pageSpoke = document.getElementById("page-spoke");
+
+      const trigNode = document.getElementById("wb-node-trigger");
+      const routNode = document.getElementById("wb-node-routine");
+      const seamSwapBtn = document.getElementById("wb-seam-swap");
+      const seamIcon = document.getElementById("wb-seam-icon");
+      const seamTip = document.getElementById("wb-seam-tip");
+
+      const anBenchWrap = document.getElementById("an-bench-wrap");
+      const anBenchIdle = document.getElementById("an-bench-idle");
+      const anBenchEv = document.getElementById("an-bench-ev");
+      const anBenchClose = document.getElementById("an-bench-close");
+      const anBenchTarget = document.getElementById("an-bench-target");
+      const anLensSlot = document.getElementById("an-slot-lens");
+      const anLensTabs = document.querySelectorAll(".an-bench-tab");
+      const navBtns = document.querySelectorAll(".app-nav__item");
+
+      const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let currentView = "example";
+      let currentScene = "warn"; // warn | calm | stale | empty
+      let currentShell = "framed"; // framed | live
+      let currentRoute = "workbench"; // workbench | analytics | spoke
+      let spokeContext = null;
+      let pendingCalmToastOnReturn = false;
+
+      let wbMainOwner = "trigger";
+      let animToken = 0;
+      let seamTurns = 0;
+      let lastDoneRoutineCount = 1;
+      let prevTriggerPending = 7;
+
+      let anScope = "all";
+      let anStd = "subjective";
+      let anLens = null; // 默认收起阶段二，保持与工作台 708px 等高
+      let anLensInst = null;
+
+      let ps = null, co = null, tt = null, rt = null, qa = null;
+      let anSb = null, anSpine = null;
+
+      /* ========== 顶层投资准则 ========== */
+      const MOTTO_POOL = [
+        "慢即是快，规则之外不伸手。",
+        "先守住不亏的底线，时间自然会站到你这边。",
+        "只在击球区挥棒，平时安心等待就是最好的操作。",
+        "情绪最躁动的时候，往往最需要回到当初写下的原话。"
+      ];
+      let mottoIdx = 0;
+
+      function renderMotto() {
+        const isAbs = currentView === "abstract";
+        document.getElementById("motto-eyebrow").textContent = isAbs
+          ? "顶层 · 心智与纪律横眉（全局跨页常驻 · 不自动轮播）"
+          : "2026-12-01 · 投资准则";
+        document.getElementById("motto-text").textContent = isAbs
+          ? "「悬于整个业务系统之上的精神锚点 / 个人核心信念槽」"
+          : MOTTO_POOL[mottoIdx];
+      }
+
+      document.getElementById("motto-next").addEventListener("click", () => {
+        mottoIdx = (mottoIdx + 1) % MOTTO_POOL.length;
+        renderMotto();
+        ai.logEvent("已切换顶层投资准则：「" + MOTTO_POOL[mottoIdx] + "」");
+      });
+
+      /* ========== 底层全局唯一 AI 副驾 Agent ========== */
+      const aiWrap = document.getElementById("global-slot-ai");
+      const ai = window.PPBModules.aiCopilot.mount(aiWrap, {
+        viewMode: currentView,
+        contextMode: "action",
+        autoAgent: false,
+        activePage: { key: "workbench", label: "工作台", route: "/workbench" },
+        onReportExpand() {
+          window.setTimeout(() => {
+            aiWrap.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "nearest" });
+          }, 80);
+        },
+        onExportToDecision(payload) {
+          openSpoke({
+            navKey: "decision",
+            kind: "decision-draft",
+            title: payload.title || "决策与复盘草稿",
+            sub: "已从底层 AI Agent 报告一键回写至中环《决策复盘》页，可补充个人判断后正式归档",
+            tag: "决策复盘 · Agent 回写",
+            route: "/decision/draft-from-agent",
+            barText: "正在编辑由下方 AI Agent 生成的决策复盘草稿",
+            contexts: [
+              { k: "来源渠道", v: "底层 AI 副驾 Agent 报告" },
+              { k: "当前状态", v: "待补充个人最终拍板" },
+              { k: "归档去向", v: "05 决策复盘档案库" }
+            ],
+            canComplete: true,
+            prefillNote: payload.text || "",
+            completeLabel: "保存决策档案（回写业务系统）",
+            silentLog: true,
+            recordAsLastVisited: true,
+            parentLabel: "决策复盘",
+            targetLabel: "Agent 研判草稿"
+          });
+        }
+      });
+
+      /* ========== 导航标签与数据新鲜度同步 ========== */
+      const NAV_SCHEMA = {
+        workbench: { example: "工作台", abstract: "01 工作台", route: "/workbench" },
+        analytics: { example: "分析洞察", abstract: "02 分析洞察", route: "/analytics" },
+        list: {
+          example: "观察池", abstract: "03 集合列表",
+          titleExample: "观察池", titleAbstract: "03 集合列表（预置筛选页签 · 下钻 04 对象详情）",
+          subExample: "全部观察（9） · 今日触发信号（2） · 近击球区（2）",
+          subAbstract: "列表顶部放预置筛选视图；单行下钻进 04 对象详情并由面包屑返航",
+          contextsExample: [
+            { k: "今日信号 #1", v: "蓝筹样本 A · PE 11.4x（击球区）" },
+            { k: "今日信号 #2", v: "红利指数 · 股息率 5.58%（加码线）" },
+            { k: "可由下方 Agent 辅助", v: "一键横向对比择优选股 ↓" }
+          ],
+          route: "/lists/watchlist"
+        },
+        decision: {
+          example: "决策复盘", abstract: "05 决策工作",
+          titleExample: "决策与复盘", titleAbstract: "05 决策工作（左 65% 证据画布 · 右 35% 规则裁决）",
+          subExample: "买入前核对单 · 每周策略复盘 · 契约重审档案（支持接收下方 AI Agent 报告与分析洞察证据回写）",
+          subAbstract: "承接对着证据和规则做判断与复盘的专题作业页，与分析洞察及底层 AI Agent 双向打通",
+          contextsExample: [
+            { k: "本月计划内执行率", v: "100%（0 次情绪化偏离）" },
+            { k: "待归档周度复盘", v: "2026-W48 策略复盘" },
+            { k: "跨页协同", v: "支持 02 分析证据与 06 Agent 结论直写" }
+          ],
+          route: "/decision"
+        },
+        form: {
+          example: "台账与规则", abstract: "06 录入与配置",
+          titleExample: "台账与规则", titleAbstract: "06 录入与配置（页内二级页签分录入与阈值）",
+          subExample: "交易流水 · 股息与现金流 · 哨兵阈值 · 周期节拍",
+          subAbstract: "统一收口数据写入、规则阈值与偏好配置，不在顶栏重复挂入口",
+          contextsExample: [
+            { k: "活跃哨兵规则", v: "12 条（1 条预警 / 2 条窗口）" },
+            { k: "总权益中枢线", v: "70% ± 5%（当前 75.4%）" },
+            { k: "单行业舒适上限", v: "25%（当前 26.3%）" }
+          ],
+          route: "/config"
+        }
+      };
+
+      function updateFreshnessUI() {
+        const stale = currentScene === "stale";
+        freshDot.setAttribute("data-stale", stale ? "true" : "false");
+        freshSideText.textContent = currentView === "abstract"
+          ? (stale ? "系统同步延迟" : "系统同步状态")
+          : (stale ? "数据同步延迟" : "数据同步正常");
+        headerMeta.textContent = currentView === "abstract"
+          ? "· 全局数据新鲜度与上下文槽"
+          : (stale ? "· 数据截至 2026-11-26（落后 3 交易日）" : "· 数据截止 2026-12-01 收盘");
+      }
+
+      function setNavActive(key) {
+        navBtns.forEach((b) => b.setAttribute("aria-current", b.getAttribute("data-nav") === key ? "page" : "false"));
+      }
+
+      function syncShellLabels() {
+        const isAbs = currentView === "abstract";
+        document.getElementById("shell-brand-text").textContent = isAbs ? "业务系统内核（L 型）" : "个人投资系统";
+        document.getElementById("header-cmd-text").textContent = isAbs ? "跨层级瞬移任意页面 / 对象…" : "全局搜索标的 / 规则 / 页面…";
+        navBtns.forEach((b) => {
+          const key = b.getAttribute("data-nav");
+          const lbl = b.querySelector("[data-nav-label]");
+          if (lbl && NAV_SCHEMA[key]) lbl.textContent = isAbs ? NAV_SCHEMA[key].abstract : NAV_SCHEMA[key].example;
+        });
+        updateFreshnessUI();
+        if (currentRoute === "workbench") {
+          headerTitle.textContent = isAbs ? "01 工作台" : "工作台";
+          ai.setActivePage({ key: "workbench", label: headerTitle.textContent, route: "/workbench" });
+        } else if (currentRoute === "analytics") {
+          headerTitle.textContent = isAbs ? "02 分析洞察" : "分析洞察";
+          ai.setActivePage({ key: "analytics", label: headerTitle.textContent, route: "/analytics" });
+        }
+      }
+
+      /* ========== 中层三态主页面路由（workbench / analytics / spoke） ========== */
+      function showWorkbench(fromBack) {
+        const back = spokeContext;
+        spokeContext = null;
+        currentRoute = "workbench";
+        pageWorkbench.hidden = false;
+        pageAnalytics.hidden = true;
+        pageSpoke.hidden = true;
+        setNavActive("workbench");
+
+        const title = currentView === "abstract" ? "01 工作台" : "工作台";
+        headerTitle.textContent = title;
+        ai.setActivePage({ key: "workbench", label: title, route: "/workbench" });
+
+        if (fromBack && back && back.recordAsLastVisited) {
+          qa.recordLastVisited({
+            id: back.qaId || back.route,
+            parentLabel: back.parentLabel || back.tag || "专题页",
+            targetLabel: back.targetLabel || back.title,
+            abstractParent: back.abstractParent || "深层专题页",
+            abstractTarget: back.abstractTarget || "上次离开的具体落点",
+            route: back.route
+          });
+        }
+
+        if (pendingCalmToastOnReturn) {
+          pendingCalmToastOnReturn = false;
+          tt.showReturnedClearToast();
+          applySlotLayout("routine", true);
+          ai.setContextMode("calm");
+          ai.logEvent("触发待办已在专题页全部清零，03 已自动交棒给「04 定期待办」。");
+        } else if (fromBack && back) {
+          ai.logEvent("已从「" + back.title + "」返回工作台，底栏「上次继续」已同步刷新。");
+        }
+      }
+
+      function showAnalytics(opts) {
+        spokeContext = null;
+        currentRoute = "analytics";
+        pageWorkbench.hidden = true;
+        pageAnalytics.hidden = false;
+        pageSpoke.hidden = true;
+        setNavActive("analytics");
+
+        const title = currentView === "abstract" ? "02 分析洞察" : "分析洞察";
+        headerTitle.textContent = title;
+        ai.setActivePage({ key: "analytics", label: title, route: "/analytics" });
+
+        if (opts && opts.scope) {
+          anScope = opts.scope;
+          anSb.setScope(anScope);
+          const cfg = scopeToConfig(anScope);
+          anSpine.setPreset(cfg.spinePreset);
+          syncAnBenchMeta();
+        }
+        if (opts && opts.lens !== undefined) {
+          mountAnLens(opts.lens);
+        }
+        if (!opts || !opts.silentLog) {
+          ai.logEvent("已切至「" + title + "」（二级分析默认收起，保持与工作台等高）——顶层准则与底层 AI 副驾持续常驻。");
+        }
+      }
+
+      function updateSpokePinButton() {
+        const pinBtn = document.getElementById("spoke-pin-btn");
+        if (!spokeContext || !spokeContext.qaId || !qa.canPin(spokeContext.qaId)) {
+          pinBtn.hidden = true;
+          return;
+        }
+        pinBtn.hidden = false;
+        const pinned = qa.isPinned(spokeContext.qaId);
+        const full = !pinned && qa.isPinFull();
+        pinBtn.disabled = full;
+        pinBtn.textContent = pinned ? "★ 已钉到工作台" : (full ? "工作台置顶位已满（4/4）" : "☆ 钉到工作台");
+        pinBtn.setAttribute("aria-pressed", pinned ? "true" : "false");
+      }
+
+      function openSpoke(cfg) {
+        spokeContext = Object.assign({ completed: false }, cfg);
+        currentRoute = "spoke";
+        if (cfg.navKey) setNavActive(cfg.navKey);
+
+        document.getElementById("spoke-bar").className = "spoke-bar";
+        document.getElementById("spoke-back-btn").hidden = false;
+        document.getElementById("spoke-bar-sep").hidden = false;
+        document.getElementById("spoke-done-actions").hidden = true;
+        document.getElementById("spoke-bar-text").textContent = cfg.barText || cfg.title;
+        document.getElementById("spoke-title").textContent = cfg.title;
+        document.getElementById("spoke-sub").textContent = cfg.sub || "";
+        document.getElementById("spoke-tag").textContent = cfg.tag || "专题页";
+        document.getElementById("spoke-route").textContent = cfg.route || "/page";
+        headerTitle.textContent = cfg.title;
+
+        const grid = document.getElementById("spoke-ctx-grid");
+        grid.innerHTML = (cfg.contexts || []).map((c) => '<div class="spoke-ctx-card"><span>' + c.k + "</span><strong>" + c.v + "</strong></div>").join("");
+        grid.hidden = !cfg.contexts || cfg.contexts.length === 0;
+
+        const noteWrap = document.getElementById("spoke-note-wrap");
+        const noteEl = document.getElementById("spoke-note");
+        const completeBtn = document.getElementById("spoke-complete-btn");
+        const auditBtn = document.getElementById("spoke-audit-btn");
+
+        if (cfg.canComplete) {
+          noteWrap.hidden = false;
+          noteEl.value = cfg.prefillNote || "";
+          noteEl.placeholder = cfg.placeholder || "填写处理备注或复盘结论…";
+          completeBtn.hidden = false;
+          completeBtn.disabled = false;
+          completeBtn.textContent = cfg.completeLabel || "保存并完成（同步工作台）";
+        } else {
+          noteWrap.hidden = true;
+          completeBtn.hidden = true;
+        }
+
+        auditBtn.hidden = !cfg.riskAuditTarget;
+        updateSpokePinButton();
+
+        pageWorkbench.hidden = true;
+        pageAnalytics.hidden = true;
+        pageSpoke.hidden = false;
+
+        ai.setActivePage({ key: cfg.kind || "spoke", label: cfg.title, route: cfg.route || "/page" });
+        if (!cfg.silentLog) {
+          ai.logEvent("已进入「" + cfg.title + "」——顶层准则与底层 AI 副驾保持跨页常驻。");
+        }
+        if (cfg.riskAuditTarget) {
+          ai.notifySystemEvent({ type: "open-position", target: cfg.riskAuditTarget });
+        }
+      }
+
+      /* ========== 挂载 01 工作台全部 5 个独立模块 ========== */
+      function getSeamCenter() {
+        const hr = seamSwapBtn.getBoundingClientRect();
+        if (hr.width > 0) return { x: hr.left + hr.width / 2, y: hr.top + hr.height / 2 };
+        const rA = trigNode.getBoundingClientRect();
+        const rB = routNode.getBoundingClientRect();
+        return { x: ((rA.left + rA.width / 2) + (rB.left + rB.width / 2)) / 2, y: ((rA.top + rA.height / 2) + (rB.top + rB.height / 2)) / 2 };
+      }
+
+      function convergeSwapAnimate(applyDomChange) {
+        if (reducedMotion || pageWorkbench.hidden) { applyDomChange(); return; }
+        const token = ++animToken;
+        const nodes = [trigNode, routNode];
+        seamTurns += 1;
+        seamIcon.style.transform = "rotate(" + (seamTurns * 180) + "deg)";
+        nodes.forEach((el) => { el.style.transition = "none"; el.style.transform = ""; el.style.opacity = ""; });
+        const hub = getSeamCenter();
+        nodes.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          el.style.transformOrigin = "center center";
+          el.style.transition = "transform 260ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease-in";
+          el.style.transform = "translate(" + ((hub.x - (r.left + r.width / 2)) * 0.34).toFixed(1) + "px," + ((hub.y - (r.top + r.height / 2)) * 0.34).toFixed(1) + "px) scale(0.93)";
+          el.style.opacity = "0.14";
+        });
+        window.setTimeout(() => {
+          if (token !== animToken) return;
+          applyDomChange();
+          const nextHub = getSeamCenter();
+          nodes.forEach((el) => {
+            const r = el.getBoundingClientRect();
+            el.style.transition = "none";
+            el.style.transform = "translate(" + ((nextHub.x - (r.left + r.width / 2)) * 0.3).toFixed(1) + "px," + ((nextHub.y - (r.top + r.height / 2)) * 0.3).toFixed(1) + "px) scale(0.93)";
+            el.style.opacity = "0.14";
+          });
+          trigNode.getBoundingClientRect();
+          nodes.forEach((el) => {
+            const delay = el.classList.contains("wb-slot-main") ? "0ms" : "70ms";
+            el.style.transition = "transform 420ms cubic-bezier(0.16, 1, 0.3, 1) " + delay + ", opacity 340ms ease-out " + delay;
+            el.style.transform = "translate(0, 0) scale(1)";
+            el.style.opacity = "1";
+          });
+          window.setTimeout(() => {
+            if (token !== animToken) return;
+            nodes.forEach((el) => { el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; });
+          }, 520);
+        }, 270);
+      }
+
+      function syncTriggerCardSurface() {
+        const ts = tt ? tt.getSummary() : { count: 0 };
+        const isCalm = ts.count === 0;
+        const trigIsMain = wbMainOwner === "trigger";
+        if (trigIsMain) {
+          trigNode.className = "wb-card wb-slot-main" + (isCalm ? " wb-card--calm-main" : "");
+          routNode.className = "wb-card wb-slot-sub";
+          seamTip.textContent = "对调主次位 · 切「定期待办」至主位";
+        } else {
+          trigNode.className = "wb-card wb-slot-sub" + (isCalm ? " wb-card--calm-sub" : "");
+          routNode.className = "wb-card wb-slot-main";
+          seamTip.textContent = "对调主次位 · 切「触发待办」至主位";
+        }
+      }
+
+      function applySlotLayout(owner, animate) {
+        const update = () => {
+          wbMainOwner = owner;
+          const trigIsMain = owner === "trigger";
+          if (tt) { tt.setIsMain(trigIsMain); tt.setInspectMode(false); }
+          if (rt) rt.setIsMain(!trigIsMain);
+          syncTriggerCardSurface();
+        };
+        if (animate && owner !== wbMainOwner) convergeSwapAnimate(update);
+        else update();
+      }
+
+      ps = window.PPBModules.personalStatus.mount(document.getElementById("wb-slot-ps"), {
+        stateKey: "normal",
+        viewMode: currentView
+      });
+
+      co = window.PPBModules.coreOverview.mount(document.getElementById("wb-slot-overview"), {
+        mode: "warn",
+        viewMode: currentView,
+        onJumpMetrics() {
+          /* 真实跨页：从工作台 02 核心态势直达真实 02 分析洞察页 */
+          if (qa) qa.recordLastVisited({
+            id: "analytics-overview",
+            parentLabel: "分析洞察",
+            targetLabel: "总览指标体系",
+            abstractParent: "02 分析洞察",
+            abstractTarget: "主逻辑骨架总览",
+            route: "/analytics"
+          });
+          showAnalytics({ scope: "all", lens: null });
+          ai.logEvent("已从工作台「02 核心态势」无缝直达真实「02 分析洞察」页。");
+        }
+      });
+
+      tt = window.PPBModules.triggerTodo.mount(trigNode, {
+        preset: "queue",
+        viewMode: currentView,
+        isMain: true,
+        onNavigateSpoke(item) {
+          const defaultAct = (item.spokeActions && item.spokeActions[0]) || "按规则处理并记录";
+          const isOpenPos = item.typeLabel === "窗口捕捉" || item.id === "trig-p0" || item.id === "trig-p1";
+          openSpoke({
+            kind: "trigger",
+            itemId: item.id,
+            actionLabel: defaultAct,
+            title: item.targetPage || item.title,
+            sub: item.targetSub || item.quote,
+            tag: "03 触发待办 · " + item.typeLabel,
+            route: "/workbench/trigger/" + item.id,
+            barText: "正在处理触发待办：" + item.title,
+            contexts: [
+              { k: "触发类型", v: item.typeLabel },
+              { k: "当前状态与规则线", v: item.current + " " + item.rule + " " + item.gap },
+              { k: "历史参照", v: item.historyStat }
+            ],
+            canComplete: true,
+            completeLabel: defaultAct + "（保存并自动核销待办）",
+            placeholder: "记录本次调仓 / 建仓 / 核验的具体决策依据…",
+            riskAuditTarget: isOpenPos ? item.title : null,
+            recordAsLastVisited: true,
+            parentLabel: "触发待办",
+            targetLabel: item.targetPage || item.title
+          });
+        },
+        onOpenRule(item) {
+          openSpoke({
+            navKey: "form",
+            kind: "rule",
+            title: "哨兵规则配置 · " + item.title,
+            sub: "从 03 触发待办聚焦卡直达规则阈值与触发条件配置",
+            tag: "台账与规则",
+            route: "/rules/" + item.id,
+            barText: "正在查看并微调哨兵规则：" + item.title,
+            contexts: [
+              { k: "规则类型", v: item.typeLabel },
+              { k: "当前阈值与偏差", v: item.current + " " + item.rule + " " + item.gap },
+              { k: "规则提示", v: item.quote }
+            ],
+            recordAsLastVisited: true,
+            parentLabel: "规则中心",
+            targetLabel: item.title
+          });
+        },
+        onAllCleared(source) {
+          if (source === "inline") {
+            applySlotLayout("routine", true);
+            ai.setContextMode("calm");
+            ai.logEvent("全部触发待办已清零，02 核心态势恢复常态，左 7 列已交棒给「04 定期待办」。");
+          }
+        },
+        onRestoredFromZero() {
+          applySlotLayout("trigger", true);
+          ai.setContextMode("action");
+          ai.logEvent("已撤销核销：触发待办恢复至队列，03 重新接管左 7 列主舞台。");
+        },
+        onStateChange(s) {
+          if (co) co.setMode(s.hasAlert ? "warn" : "normal");
+          if (ps && s.count < prevTriggerPending) {
+            ps.bumpStreak(1);
+            if (s.count > 0) ai.logEvent("已消解 1 条触发待办（队列剩余 " + s.count + " 条），连续守纪记录已更新。");
+          }
+          prevTriggerPending = s.count;
+          syncTriggerCardSurface();
+        }
+      });
+
+      rt = window.PPBModules.routineTodo.mount(routNode, {
+        preset: "hero",
+        viewMode: currentView,
+        isMain: false,
+        onNavigateSpoke(item) {
+          openSpoke({
+            navKey: "decision",
+            kind: "routine",
+            itemId: item.id,
+            title: item.spokeTitle || item.title,
+            sub: item.spokeSub || item.desc,
+            tag: item.spokeTag || ("04 定期待办 · " + item.archetype),
+            route: "/workbench/routine/" + item.id,
+            barText: "正在执行定期待办：" + item.title,
+            contexts: item.spokeContexts || [],
+            canComplete: true,
+            completeLabel: "保存（专题页原生提交并自动打勾）",
+            placeholder: item.spokePlaceholder || "填写本期复盘结论或补录说明…",
+            recordAsLastVisited: true,
+            parentLabel: "定期待办",
+            targetLabel: item.title
+          });
+        },
+        onJumpRules() {
+          openSpoke({
+            navKey: "form",
+            kind: "rules",
+            title: "周期节拍与提醒策略配置",
+            sub: "从 04 定期待办「未来计划 ▸」弹窗底部跳转，统一管理所有例行任务频率",
+            tag: "台账与规则",
+            route: "/rules/routine-schedules",
+            barText: "正在配置定期待办的周期窗口与提醒策略",
+            contexts: [
+              { k: "周度例行", v: "3 项（每周五 / 周日开启）" },
+              { k: "月度例行", v: "3 项（每月 1 / 15 / 30 日）" },
+              { k: "季/年度例行", v: "2 项（季末 / 年末体检）" }
+            ],
+            recordAsLastVisited: true,
+            parentLabel: "规则中心",
+            targetLabel: "周期提醒策略"
+          });
+        },
+        onStateChange(s) {
+          if (ps && s.doneCount > lastDoneRoutineCount) {
+            ps.bumpStreak(1);
+            ai.logEvent("已完成 1 项定期待办（本期进度 " + s.doneCount + " / " + s.total + "），已同步反哺个人状态。");
+          } else if (s.doneCount < lastDoneRoutineCount) {
+            ai.logEvent("已还原 1 项定期待办至当前窗口清单。");
+          }
+          lastDoneRoutineCount = s.doneCount;
+        }
+      });
+
+      qa = window.PPBModules.quickAccess.mount(document.getElementById("wb-slot-quick"), {
+        preset: "normal",
+        viewMode: currentView,
+        onNavigateSubpage(item) {
+          /* 真实跨页：命中分析洞察路由时直接打开真实 02 分析洞察页对应视角 */
+          if (item.route && item.route.indexOf("/analytics") === 0) {
+            const targetScope = item.route.indexOf("strategy-a") !== -1 ? "strategy-a" : "all";
+            qa.recordLastVisited({
+              id: item.id,
+              parentLabel: item.parentLabel,
+              targetLabel: item.targetLabel,
+              abstractParent: item.abstractParent,
+              abstractTarget: item.abstractTarget,
+              route: item.route
+            });
+            showAnalytics({ scope: targetScope, lens: null, silentLog: true });
+            ai.logEvent("已通过「05 快捷入口」跨层直达真实「分析洞察 · " + (targetScope === "strategy-a" ? "策略 A" : "总览") + "」。");
+            return;
+          }
+          const isAbs = currentView === "abstract";
+          openSpoke({
+            kind: "quick",
+            qaId: item.id,
+            title: isAbs ? item.abstractTarget : item.targetLabel,
+            sub: isAbs ? ("抽象层级：" + item.abstractParent + " → " + item.abstractTarget) : item.desc,
+            tag: isAbs ? item.abstractParent : item.parentLabel,
+            route: item.route,
+            barText: (isAbs ? item.abstractParent : item.parentLabel) + " / " + (isAbs ? item.abstractTarget : item.targetLabel),
+            contexts: isAbs
+              ? [{ k: "一级模块归属", v: item.abstractParent }, { k: "直达落点", v: item.abstractTarget }, { k: "路由路径", v: item.route }]
+              : [{ k: "所属模块", v: item.parentLabel }, { k: "当前视图", v: item.targetLabel }, { k: "近 30 天访问", v: item.usage30d + " 次" }],
+            recordAsLastVisited: true,
+            parentLabel: item.parentLabel,
+            targetLabel: item.targetLabel,
+            abstractParent: item.abstractParent,
+            abstractTarget: item.abstractTarget
+          });
+        },
+        onActionSaved(name) {
+          ai.logEvent("已原地将「" + name + "」存入观察池，当前停留在工作台。");
+        }
+      });
+
+      seamSwapBtn.addEventListener("click", () => {
+        const next = wbMainOwner === "trigger" ? "routine" : "trigger";
+        applySlotLayout(next, true);
+        ai.logEvent(next === "routine" ? "手动临时换位：已将「04 定期待办」切至左 7 列主舞台。" : "手动临时换位：已将「03 触发待办」切回左 7 列主舞台。");
+      });
+
+      /* ========== 挂载 02 分析洞察全部 5 个独立模块（默认收起阶段二保等高） ========== */
+      function sceneToAnMode() {
+        if (currentScene === "warn") return "warn";
+        if (currentScene === "stale") return "stale";
+        if (currentScene === "empty") return "empty";
+        return "normal";
+      }
+
+      function syncAnBenchMeta() {
+        if (!anSpine) return;
+        const sel = anSpine.getSummary().selectedNode;
+        if (!sel) return;
+        anBenchTarget.textContent = currentView === "abstract" ? sel.nameAbs : sel.nameEx;
+        anBenchEv.textContent = "原始记录 (" + (sel.recordsCount || 0) + ") ↗";
+        anLensTabs.forEach((b) => {
+          const isRec = b.getAttribute("data-lens") === sel.recAnalysis;
+          b.setAttribute("data-rec", isRec ? "true" : "false");
+          const tag = b.querySelector(".an-bench-tab__rec");
+          if (tag) tag.hidden = !isRec;
+        });
+      }
+
+      function scopeToConfig(scopeId) {
+        if (scopeId === "strategy-a") return { spinePreset: "qual-strategy-a", defaultLens: "slice", comparePair: "rule-version" };
+        if (scopeId === "strategy-b") return { spinePreset: "process-funnel", defaultLens: "time", comparePair: "exec-mech" };
+        if (scopeId === "strategy-c") return { spinePreset: "math-overview", defaultLens: "slice", comparePair: "strategy-mech" };
+        return { spinePreset: "math-overview", defaultLens: "compare", comparePair: "exec-mech" };
+      }
+
+      function mountAnLens(lensKey, opts) {
+        if (anLensInst && typeof anLensInst.destroy === "function") {
+          anLensInst.destroy();
+          anLensInst = null;
+        }
+        anLensSlot.innerHTML = "";
+        anLens = lensKey || null;
+        anLensTabs.forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-lens") === anLens ? "true" : "false"));
+        if (anSpine) anSpine.setActiveAnalysis(anLens);
+
+        const anMode = sceneToAnMode();
+        if (anMode === "empty") {
+          anBenchWrap.hidden = true;
+          return;
+        }
+        anBenchWrap.hidden = false;
+
+        if (!anLens) {
+          anBenchIdle.hidden = false;
+          anBenchClose.hidden = true;
+          anLensSlot.hidden = true;
+          return;
+        }
+
+        anBenchIdle.hidden = true;
+        anBenchClose.hidden = false;
+        anLensSlot.hidden = false;
+
+        const cfg = scopeToConfig(anScope);
+        if (anLens === "down") {
+          const recPreset = (opts && opts.recursePreset) || (anScope === "strategy-a" ? "process-funnel" : "qual-strategy-a");
+          anLensInst = window.PPBModules.analyticsLogicSpine.mount(anLensSlot, {
+            preset: recPreset,
+            standard: anStd,
+            mode: anMode,
+            viewMode: currentView,
+            level: 2,
+            onAnalyze(mKey, childNode) {
+              if (mKey !== "down") mountAnLens(mKey, { targetName: childNode.nameEx });
+            },
+            onOpenEvidence(childNode) {
+              openSpoke({
+                navKey: "decision",
+                kind: "analytics-evidence",
+                title: "原始证据核查 · " + childNode.nameEx,
+                sub: "由「02 分析洞察 · 向下拆」携带筛选参数直达原始决策与成交记录",
+                tag: "02 分析洞察 → 原始证据",
+                route: "/decision/evidence/" + childNode.id,
+                barText: "正在核查「" + childNode.nameEx + "」对应的底层原始记录",
+                contexts: [
+                  { k: "来源视角", v: anSb.getSummary().scopeLabel },
+                  { k: "定位节点", v: childNode.nameEx },
+                  { k: "待核查条目", v: (childNode.recordsNormal || 6) + " 条原始记录" }
+                ],
+                canComplete: true,
+                completeLabel: "记录核查结论至《决策复盘》"
+              });
+            }
+          });
+        } else if (anLens === "slice") {
+          anLensInst = window.PPBModules.analyticsEntitySlice.mount(anLensSlot, {
+            view: anScope === "strategy-c" ? "quadrant" : "pareto",
+            mode: anMode,
+            viewMode: currentView,
+            onDrillEntity(ent) {
+              openSpoke({
+                navKey: "list",
+                kind: "entity-detail",
+                title: ent.nameEx + " · 对象详情档案",
+                sub: "由「02 分析洞察 · 横向切」定位离群对象下钻至 04 对象详情",
+                tag: "04 对象详情（下钻）",
+                route: "/entities/" + ent.id,
+                barText: "对象详情：" + ent.nameEx + "（" + ent.groupEx + "）",
+                contexts: [
+                  { k: "所属分组", v: ent.groupEx },
+                  { k: "区间贡献", v: ent.valStr || "—" },
+                  { k: "来源切刀", v: "02 分析洞察 · 横向切" }
+                ]
+              });
+            }
+          });
+        } else if (anLens === "time") {
+          anLensInst = window.PPBModules.analyticsTimeTrajectory.mount(anLensSlot, {
+            metric: anMode === "warn" ? "drawdown" : "return",
+            benchmarkOn: true,
+            mode: anMode,
+            viewMode: currentView,
+            onOpenEventRecord(ev) {
+              openSpoke({
+                navKey: "decision",
+                kind: "event-review",
+                title: ev.date + " · " + ev.labelEx + "（事件回放）",
+                sub: "由「02 分析洞察 · 纵向拉」时间拐点锚点直达《决策复盘》历史记录",
+                tag: "决策复盘 · 事后验证",
+                route: "/decision/event/" + ev.date,
+                barText: "正在回放历史决策事件：" + ev.date + " " + ev.labelEx,
+                contexts: [
+                  { k: "事件日期", v: ev.date },
+                  { k: "动作标签", v: ev.labelEx },
+                  { k: "事后窗口变化", v: ev.deltaEx || "详见复盘记录" }
+                ],
+                canComplete: true,
+                completeLabel: "补充事后复盘结论"
+              });
+            }
+          });
+        } else {
+          anLensInst = window.PPBModules.analyticsControlCompare.mount(anLensSlot, {
+            pair: cfg.comparePair,
+            mode: anMode,
+            viewMode: currentView,
+            onOpenRecord(rec) {
+              openSpoke({
+                navKey: "decision",
+                kind: "compare-diff",
+                title: rec.date + " · " + rec.objEx + "（分歧样本核查）",
+                sub: "由「02 分析洞察 · 对照比」定位机制净效应分歧样本，直达《决策复盘》",
+                tag: "对照比 · 分歧样本",
+                route: "/decision/compare/" + rec.date,
+                barText: "正在复核机制分歧样本：" + rec.objEx + "（净效应 " + rec.delta + "）",
+                contexts: [
+                  { k: "样本日期", v: rec.date },
+                  { k: "涉及标的", v: rec.objEx },
+                  { k: "机制净效应 Δ", v: rec.delta }
+                ],
+                canComplete: true,
+                completeLabel: "保存分歧归因结论"
+              });
+            }
+          });
+        }
+      }
+
+      anSb = window.PPBModules.analyticsScopeBar.mount(document.getElementById("an-slot-scope"), {
+        scope: anScope,
+        range: "ytd",
+        mode: sceneToAnMode(),
+        viewMode: currentView,
+        onScopeChange(scopeId, summary) {
+          anScope = scopeId;
+          const cfg = scopeToConfig(scopeId);
+          anSpine.setPreset(cfg.spinePreset);
+          syncAnBenchMeta();
+          if (anLens) mountAnLens(cfg.defaultLens);
+          ai.logEvent("分析洞察切换视角至「" + summary.scopeLabel + "」。");
+        },
+        onRangeChange(rangeId, summary) {
+          ai.logEvent("分析洞察时间周期已切换为「" + summary.rangeLabel + "」。");
+        },
+        onRetrySync() {
+          applyScene("calm");
+        }
+      });
+
+      anSpine = window.PPBModules.analyticsLogicSpine.mount(document.getElementById("an-slot-spine"), {
+        preset: "math-overview",
+        standard: anStd,
+        mode: sceneToAnMode(),
+        viewMode: currentView,
+        level: 1,
+        onStandardChange(std) {
+          anStd = std;
+          if (anLens === "down" && anLensInst && anLensInst.setStandard) anLensInst.setStandard(std);
+        },
+        onNodeSelect(node) {
+          syncAnBenchMeta();
+          if (anLens) mountAnLens(node.recAnalysis || anLens, { recursePreset: node.recursePreset });
+        },
+        onAnalyze(methodKey, node) {
+          syncAnBenchMeta();
+          mountAnLens(methodKey, { recursePreset: node.recursePreset });
+          const labels = { down: "向下拆", slice: "横向切", time: "纵向拉", compare: "对照比" };
+          ai.logEvent("分析洞察：已展开「" + node.nameEx + "」的 " + (labels[methodKey] || methodKey) + " 分析台。");
+        },
+        onOpenEvidence(node) {
+          openSpoke({
+            navKey: "decision",
+            kind: "analytics-evidence",
+            title: "原始证据核查 · " + node.nameEx,
+            sub: "由「02 分析洞察 · 主逻辑骨架」直达原始交易与复盘记录",
+            tag: "02 分析洞察 → 原始证据",
+            route: "/decision/evidence/" + node.id,
+            barText: "正在核查「" + node.nameEx + "」原始记录",
+            contexts: [
+              { k: "定位节点", v: node.nameEx },
+              { k: "当前数值", v: node.valNormal || "—" },
+              { k: "关联记录", v: (node.recordsNormal || 12) + " 条" }
+            ],
+            canComplete: true,
+            completeLabel: "保存证据核查记录"
+          });
+        },
+        onEmptyAction() {
+          openSpoke({
+            navKey: "form",
+            kind: "nav",
+            title: "台账与规则 · 录入首笔记录",
+            sub: "冷启动引导：写入首笔成交与净值后，分析洞察自动填充量化数值",
+            tag: "06 录入与配置",
+            route: "/config/first-entry",
+            barText: "冷启动引导：补录首笔业务数据",
+            canComplete: true,
+            completeLabel: "模拟录入首笔数据"
+          });
+        }
+      });
+
+      anLensTabs.forEach((b) => {
+        b.addEventListener("click", () => {
+          const key = b.getAttribute("data-lens");
+          const sel = anSpine ? anSpine.getSummary().selectedNode : null;
+          mountAnLens(anLens === key ? null : key, { recursePreset: sel && sel.recursePreset });
+        });
+      });
+
+      anBenchEv.addEventListener("click", () => {
+        const sel = anSpine ? anSpine.getSummary().selectedNode : null;
+        if (!sel) return;
+        openSpoke({
+          navKey: "decision",
+          kind: "analytics-evidence",
+          title: "原始证据核查 · " + sel.nameEx,
+          sub: "由「02 分析洞察」分析工具栏携带当前聚焦节点直达原始交易与复盘记录",
+          tag: "02 分析洞察 → 原始证据",
+          route: "/decision/evidence/" + sel.id,
+          barText: "正在核查「" + sel.nameEx + "」对应的 " + (sel.recordsCount || 0) + " 条原始记录",
+          contexts: [
+            { k: "聚焦节点", v: sel.nameEx },
+            { k: "当前数值", v: sel.valDisplay || "—" },
+            { k: "关联记录", v: (sel.recordsCount || 0) + " 条原始证据" }
+          ],
+          canComplete: true,
+          completeLabel: "保存证据核查记录"
+        });
+      });
+
+      anBenchClose.addEventListener("click", () => {
+        mountAnLens(null);
+        ai.logEvent("已收起二级分析台，页面恢复至 708px 首屏基准高度。");
+      });
+
+      /* ========== 专题页按钮交互 ========== */
+      document.getElementById("spoke-audit-btn").addEventListener("click", () => {
+        if (!spokeContext) return;
+        ai.runAgent("risk-audit", { target: spokeContext.riskAuditTarget || spokeContext.title });
+      });
+
+      document.getElementById("spoke-complete-btn").addEventListener("click", (e) => {
+        if (!spokeContext || spokeContext.completed) return;
+        spokeContext.completed = true;
+        e.target.disabled = true;
+        e.target.textContent = "✓ 已完成并归档";
+        document.getElementById("spoke-bar").className = "spoke-bar spoke-bar--done";
+        document.getElementById("spoke-back-btn").hidden = true;
+        document.getElementById("spoke-bar-sep").hidden = true;
+        document.getElementById("spoke-done-actions").hidden = false;
+
+        if (spokeContext.kind === "trigger") {
+          const noteVal = document.getElementById("spoke-note").value.trim();
+          const remain = tt.completeFromSpoke(spokeContext.itemId, spokeContext.actionLabel || "按规则处理并记录", noteVal);
+          pendingCalmToastOnReturn = remain === 0;
+          document.getElementById("spoke-bar-text").textContent = remain === 0
+            ? "✓ 已完成 · 触发待办已全部清零，返回工作台将自动交棒给定期待办"
+            : "✓ 已核销该触发待办，工作台队列已自动递补";
+          document.getElementById("spoke-return-primary").textContent = remain === 0 ? "返回工作台（体验交棒）←" : "返回工作台（剩 " + remain + " 条）←";
+        } else if (spokeContext.kind === "routine") {
+          const remain = rt.markDone(spokeContext.itemId);
+          document.getElementById("spoke-bar-text").textContent = remain === 0
+            ? "✓ 已保存 · 本期定期待办已全部完成并反哺个人状态"
+            : "✓ 已保存并自动勾选工作台定期待办";
+          document.getElementById("spoke-return-primary").textContent = remain === 0 ? "返回工作台 ←" : "返回工作台（本期剩 " + remain + " 项）←";
+        } else {
+          document.getElementById("spoke-bar-text").textContent = "✓ 已正式归档至个人投资系统，与跨页记录建立双向溯源";
+          document.getElementById("spoke-return-primary").textContent = "返回工作台 ←";
+          ai.logEvent("《" + spokeContext.title + "》已保存归档。");
+        }
+      });
+
+      document.getElementById("spoke-back-btn").addEventListener("click", () => showWorkbench(true));
+      document.getElementById("spoke-return-primary").addEventListener("click", () => showWorkbench(true));
+      document.getElementById("spoke-stay-btn").addEventListener("click", () => {
+        document.getElementById("spoke-done-actions").hidden = true;
+        document.getElementById("spoke-back-btn").hidden = false;
+        document.getElementById("spoke-bar-sep").hidden = false;
+        document.getElementById("spoke-bar-text").textContent = "已同步回系统，随时可点左侧返回";
+      });
+      document.getElementById("spoke-pin-btn").addEventListener("click", () => {
+        if (!spokeContext || !spokeContext.qaId) return;
+        qa.togglePin(spokeContext.qaId);
+        updateSpokePinButton();
+      });
+
+      /* ========== 左侧导航点击路由 ========== */
+      navBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+          const target = b.getAttribute("data-nav");
+          if (target === "workbench") {
+            showWorkbench(false);
+            return;
+          }
+          if (target === "analytics") {
+            showAnalytics({ lens: anLens });
+            return;
+          }
+          const info = NAV_SCHEMA[target];
+          const isAbs = currentView === "abstract";
+          if (info) {
+            openSpoke({
+              navKey: target,
+              kind: "nav",
+              title: isAbs ? info.titleAbstract : info.titleExample,
+              sub: isAbs ? info.subAbstract : info.subExample,
+              tag: isAbs ? info.abstract : info.example,
+              route: info.route,
+              barText: isAbs ? info.abstract : info.example,
+              contexts: isAbs ? [] : (info.contextsExample || []),
+              canComplete: target === "decision",
+              completeLabel: "保存复盘记录",
+              placeholder: "可直接填写复盘内容，或点击下方 AI 副驾生成报告后一键回写此处…"
+            });
+          }
+        });
+      });
+
+      /* ========== 顶部三组工具栏联动 ========== */
+      function applyScene(scene) {
+        currentScene = scene;
+        document.querySelectorAll("button[data-scene]").forEach((x) => {
+          x.setAttribute("aria-pressed", x.getAttribute("data-scene") === scene ? "true" : "false");
+        });
+        updateFreshnessUI();
+
+        /* 同步工作台状态 */
+        if (scene === "calm") {
+          prevTriggerPending = 0;
+          tt.loadPreset("calm");
+          co.setMode("normal");
+          rt.reset(false);
+          lastDoneRoutineCount = 1;
+          applySlotLayout("routine", wbMainOwner !== "routine");
+          ai.setContextMode("calm");
+        } else {
+          prevTriggerPending = 7;
+          tt.loadPreset("queue");
+          co.setMode("warn");
+          rt.reset(false);
+          lastDoneRoutineCount = 1;
+          applySlotLayout("trigger", wbMainOwner !== "trigger");
+          ai.setContextMode("action");
+        }
+
+        /* 同步分析洞察状态 */
+        const anMode = sceneToAnMode();
+        anSb.setMode(anMode);
+        anSpine.setMode(anMode);
+        syncAnBenchMeta();
+        mountAnLens(anLens);
+
+        const sceneLabel = { warn: "行动态（策略 B 预警）", calm: "静默态（常态稳健）", stale: "数据过期横切态", empty: "冷启动 / 无数据态" }[scene];
+        ai.logEvent("全局场景已切换至「" + sceneLabel + "」，工作台与分析洞察已同步刷新。");
+      }
+
+      function applyShell(shell) {
+        currentShell = shell;
+        document.querySelectorAll("button[data-shell]").forEach((x) => {
+          x.setAttribute("aria-pressed", x.getAttribute("data-shell") === shell ? "true" : "false");
+        });
+        const isLive = shell === "live";
+        cockpitShell.className = isLive ? "cockpit-shell cockpit-shell--live" : "cockpit-shell";
+        liveExitBtn.hidden = !isLive;
+        document.body.style.overflow = isLive ? "hidden" : "";
+      }
+
+      document.querySelectorAll("button[data-view]").forEach((b) => {
+        b.addEventListener("click", () => {
+          currentView = b.getAttribute("data-view");
+          document.querySelectorAll("button[data-view]").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+          ps.setViewMode(currentView);
+          co.setViewMode(currentView);
+          tt.setViewMode(currentView);
+          rt.setViewMode(currentView);
+          qa.setViewMode(currentView);
+          anSb.setViewMode(currentView);
+          anSpine.setViewMode(currentView);
+          syncAnBenchMeta();
+          if (anLensInst && anLensInst.setViewMode) anLensInst.setViewMode(currentView);
+          ai.setViewMode(currentView);
+          syncShellLabels();
+          renderMotto();
+        });
+      });
+
+      document.querySelectorAll("button[data-scene]").forEach((b) => {
+        b.addEventListener("click", () => applyScene(b.getAttribute("data-scene")));
+      });
+
+      document.querySelectorAll("button[data-shell]").forEach((b) => {
+        b.addEventListener("click", () => applyShell(b.getAttribute("data-shell")));
+      });
+
+      liveExitBtn.addEventListener("click", () => applyShell("framed"));
+
+      /* ========== 全局 ⌘K 跨层瞬移 ========== */
+      const cmdMask = document.getElementById("cmd-mask");
+      const cmdInput = document.getElementById("cmd-input");
+      const cmdList = document.getElementById("cmd-list");
+      const CMD_ENTRIES = [
+        { label: "前往 01 工作台", meta: "一级主页 · /workbench", run: () => showWorkbench(false) },
+        { label: "前往 02 分析洞察 · 总览", meta: "一级主页 · /analytics", run: () => showAnalytics({ scope: "all", lens: null }) },
+        { label: "前往 02 分析洞察 · 展开纵向拉走势大图", meta: "分析切刀 · 全宽折线 + 附图槽", run: () => showAnalytics({ scope: "all", lens: "time" }) },
+        { label: "前往 02 分析洞察 · 策略 A 归因", meta: "通道 A 视角 · /analytics/strategy-a", run: () => showAnalytics({ scope: "strategy-a", lens: null }) },
+        { label: "运行 AI Agent：同日多信号择优选股报告", meta: "底层 AI 副驾 · 全宽报告", run: () => ai.runAgent("multi-signal") },
+        { label: "运行 AI Agent：蓝筹样本 A 开仓风险审计", meta: "底层 AI 副驾 · 红黄绿灯风控", run: () => ai.runAgent("risk-audit", { target: "蓝筹样本 A" }) }
+      ];
+
+      function renderCmd(filter) {
+        const kw = (filter || "").trim().toLowerCase();
+        cmdList.innerHTML = "";
+        CMD_ENTRIES.filter((it) => !kw || it.label.toLowerCase().includes(kw) || it.meta.toLowerCase().includes(kw)).forEach((it) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cmd-item";
+          btn.innerHTML = "<span>" + it.label + "</span><span>" + it.meta + "</span>";
+          btn.addEventListener("click", () => { cmdMask.hidden = true; it.run(); });
+          cmdList.appendChild(btn);
+        });
+      }
+
+      function openCmd() {
+        cmdInput.value = "";
+        renderCmd("");
+        cmdMask.hidden = false;
+        window.setTimeout(() => cmdInput.focus(), 20);
+      }
+
+      document.getElementById("open-cmd-btn").addEventListener("click", openCmd);
+      cmdInput.addEventListener("input", () => renderCmd(cmdInput.value));
+      cmdMask.addEventListener("click", (e) => { if (e.target === cmdMask) cmdMask.hidden = true; });
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          openCmd();
+        } else if (e.key === "Escape") {
+          if (!cmdMask.hidden) { cmdMask.hidden = true; return; }
+          const anyModalOpen = Array.from(document.querySelectorAll('[role="dialog"]'))
+            .some((el) => el.parentElement && !el.parentElement.hidden && el.parentElement !== cmdMask);
+          if (!anyModalOpen && currentShell === "live") applyShell("framed");
+        }
+      });
+
+      /* 初始化 */
+      syncTriggerCardSurface();
+      syncAnBenchMeta();
+      mountAnLens(null);
+      updateFreshnessUI();
+
+      if (window.location.hash === "#analytics") {
+        showAnalytics({ scope: "all", lens: null, silentLog: true });
+      }
+    })();
+  </script>
+</body>
+</html>

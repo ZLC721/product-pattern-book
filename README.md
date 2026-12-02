@@ -65,6 +65,7 @@
 
 ```text
 product-pattern-book/
+├── app.html                                    # 全站三层驾驶舱统一总装（01工作台 × 02分析洞察 × 06全局AI，切页零刷新）
 ├── index.html                                  # 在线展厅首页（双击本地预览 & GitHub Pages）
 ├── tokens.css                                  # 灰阶白模 + 极克制语义视觉变量
 └── patterns/

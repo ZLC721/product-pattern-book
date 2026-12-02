@@ -298,6 +298,9 @@
       font: inherit;
       font-size: 11.5px;
       font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       cursor: pointer;
       transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
     }
@@ -311,6 +314,78 @@
       color: var(--text-primary);
       font-weight: 600;
       box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+    }
+
+    .an-bench-tab__rec {
+      font-size: 10px;
+      padding: 0 4px;
+      line-height: 15px;
+      border-radius: 3px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .an-bench-tab[data-rec="true"]:not([aria-pressed="true"]) {
+      color: var(--text-primary);
+    }
+
+    .an-bench-ev {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .an-bench-ev:hover {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+    }
+
+    .an-bench-close {
+      height: 28px;
+      padding: 0 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+
+    .an-bench-close:hover {
+      border-color: var(--gray-900);
+      color: var(--text-primary);
+    }
+
+    .an-bench-idle {
+      border: 1px dashed var(--gray-300);
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.55);
+      padding: 18px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .an-bench-idle strong {
+      color: var(--text-secondary);
+      font-weight: 600;
     }
 
     /* 原始证据下钻反馈条 */
@@ -396,6 +471,7 @@
         <strong>02 分析洞察总装（定位层 × 四类分析）</strong>
       </div>
       <div class="toolbar__group">
+        <a class="btn btn--primary" href="../../app.html#analytics">在全站驾驶舱中打开 →</a>
         <a class="btn" href="../workbench/demo.html">← 回到 01 工作台总装</a>
         <a class="btn" href="./README.md">查看定位+分析方法论</a>
         <a class="btn" href="../../index.html">返回展厅</a>
@@ -465,21 +541,28 @@
             <div id="slot-scope"></div>
             <div id="slot-spine"></div>
 
-            <!-- 阶段二：分析层（按当前节点动态挂载四类分析切刀之一） -->
+            <!-- 阶段二：分析层（默认收起保持 704px 等高，按需点击任意分析切刀向下展开） -->
             <div id="bench-wrap" style="display:flex;flex-direction:column;gap:8px;">
               <div class="an-bench-head">
                 <div class="an-bench-head__left">
                   <span>聚焦</span>
                   <strong id="bench-target">策略 B · 波段轮动</strong>
                 </div>
-                <div class="an-bench-tabs" role="group" aria-label="切换分析方法">
-                  <button type="button" class="an-bench-tab" data-lens="down" aria-pressed="false">向下拆</button>
-                  <button type="button" class="an-bench-tab" data-lens="slice" aria-pressed="false">横向切</button>
-                  <button type="button" class="an-bench-tab" data-lens="time" aria-pressed="false">纵向拉</button>
-                  <button type="button" class="an-bench-tab" data-lens="compare" aria-pressed="true">对照比</button>
+                <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div class="an-bench-tabs" role="group" aria-label="按需展开四类分析方法">
+                    <button type="button" class="an-bench-tab" data-lens="down" aria-pressed="false"><span>向下拆</span><span class="an-bench-tab__rec" hidden>优先</span></button>
+                    <button type="button" class="an-bench-tab" data-lens="slice" aria-pressed="false"><span>横向切</span><span class="an-bench-tab__rec" hidden>优先</span></button>
+                    <button type="button" class="an-bench-tab" data-lens="time" aria-pressed="false"><span>纵向拉</span><span class="an-bench-tab__rec" hidden>优先</span></button>
+                    <button type="button" class="an-bench-tab" data-lens="compare" aria-pressed="false"><span>对照比</span><span class="an-bench-tab__rec" hidden>优先</span></button>
+                  </div>
+                  <button type="button" id="bench-ev" class="an-bench-ev">原始记录 (14) ↗</button>
+                  <button type="button" id="bench-close" class="an-bench-close" hidden>收起分析 ✕</button>
                 </div>
               </div>
-              <div id="slot-lens"></div>
+              <div id="bench-idle" class="an-bench-idle">
+                <span><strong>二级分析台默认收起</strong>（保持首屏与工作台 708px 等高）· 选中上方骨架节点，点击右侧四类切刀按需展开</span>
+              </div>
+              <div id="slot-lens" hidden></div>
             </div>
 
             <div id="ev-toast" class="an-ev-toast" hidden>
@@ -530,11 +613,14 @@
       let currentScope = "all";
       let currentBenchOn = true;
       let currentStd = "subjective";
-      let currentLens = "compare"; // down | slice | time | compare
+      let currentLens = null; // null（默认收起保高度） | down | slice | time | compare
       let activeLensInst = null;
 
       const lensSlot = document.getElementById("slot-lens");
       const benchWrap = document.getElementById("bench-wrap");
+      const benchIdle = document.getElementById("bench-idle");
+      const benchEv = document.getElementById("bench-ev");
+      const benchClose = document.getElementById("bench-close");
       const benchTarget = document.getElementById("bench-target");
       const lensTabs = document.querySelectorAll(".an-bench-tab");
       const evToast = document.getElementById("ev-toast");
@@ -565,6 +651,20 @@
         freshTopText.textContent = stale ? "· 数据截至 2026-11-26（落后 3 交易日）" : "· 数据截止 2026-12-01 收盘";
       }
 
+      function syncBenchMeta() {
+        if (!spine) return;
+        const sel = spine.getSummary().selectedNode;
+        if (!sel) return;
+        benchTarget.textContent = currentView === "abstract" ? sel.nameAbs : sel.nameEx;
+        benchEv.textContent = "原始记录 (" + (sel.recordsCount || 0) + ") ↗";
+        lensTabs.forEach((b) => {
+          const isRec = b.getAttribute("data-lens") === sel.recAnalysis;
+          b.setAttribute("data-rec", isRec ? "true" : "false");
+          const tag = b.querySelector(".an-bench-tab__rec");
+          if (tag) tag.hidden = !isRec;
+        });
+      }
+
       function scopeToConfig(scopeId) {
         if (scopeId === "strategy-a") return { spinePreset: "qual-strategy-a", defaultLens: "slice", comparePair: "rule-version" };
         if (scopeId === "strategy-b") return { spinePreset: "process-funnel", defaultLens: "time", comparePair: "exec-mech" };
@@ -578,15 +678,26 @@
           activeLensInst = null;
         }
         lensSlot.innerHTML = "";
-        currentLens = lensKey;
-        lensTabs.forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-lens") === lensKey ? "true" : "false"));
-        spine.setActiveAnalysis(lensKey);
+        currentLens = lensKey || null;
+        lensTabs.forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-lens") === currentLens ? "true" : "false"));
+        spine.setActiveAnalysis(currentLens);
 
         if (currentMode === "empty") {
           benchWrap.hidden = true;
           return;
         }
         benchWrap.hidden = false;
+
+        if (!currentLens) {
+          benchIdle.hidden = false;
+          benchClose.hidden = true;
+          lensSlot.hidden = true;
+          return;
+        }
+
+        benchIdle.hidden = true;
+        benchClose.hidden = false;
+        lensSlot.hidden = false;
 
         const cfg = scopeToConfig(currentScope);
         if (lensKey === "down") {
@@ -645,8 +756,8 @@
           currentScope = scopeId;
           const cfg = scopeToConfig(scopeId);
           spine.setPreset(cfg.spinePreset);
-          benchTarget.textContent = summary.scopeLabel;
-          mountLens(cfg.defaultLens);
+          syncBenchMeta();
+          if (currentLens) mountLens(cfg.defaultLens);
           if (ai) ai.logEvent("已切换视角至「" + summary.scopeLabel + "」。");
         },
         onRangeChange(rangeId, summary) {
@@ -673,11 +784,11 @@
           }
         },
         onNodeSelect(node) {
-          benchTarget.textContent = currentView === "abstract" ? node.nameAbs : node.nameEx;
-          mountLens(node.recAnalysis || "compare", { recursePreset: node.recursePreset });
+          syncBenchMeta();
+          if (currentLens) mountLens(node.recAnalysis || currentLens, { recursePreset: node.recursePreset });
         },
         onAnalyze(methodKey, node) {
-          benchTarget.textContent = currentView === "abstract" ? node.nameAbs : node.nameEx;
+          syncBenchMeta();
           mountLens(methodKey, { recursePreset: node.recursePreset });
           if (ai) ai.logEvent("已对「" + node.nameEx + "」调用分析切刀：" + methodKey);
         },
@@ -691,8 +802,20 @@
 
       lensTabs.forEach((b) => {
         b.addEventListener("click", () => {
-          mountLens(b.getAttribute("data-lens"));
+          const target = b.getAttribute("data-lens");
+          const sel = spine ? spine.getSummary().selectedNode : null;
+          mountLens(currentLens === target ? null : target, { recursePreset: sel && sel.recursePreset });
         });
+      });
+
+      benchEv.addEventListener("click", () => {
+        const sel = spine ? spine.getSummary().selectedNode : null;
+        if (!sel) return;
+        showToast("原始证据下钻：携带「" + sel.nameEx + "」（" + (sel.recordsCount || 0) + " 条记录）筛选上下文前往 03 集合列表 / 05 决策复盘。");
+      });
+
+      benchClose.addEventListener("click", () => {
+        mountLens(null);
       });
 
       function syncModeButtons(m) {
@@ -705,6 +828,7 @@
         updateFreshnessUI();
         sb.setMode(currentMode);
         spine.setMode(currentMode);
+        syncBenchMeta();
         mountLens(currentLens);
       }
 
@@ -713,6 +837,7 @@
           currentView = b.getAttribute("data-view");
           sb.setViewMode(currentView);
           spine.setViewMode(currentView);
+          syncBenchMeta();
           if (activeLensInst && activeLensInst.setViewMode) activeLensInst.setViewMode(currentView);
           if (ai && ai.setViewMode) ai.setViewMode(currentView);
           document.querySelectorAll("button[data-view]").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
@@ -728,7 +853,8 @@
       });
 
       updateFreshnessUI();
-      mountLens("compare");
+      syncBenchMeta();
+      mountLens(null);
     })();
   </script>
 </body>
