@@ -1,0 +1,347 @@
+/* 05 对照比 · 机制控制变量镜（Control Compare）· 独立组件样式（单一事实源）
+ * 严格使用 .an-cc-* 命名空间隔离，体现 A/B Test 机制净效应对比。
+ */
+
+.an-cc {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 15px 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.an-cc[data-stale="true"] .an-cc-body {
+  opacity: 0.72;
+}
+
+.an-cc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.an-cc-head__left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.an-cc-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.an-cc-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.an-cc-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.an-cc-seg-btn {
+  height: 24px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.an-cc-seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+}
+
+/* 控制变量锁定声明条（同对象 · 同时空 · 仅变机制） */
+.an-cc-lock {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--gray-300);
+  background: var(--bg);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.an-cc-lock__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.an-cc-lock__k {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.an-cc-lock__k--var {
+  background: var(--gray-900);
+  border-color: var(--gray-900);
+  color: #ffffff;
+}
+
+.an-cc-lock__v {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+/* 双机制对照矩阵 */
+.an-cc-matrix {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.an-cc-mcard {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.an-cc-mcard[data-delta-tone="warn"] {
+  border-color: #fde68a;
+  background: var(--warn-soft);
+}
+
+.an-cc-mcard__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.an-cc-delta {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.an-cc-delta--pos {
+  border-color: var(--highlight-light);
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
+}
+
+.an-cc-delta--warn {
+  border-color: #fde68a;
+  background: #ffffff;
+  color: var(--warn);
+}
+
+.an-cc-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.an-cc-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.an-cc-side__tag {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.an-cc-side__val {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.an-cc-side__val--ctrl {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.an-cc-side__val--warn {
+  color: var(--warn);
+}
+
+/* 机制分歧原始样本（默认收起为 1 行摘要稳住首屏 704px，点击展开向下自然生长） */
+.an-cc-div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.an-cc-div__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.an-cc-div__summary {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.an-cc-div__summary strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.an-cc-div__toggle {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-300);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.an-cc-div__toggle:hover {
+  border-color: var(--gray-900);
+  background: var(--surface-subtle);
+}
+
+.an-cc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.an-cc-table th,
+.an-cc-table td {
+  text-align: left;
+  padding: 7px 10px;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.an-cc-table th {
+  border-top: none;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.an-cc-num--pos {
+  color: var(--highlight-text);
+  font-weight: 600;
+}
+
+.an-cc-num--warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.an-cc-rec-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.an-cc-rec-btn:hover {
+  border-color: var(--gray-900);
+  background: var(--surface-subtle);
+}
+
+.an-cc-empty {
+  border: 1px dashed var(--gray-300);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: 22px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+@media (max-width: 900px) {
+  .an-cc-matrix {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .an-cc-matrix {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

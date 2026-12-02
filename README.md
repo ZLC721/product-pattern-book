@@ -23,7 +23,7 @@
 | 编号 | 页面范式 | 解决的任务 | 状态 |
 | :--- | :--- | :--- | :--- |
 | 01 | **工作台** | 今天先看什么、先处理什么、去哪儿 | 已齐备 · 可总装体验 |
-| 02 | **分析洞察** | 看各业务线的健康度、趋势和变化原因 | 待建 |
+| 02 | **分析洞察** | 定位业务卡点，按四类方法缩小嫌疑至原始证据 | 已齐备 · 可总装体验 |
 | 03 | **集合列表** | 找、筛、对比、批量处理一组对象 | 待建 |
 | 04 | **对象详情** | 看清一个对象的全貌、历史和关联 | 待建 |
 | 05 | **决策工作** | 对着证据和规则做判断或拍板 | 待建 |
@@ -45,6 +45,19 @@
 | 03 | **触发待办** | 应急：4 类正交触发原型、单条聚焦 + 队列封顶、原生跳页三层防丢消解、契约重审 3 出口与明确观望 2 出口 | [spec.md](patterns/workbench/03-trigger-todo/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/03-trigger-todo/demo.html) | 已定型 v1.0 |
 | 04 | **定期待办** | 例行：3 类周期原型（补录/巡检/独立页复盘）、仅看当前窗口、未来计划 3 栏横向节拍看板、沉底划掉与静默态接棒 | [spec.md](patterns/workbench/04-routine-todo/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/04-routine-todo/demo.html) | 已定型 v1.0 |
 | 05 | **快捷入口** | 枢纽：无框双行轻轨道（~60px），2～3 级穿层直达（不重抄左侧一级栏）、唯一「上次继续」、置顶/缓补与「全部 ▸」弹窗 | [spec.md](patterns/workbench/05-quick-access/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/workbench/05-quick-access/demo.html) | 已定型 v1.0 |
+
+### 02 分析洞察（Analytics · 定位与分析方法论）
+
+- [分析洞察设计模式总纲](patterns/analytics/README.md) — 定位层（主逻辑骨架 × 三类判断标准）+ 分析层（向下拆 / 横向切 / 纵向拉 / 对照比）完整方法论与现实商业分析映射
+- **[完整分析洞察总装 Demo（01～05 联合装配）](https://zlc721.github.io/product-pattern-book/patterns/analytics/demo.html)** — 复用三层驾驶舱壳层与 `06 AI 副驾`，体验按业务线自动切换逻辑骨架与四类分析镜联动
+
+| 编号 | 模块 | 职责 | 规范文档 | 在线 Demo | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 01 | **视角与口径壳** | 定范围：通道 A 业务线二级页签（健康微点）、时间窗、基准开关、本视角逻辑命题与数据过期横切带 | [spec.md](patterns/analytics/01-scope-bar/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/analytics/01-scope-bar/demo.html) | 已定型 v1.0 |
+| 02 | **主逻辑骨架 × 三类标准** | 定位层（兼向下拆递归）：严格数学 / 定性相关 / 有序链路三形态 + 主观/历史/外部标尺 + 零小作文交棒 | [spec.md](patterns/analytics/02-logic-spine/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/analytics/02-logic-spine/demo.html) | 已定型 v1.0 |
+| 03 | **横向切 · 对象切片镜** | 对象维：对比不同对象/群体，按需切换帕累托 80/20 排行、属性分组与原生 SVG 二维张力象限 | [spec.md](patterns/analytics/03-entity-slice/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/analytics/03-entity-slice/demo.html) | 已定型 v1.0 |
+| 04 | **纵向拉 · 时间拐点镜** | 时间维（辅助）：原生 SVG 走势 + 历史标准带/红线 + 决策/改规则事件锚点与事后窗口回放 | [spec.md](patterns/analytics/04-time-trajectory/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/analytics/04-time-trajectory/demo.html) | 已定型 v1.0 |
+| 05 | **对照比 · 机制控制变量镜** | 机制维（A/B Test）：锁定同对象与同时空，只换机制（Control vs Treatment）量化净效应 Δ 与分歧样本 | [spec.md](patterns/analytics/05-control-compare/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/analytics/05-control-compare/demo.html) | 已定型 v1.0 |
 
 ---
 

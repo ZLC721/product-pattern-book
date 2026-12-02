@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>04 纵向拉 · 时间拐点与事件镜 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    .page { max-width: 1160px; margin: 0 auto; padding: var(--space-6) var(--space-5) 72px; display: flex; flex-direction: column; gap: var(--space-6); }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding-bottom: var(--space-4); border-bottom: 1px solid var(--border); }
+    .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .crumb strong { color: var(--text-primary); font-weight: 600; }
+    .intro h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+    .intro p { margin: 6px 0 0; color: var(--text-secondary); font-size: 13px; max-width: 840px; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .toolbar__group { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .toolbar__label { font-size: 12px; color: var(--text-muted); margin-right: 2px; }
+    .stage { padding: 18px; border: 1px dashed var(--gray-300); border-radius: var(--radius-lg); background: var(--bg); display: flex; flex-direction: column; gap: 12px; }
+    .stage-toast { padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--highlight-light); background: var(--highlight-soft); color: var(--highlight-text); font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a>
+        <span>/</span>
+        <span>02 分析洞察</span>
+        <span>/</span>
+        <strong>04 纵向拉 · 时间拐点与事件镜</strong>
+      </div>
+      <div class="toolbar__group">
+        <a class="btn" href="../demo.html">查看 02 分析洞察总装</a>
+        <a class="btn" href="../README.md">查看方法论</a>
+        <a class="btn" href="./spec.md">查看规范 spec.md</a>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>04 纵向拉 · 时间拐点与事件镜（Time Trajectory · 辅助验证视角）</h1>
+      <p>
+        不把折线图当主逻辑，而作为时间维度辅助验证镜：叠加历史标准带、红线与决策事件锚点（<code>E1–E3</code>），区分「单次突发冲击」与「结构性衰退」，并事后检视历史改规则或调仓动作是否起效。
+      </p>
+    </section>
+
+    <section class="toolbar">
+      <div class="toolbar__group">
+        <span class="toolbar__label">视角</span>
+        <button type="button" class="btn" data-view="example" aria-pressed="true">业务示例</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适逻辑</button>
+      </div>
+      <div class="toolbar__group">
+        <span class="toolbar__label">状态</span>
+        <button type="button" class="btn" data-mode="normal" aria-pressed="true">常态</button>
+        <button type="button" class="btn" data-mode="warn" aria-pressed="false">末段回撤预警</button>
+        <button type="button" class="btn" data-mode="stale" aria-pressed="false">数据过期</button>
+        <button type="button" class="btn" data-mode="empty" aria-pressed="false">无序列</button>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div id="tt-mount"></div>
+      <div id="toast" class="stage-toast" hidden>
+        <span id="toast-text"></span>
+        <button type="button" class="btn" id="toast-close">知道了</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="./module.js"></script>
+  <script>
+    (function () {
+      const toast = document.getElementById("toast");
+      const toastText = document.getElementById("toast-text");
+      document.getElementById("toast-close").addEventListener("click", () => { toast.hidden = true; });
+
+      const tt = window.PPBModules.analyticsTimeTrajectory.mount(document.getElementById("tt-mount"), {
+        metric: "return",
+        benchmarkOn: true,
+        mode: "normal",
+        viewMode: "example",
+        onOpenEventRecord(ev) {
+          toastText.textContent = "已跳转复盘留痕：" + ev.code + "（" + ev.date + " · " + ev.labelEx + "）→ 05 决策复盘档案。";
+          toast.hidden = false;
+        }
+      });
+
+      document.querySelectorAll("button[data-view]").forEach((b) => {
+        b.addEventListener("click", () => {
+          tt.setViewMode(b.getAttribute("data-view"));
+          document.querySelectorAll("button[data-view]").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+        });
+      });
+      document.querySelectorAll("button[data-mode]").forEach((b) => {
+        b.addEventListener("click", () => {
+          tt.setMode(b.getAttribute("data-mode"));
+          document.querySelectorAll("button[data-mode]").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

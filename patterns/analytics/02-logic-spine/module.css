@@ -1,0 +1,673 @@
+/* 02 主逻辑骨架 × 三类标准（Logic Spine）· 独立组件样式（单一事实源）
+ * 严格使用 .an-ls-* 命名空间隔离，支持一级主逻辑与二级递归向下拆复用。
+ */
+
+.an-ls {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 13px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.an-ls[data-level="2"] {
+  background: var(--bg);
+  border-style: dashed;
+  border-color: var(--gray-300);
+  padding: 13px 15px;
+}
+
+.an-ls[data-stale="true"] .an-ls-stage,
+.an-ls[data-stale="true"] .an-ls-share {
+  opacity: 0.72;
+}
+
+/* 顶部：标题 + 形态徽章 + 客观计数 + 三类标准标尺切换 */
+.an-ls-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.an-ls-head__left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.an-ls-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.an-ls-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.an-ls-chip--warn {
+  border-color: #fde68a;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.an-ls-chip--ok {
+  border-color: var(--highlight-light);
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
+}
+
+.an-ls-chip--level {
+  background: var(--gray-900);
+  border-color: var(--gray-900);
+  color: #ffffff;
+}
+
+/* 右侧：三类判断标准分段切换器 */
+.an-ls-std-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.an-ls-std-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.an-ls-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.an-ls-seg-btn {
+  height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.an-ls-seg-btn:hover {
+  color: var(--text-primary);
+}
+
+.an-ls-seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+}
+
+/* 中段：逻辑骨架舞台 */
+.an-ls-stage {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 连接符（严格数学 = / + / −；定性相关 ← / ·；有序链路 → 转化率） */
+.an-ls-conn {
+  align-self: center;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.an-ls-op {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.an-ls-op--eq {
+  background: var(--gray-900);
+  border-color: var(--gray-900);
+  color: #ffffff;
+}
+
+.an-ls-op--qual {
+  width: 26px;
+  border-style: dashed;
+  border-color: var(--gray-400);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+.an-ls-op--dot {
+  width: 14px;
+  height: 14px;
+  border: none;
+  background: transparent;
+  color: var(--gray-400);
+  font-size: 14px;
+}
+
+.an-ls-op--minus {
+  border-color: #fde68a;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.an-ls-rate {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 44px;
+}
+
+.an-ls-rate__pct {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.an-ls-rate__pct--warn {
+  border-color: #fde68a;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.an-ls-rate__arrow {
+  font-size: 12px;
+  line-height: 1;
+  color: var(--gray-400);
+}
+
+/* 结果主节点（严格数学 / 定性相关左端） */
+.an-ls-outcome {
+  flex: 0 0 210px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.an-ls-outcome[data-status="warn"] {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.an-ls-outcome[data-empty="true"] {
+  border-style: dashed;
+  border-color: var(--gray-300);
+  background: var(--bg);
+}
+
+/* 过程指标 / 阶段节点卡 */
+.an-ls-nodes {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.an-ls-node {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: left;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.an-ls[data-level="2"] .an-ls-node {
+  background: var(--surface);
+}
+
+.an-ls-node:hover {
+  border-color: var(--gray-400);
+  background: var(--surface);
+}
+
+.an-ls-node[aria-pressed="true"] {
+  border-color: var(--gray-900);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--gray-900);
+}
+
+.an-ls-node[data-status="warn"] {
+  border-color: #f59e0b;
+  background: var(--warn-soft);
+}
+
+.an-ls-node[data-status="warn"][aria-pressed="true"] {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 1px var(--warn);
+}
+
+.an-ls-node[data-empty="true"] {
+  border-style: dashed;
+  background: var(--bg);
+}
+
+/* 节点内部排版 */
+.an-ls-node__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.an-ls-tip-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.an-ls-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: 1px dashed var(--gray-300);
+  padding-bottom: 1px;
+  cursor: help;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.an-ls-tip {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 7px);
+  width: max-content;
+  max-width: 256px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--gray-900);
+  color: #ffffff;
+  font-size: 11.5px;
+  line-height: 1.45;
+  font-weight: 400;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-2px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 40;
+  white-space: normal;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+
+.an-ls-tip-anchor:hover .an-ls-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.an-ls-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.an-ls-status--ok {
+  border-color: var(--highlight-light);
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
+}
+
+.an-ls-status--warn {
+  border-color: #fde68a;
+  background: #ffffff;
+  color: var(--warn);
+}
+
+.an-ls-val-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.an-ls-val {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.an-ls-val--outcome {
+  font-size: 32px;
+  letter-spacing: -0.03em;
+}
+
+.an-ls-val--warn {
+  color: var(--warn);
+}
+
+.an-ls-val--empty {
+  color: var(--gray-400);
+}
+
+.an-ls-diff {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.an-ls-diff--ok {
+  color: var(--highlight-text);
+}
+
+.an-ls-diff--warn {
+  color: var(--warn);
+}
+
+/* 原生判断标准标尺微轨（刻度线 = 标准，圆点 = 当前落点） */
+.an-ls-gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.an-ls-gauge__track {
+  position: relative;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--gray-200);
+}
+
+.an-ls-gauge__tick {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--gray-700);
+  transform: translateX(-50%);
+}
+
+.an-ls-gauge__dot {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--surface);
+  background: var(--gray-900);
+  transform: translate(-50%, -50%);
+}
+
+.an-ls-gauge__dot--ok {
+  background: var(--highlight);
+}
+
+.an-ls-gauge__dot--warn {
+  background: var(--warn);
+}
+
+.an-ls-gauge__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.an-ls-std-tag {
+  font-size: 10px;
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  margin-right: 4px;
+}
+
+/* 仅严格数学模式展示的客观构成比例条 */
+.an-ls-share {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.an-ls-share__track {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--surface-subtle);
+}
+
+.an-ls-share__seg {
+  height: 100%;
+  background: var(--gray-400);
+}
+
+.an-ls-share__seg--ok {
+  background: var(--highlight);
+}
+
+.an-ls-share__seg--warn {
+  background: var(--warn);
+}
+
+.an-ls-share__seg--dim {
+  opacity: 0.35;
+}
+
+/* 底部确定性交棒条（零小作文：客观坐标 + 四类分析入口 + 原始记录） */
+.an-ls-handoff {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 12px;
+}
+
+.an-ls[data-level="2"] .an-ls-handoff {
+  background: var(--surface);
+}
+
+.an-ls-handoff[data-status="warn"] {
+  border-color: #fde68a;
+  background: var(--warn-soft);
+}
+
+.an-ls-handoff__fact {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.an-ls-handoff__fact strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.an-ls-handoff__actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.an-ls-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.an-ls-act:hover {
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+}
+
+.an-ls-act--rec {
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.an-ls-act--active {
+  background: var(--gray-900);
+  border-color: var(--gray-900);
+  color: #ffffff;
+}
+
+.an-ls-act--active:hover {
+  color: #ffffff;
+}
+
+.an-ls-act__badge {
+  font-size: 9.5px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+
+.an-ls-act--active .an-ls-act__badge {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.an-ls-ev-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-300);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.an-ls-ev-btn:hover {
+  border-color: var(--gray-900);
+  background: var(--surface-subtle);
+}
+
+@media (max-width: 960px) {
+  .an-ls-stage,
+  .an-ls-nodes {
+    flex-direction: column;
+  }
+
+  .an-ls-outcome {
+    flex: 1 1 auto;
+  }
+
+  .an-ls-conn {
+    align-self: flex-start;
+    flex-direction: row;
+  }
+}

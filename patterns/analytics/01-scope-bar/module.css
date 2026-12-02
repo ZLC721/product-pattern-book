@@ -1,0 +1,397 @@
+/* 01 视角与口径栏（Scope Bar）· 独立组件样式（单一事实源）
+ * 严格使用 .an-sb-* 命名空间隔离，供单模块 demo.html 与 02 分析洞察总装页共同加载。
+ * 全站页签统一规范：业务视角采用下划线页签（无正常态绿点，仅异常态亮克制琥珀点）；工具口径采用 28px 浅灰槽分段滑块。
+ */
+
+.an-sb {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 主控制行：左统一页签 + 右时间口径与自定义周期 */
+.an-sb-bar {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.an-sb-main {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 10px 14px;
+  min-height: 44px;
+  padding: 0 14px;
+  min-width: 0;
+}
+
+/* 左侧：全站统一页面级页签（Underline Tabs） */
+.an-sb-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.an-sb-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.an-sb-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+
+.an-sb-tab:hover {
+  color: var(--text-primary);
+}
+
+.an-sb-tab[aria-selected="true"] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.an-sb-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--gray-900);
+}
+
+.an-sb-tab:focus-visible {
+  outline: 2px solid var(--gray-900);
+  outline-offset: -3px;
+  border-radius: var(--radius-sm);
+}
+
+/* 仅触线预警态才显示的克制琥珀点（常态彻底无点，避免绿点歧义） */
+.an-sb-warn-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--warn);
+  flex-shrink: 0;
+}
+
+.an-sb-tab-tag {
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* 右侧：时间周期分段器 + 自定义日期浮层 */
+.an-sb-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  flex-shrink: 0;
+}
+
+.an-sb-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.an-sb-seg-btn {
+  height: 24px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.an-sb-seg-btn:hover {
+  color: var(--text-primary);
+}
+
+.an-sb-seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+}
+
+/* 自定义时间周期按钮 + 弹出面板 */
+.an-sb-custom-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.an-sb-custom-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.an-sb-custom-btn:hover {
+  border-color: var(--gray-400);
+  color: var(--text-primary);
+}
+
+.an-sb-custom-btn[aria-pressed="true"] {
+  border-color: var(--gray-900);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.an-sb-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: 268px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(24, 24, 27, 0.12);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.an-sb-popover[hidden] {
+  display: none;
+}
+
+.an-sb-pop-quick {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.an-sb-pop-chip {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.an-sb-pop-chip:hover {
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+}
+
+.an-sb-pop-inputs {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.an-sb-date {
+  width: 100%;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.an-sb-pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.an-sb-pop-btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.an-sb-pop-btn--primary {
+  border-color: var(--gray-900);
+  background: var(--gray-900);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+/* 普适设计逻辑教学视角下可选的极轻结构注记（业务视角默认隐藏） */
+.an-sb-thesis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  border-bottom-left-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.an-sb-thesis[hidden] {
+  display: none;
+}
+
+/* 横切边界态：数据过期 / 同步延迟警示带（常态 hidden） */
+.an-sb-stale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid #fde68a;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.an-sb-stale__main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.an-sb-stale__ic {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid #f59e0b;
+  background: #ffffff;
+  color: var(--warn);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.an-sb-stale__text strong {
+  font-weight: 600;
+}
+
+.an-sb-stale__ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.an-sb-retry {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--warn);
+  background: #ffffff;
+  color: var(--warn);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.an-sb-retry:hover:not(:disabled) {
+  background: var(--warn);
+  color: #ffffff;
+}
+
+.an-sb-retry:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+@media (max-width: 820px) {
+  .an-sb-main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0 12px;
+  }
+
+  .an-sb-tabs {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .an-sb-controls {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding: 8px 0;
+  }
+}

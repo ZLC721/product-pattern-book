@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>01 视角与口径栏 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    .page {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: var(--space-6) var(--space-5) 72px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      padding-bottom: var(--space-4);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .crumb strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .intro h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .intro p {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+      max-width: 820px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .toolbar__group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toolbar__label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .demo-note {
+      border: 1px dashed var(--gray-300);
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    .demo-note strong {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* 分析洞察展开型舞台骨架预览 */
+    .stage {
+      padding: 18px;
+      border: 1px dashed var(--gray-300);
+      border-radius: var(--radius-lg);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 实时上下文广播观察条（验证单一事实源向下游派发口径） */
+    .ctx-echo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .ctx-echo__kv {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ctx-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+
+    .ctx-pill--warn {
+      border-color: #fde68a;
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .ghost-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .ghost-box {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.56);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .ghost-box--hero {
+      border: 1.5px dashed var(--gray-400);
+      min-height: 196px;
+    }
+
+    .ghost-box__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+
+    .ghost-mid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .ghost-mid__left {
+      grid-column: span 8;
+    }
+
+    .ghost-mid__right {
+      grid-column: span 4;
+    }
+
+    .spec-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .spec-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .spec-box h3 {
+      margin: 0 0 4px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .spec-box p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .logic-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .logic-panel__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .logic-panel__head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .logic-panel__head span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .logic-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .logic-table th,
+    .logic-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .logic-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      background: var(--bg);
+      border-top: none;
+    }
+
+    .logic-table td:first-child {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .logic-code {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 820px) {
+      .ghost-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .ghost-mid,
+      .spec-strip {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .ghost-mid__left,
+      .ghost-mid__right {
+        grid-column: span 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a>
+        <span>/</span>
+        <span>02 分析洞察</span>
+        <span>/</span>
+        <strong>01 视角与口径栏</strong>
+      </div>
+      <div class="toolbar__group">
+        <a class="btn" href="../../../index.html">返回展厅</a>
+        <a class="btn" href="../README.md">查看页面总纲</a>
+        <a class="btn" href="./spec.md">查看规范 spec.md</a>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>01 视角与口径栏（Scope Bar · 通道 A 页签 + 全局口径总阀）</h1>
+      <p>
+        位于 <code>02 分析洞察</code> 最顶部（XS 级 ~48px），一行收敛「业务线二级页签」「时间窗口分段器」「对比基准开关」与条件显现的「数据过期警示条」。本页直接挂载 <code>./module.css</code> 与 <code>./module.js</code>，遵循 <code>PPBModules</code> 零构建单一事实源规范。
+      </p>
+    </section>
+
+    <section class="toolbar" aria-label="视角与边界态控制栏">
+      <div class="toolbar__group" role="group" aria-label="切换展示视角">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn" data-view="example" aria-pressed="true">业务示例数据</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑</button>
+      </div>
+      <div class="toolbar__group" role="group" aria-label="切换页面边界态">
+        <span class="toolbar__label">状态</span>
+        <button type="button" class="btn" data-mode="normal" aria-pressed="true">常态</button>
+        <button type="button" class="btn" data-mode="warn" aria-pressed="false">局部预警（策略 B 触线）</button>
+        <button type="button" class="btn" data-mode="stale" aria-pressed="false">数据过期（横切态）</button>
+        <button type="button" class="btn" data-mode="empty" aria-pressed="false">冷启动 / 无数据</button>
+      </div>
+    </section>
+
+    <p class="demo-note">
+      <strong>Demo 旁注（正式产品不显示）：</strong>
+      试着点击左侧页签（支持方向键 <code>←/→</code> 切换）、切换时间窗口、开关对比基准，或切到「数据过期」点「立即重试同步」。下方占位区会实时回显该模块向 <code>02/03/04</code> 广播的统一口径参数。
+    </p>
+
+    <section class="stage" aria-label="02 分析洞察页面骨架中的 01 视角与口径栏">
+      <div id="sb-mount"></div>
+
+      <div class="ctx-echo" aria-live="polite">
+        <div class="ctx-echo__kv">
+          <span>向 02/03/04 广播的当前口径：</span>
+          <span class="ctx-pill" id="echo-scope">scope=all</span>
+          <span class="ctx-pill" id="echo-range">range=ytd</span>
+          <span class="ctx-pill" id="echo-bench">benchmark=on</span>
+          <span class="ctx-pill" id="echo-state">state=normal</span>
+        </div>
+        <span id="echo-hint" style="color:var(--text-muted);">全页同口径同步刷新，无须二次点击「查询」</span>
+      </div>
+
+      <div class="ghost-box ghost-box--hero" style="min-height:132px;" aria-label="定位层 02 主逻辑骨架占位">
+        <div class="ghost-box__head">
+          <span>定位层 · 02 主逻辑骨架 × 三类判断标准（已落地）</span>
+          <span class="badge" id="ghost-chart-badge">总览 · 今年以来 · 叠加对比沪深 300</span>
+        </div>
+        <span id="ghost-kpi-1">随「总览 · 今年以来」加载严格数学 / 定性相关 / 有序链路骨架，节点自带主观/历史/外部标尺，客观亮出偏离项。</span>
+        <div class="ghost-box__head" style="font-weight:400;font-size:11.5px;">
+          <span id="ghost-chart-desc">点击任意偏离节点，即可向下方四类分析切刀交棒。</span>
+          <span><a href="../02-logic-spine/demo.html">打开 02 主逻辑骨架 Demo →</a></span>
+        </div>
+      </div>
+
+      <div class="ghost-kpi-grid" aria-label="分析层四类分析切刀占位">
+        <div class="ghost-box">
+          <div class="ghost-box__head"><span>1. 向下拆</span><span>结构维</span></div>
+          <span>递归复用 02 主逻辑骨架，再拆子公式或子链路</span>
+        </div>
+        <div class="ghost-box">
+          <div class="ghost-box__head"><span>2. 横向切</span><span>03 对象维</span></div>
+          <span id="ghost-bd-mode">帕累托排行 / 分组 / 二维象限，破除平均数谎言</span>
+        </div>
+        <div class="ghost-box">
+          <div class="ghost-box__head"><span>3. 纵向拉</span><span>04 时间维</span></div>
+          <span>时间走势 + 历史标准带 + 改规则/调仓事件锚点</span>
+        </div>
+        <div class="ghost-box">
+          <div class="ghost-box__head"><span>4. 对照比</span><span>05 机制维</span></div>
+          <span>纸面规则 vs 实盘 / 基准剥离，切清逻辑失效与执行偏离</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec-strip" aria-label="核心范式要点">
+      <div class="spec-box">
+        <h3>左导航、右口径 · 形状严格正交</h3>
+        <p>左侧通道 A 业务线采用下划线页签（切换观察对象），右侧时间窗用凹槽分段器、基准用虚线图例开关，一眼分清层级。</p>
+      </div>
+      <div class="spec-box">
+        <h3>健康微点跨页语义 100% 统一</h3>
+        <p>业务线前的 <code>•</code> 圆点与工作台 <code>02 核心态势</code> 完全同源：绿=安全、琥珀=触线预警、浅灰=待初始化，无需重复学习。</p>
+      </div>
+      <div class="spec-box">
+        <h3>横切过期态按需浮现、不占常态高度</h3>
+        <p>常态绝不堆「同步正常」绿横幅；仅同步延迟时展开克制琥珀提示带，明示截止日、保留旧数据并支持就地重试同步。</p>
+      </div>
+    </section>
+
+    <section class="logic-panel" aria-label="普适设计逻辑与业务示例对照">
+      <div class="logic-panel__head">
+        <h2>普适设计逻辑 ↔ 业务示例对照（防遗忘备忘）</h2>
+        <span>替换任意业务领域（电商 / SaaS / 运营 / 投资）时，仅替换页签与基准名，交互骨架直接复用</span>
+      </div>
+      <table class="logic-table">
+        <thead>
+          <tr>
+            <th>区域</th>
+            <th>普适设计逻辑（抽象结构）</th>
+            <th>本 Demo 业务示例</th>
+            <th>核心设计约束</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>左区页签</td>
+            <td><span class="logic-code">通道 A 二级业务线页签（下划线导航）</span></td>
+            <td>总览 / 策略 A / 策略 B / 策略 C</td>
+            <td>切页签换数据不换版式；建议封顶 5 枚，支持键盘 ←/→</td>
+          </tr>
+          <tr>
+            <td>页签微点</td>
+            <td><span class="logic-code">业务线健康态微点（•）+ 条件短签</span></td>
+            <td>策略 B 触线时原地亮琥珀点与「预警」</td>
+            <td>与工作台核心态势微点语义严格一致，非打断式提示</td>
+          </tr>
+          <tr>
+            <td>右区时间窗</td>
+            <td><span class="logic-code">全局周期分段控件（4 档固定）</span></td>
+            <td>近 1 月 / 今年以来 / 近 1 年 / 成立以来</td>
+            <td>点击即时生效，不设多余「查询」按钮，切换零高度抖动</td>
+          </tr>
+          <tr>
+            <td>右区基准开关</td>
+            <td><span class="logic-code">基准线叠加开关（附虚线图例符号）</span></td>
+            <td><code>--</code> 对比沪深 300（开 / 关）</td>
+            <td>随业务线自动匹配对应基准，悬停悬浮框解释基准口径</td>
+          </tr>
+          <tr>
+            <td>条件警示带</td>
+            <td><span class="logic-code">数据过期横切边界态（默认 hidden）</span></td>
+            <td>数据截至 11-26（落后 3 交易日）+ 重试</td>
+            <td>保留旧数字与旧图供参照，明确提示非今日结论，绝不清白板</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="./module.js"></script>
+  <script>
+    (function () {
+      const viewBtns = document.querySelectorAll("button[data-view]");
+      const modeBtns = document.querySelectorAll("button[data-mode]");
+
+      const echoScope = document.getElementById("echo-scope");
+      const echoRange = document.getElementById("echo-range");
+      const echoBench = document.getElementById("echo-bench");
+      const echoState = document.getElementById("echo-state");
+      const echoHint = document.getElementById("echo-hint");
+      const ghostKpi1 = document.getElementById("ghost-kpi-1");
+      const ghostChartBadge = document.getElementById("ghost-chart-badge");
+      const ghostChartDesc = document.getElementById("ghost-chart-desc");
+      const ghostBdMode = document.getElementById("ghost-bd-mode");
+
+      function syncEcho(s) {
+        echoScope.textContent = "scope=" + s.scope;
+        echoRange.textContent = "range=" + s.rangeLabel;
+        if (echoBench) echoBench.hidden = true;
+        echoState.textContent = "mode=" + s.mode + (s.isEmpty ? " (empty)" : "");
+        echoState.className = s.isStale || s.activeTabHealth === "warn" ? "ctx-pill ctx-pill--warn" : "ctx-pill";
+
+        if (s.isEmpty) {
+          echoHint.textContent = "冷启动/无数据态：保留逻辑骨架与标准占位 —，引导录入首笔数据";
+          ghostKpi1.textContent = "「" + s.scopeLabel + "」尚无净值记录，指标卡呈占位短横线 —";
+          ghostChartBadge.textContent = s.scopeLabel + " · 暂无历史曲线";
+          ghostChartDesc.textContent = "当前业务线尚未完成首笔记录录入，画布切换为冷启动空态，引导用户前往「06 台账录入 ↗」。";
+          ghostBdMode.textContent = "冷启动空态：给出原因与下一步引导";
+        } else if (s.isStale) {
+          echoHint.textContent = "数据过期态：保留历史数字与曲线，弱化当日结论胶囊并标示截止日期";
+          ghostKpi1.textContent = "保留截至 11-26 的「" + s.scopeLabel + " · " + s.rangeLabel + "」区间结论（标注非最新）";
+          ghostChartBadge.textContent = s.scopeLabel + " · " + s.rangeLabel + " · 截至 11-26（非最新）";
+          ghostChartDesc.textContent = "历史走势仍可悬浮查看；点击上方「立即重试同步」即可恢复常态。";
+          ghostBdMode.textContent = s.scope === "all" ? "总览态：分策略矩阵（截至 11-26）" : "单线态：" + s.scopeLabel + " 构成明细（截至 11-26）";
+        } else {
+          echoHint.textContent = "全页同口径同步刷新，无须二次点击「查询」";
+          ghostKpi1.textContent = "随「" + s.scopeLabel + " · " + s.rangeLabel + "」输出区间指标与三类判断标准对比";
+          ghostChartBadge.textContent = s.scopeLabel + " · " + s.rangeLabel;
+          ghostChartDesc.textContent = "原生 SVG 净值曲线（图例内可一键显隐基准线）+ 水下回撤防线 + 月/年收益矩阵。";
+          ghostBdMode.textContent = s.scope === "all"
+            ? "总览态：分策略权重与收益/回撤贡献矩阵"
+            : "单线态：" + s.scopeLabel + " 核心标的与因子明细表";
+        }
+      }
+
+      const sb = window.PPBModules.analyticsScopeBar.mount(document.getElementById("sb-mount"), {
+        scope: "all",
+        range: "ytd",
+        benchmarkOn: true,
+        mode: "normal",
+        viewMode: "example",
+        onRetrySync() {
+          modeBtns.forEach((x) => x.setAttribute("aria-pressed", x.getAttribute("data-mode") === "normal" ? "true" : "false"));
+        },
+        onStateChange: syncEcho
+      });
+
+      syncEcho(sb.getSummary());
+
+      viewBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+          sb.setViewMode(b.getAttribute("data-view"));
+          viewBtns.forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+        });
+      });
+
+      modeBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+          sb.setMode(b.getAttribute("data-mode"));
+          modeBtns.forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>02 分析洞察总装（定位层 × 四类分析）· Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../tokens.css" />
+  <!-- 单一事实源：直接加载 02 分析洞察全部 5 个子模块 + 跨页常驻 06 AI 副驾 -->
+  <link rel="stylesheet" href="./01-scope-bar/module.css" />
+  <link rel="stylesheet" href="./02-logic-spine/module.css" />
+  <link rel="stylesheet" href="./03-entity-slice/module.css" />
+  <link rel="stylesheet" href="./04-time-trajectory/module.css" />
+  <link rel="stylesheet" href="./05-control-compare/module.css" />
+  <link rel="stylesheet" href="../workbench/06-ai-copilot/module.css" />
+  <style>
+    .page {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: var(--space-5) var(--space-5) 80px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .crumb strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .intro h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .intro p {
+      margin: 5px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+      max-width: 980px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .toolbar__group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toolbar__label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    /* 三层驾驶舱壳层（与 01 工作台保持 100% 视觉同源） */
+    .cockpit {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .cockpit-motto {
+      position: relative;
+      text-align: center;
+      padding: 6px 8px 2px;
+    }
+
+    .cockpit-motto__meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .cockpit-motto__text {
+      margin: 2px 0 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--text-primary);
+    }
+
+    .sys-window {
+      border: 1px solid #d4d4d8;
+      border-radius: 14px;
+      background: var(--bg);
+      box-shadow: 0 10px 32px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      display: flex;
+      min-height: 704px;
+    }
+
+    .app-sidebar {
+      position: relative;
+      z-index: 10;
+      width: 204px;
+      flex: 0 0 204px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      border-radius: 13px 0 0 13px;
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .app-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .app-brand__dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .app-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .app-nav__item {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .app-nav__item:hover {
+      background: var(--surface-subtle);
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .app-nav__item[aria-current="page"] {
+      background: var(--gray-900);
+      color: #ffffff;
+    }
+
+    .app-sidebar__foot {
+      margin-top: auto;
+      padding: 10px 8px 2px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .app-sidebar__dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: var(--highlight);
+    }
+
+    .app-sidebar__dot[data-stale="true"] {
+      background: var(--warn);
+    }
+
+    .app-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-header {
+      position: relative;
+      z-index: 10;
+      height: 48px;
+      padding: 0 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      border-radius: 0 13px 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .app-header__title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .app-header__fresh {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    /* 首屏对齐工作台 704px 基线；深度展开时允许向下自然生长 */
+    .an-stage {
+      padding: 12px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    /* 分析台轻量上下文锚点栏 + 全站统一 28px 分段滑块 */
+    .an-bench-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      padding: 0 2px;
+    }
+
+    .an-bench-head__left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .an-bench-head__left strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .an-bench-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .an-bench-tab {
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 4px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .an-bench-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .an-bench-tab[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+    }
+
+    /* 原始证据下钻反馈条 */
+    .an-ev-toast {
+      padding: 9px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* 底部单一事实源装配清单 */
+    .arch-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .arch-panel h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .arch-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .arch-table th,
+    .arch-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .arch-table th {
+      border-top: none;
+      background: var(--bg);
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 900px) {
+      .sys-window {
+        flex-direction: column;
+      }
+      .app-sidebar {
+        width: 100%;
+        flex: 0 0 auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        border-radius: 13px 13px 0 0;
+      }
+      .app-header {
+        border-radius: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="crumb">
+        <a href="../../index.html">product-pattern-book</a>
+        <span>/</span>
+        <strong>02 分析洞察总装（定位层 × 四类分析）</strong>
+      </div>
+      <div class="toolbar__group">
+        <a class="btn" href="../workbench/demo.html">← 回到 01 工作台总装</a>
+        <a class="btn" href="./README.md">查看定位+分析方法论</a>
+        <a class="btn" href="../../index.html">返回展厅</a>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>02 分析洞察总装（定位层：主逻辑骨架 × 三类标准 → 分析层：向下拆 / 横向切 / 纵向拉 / 对照比）</h1>
+      <p>
+        遵循 <code>PPBModules</code> 单一事实源架构，直接挂载下方 5 个分析积木与跨页常驻 <code>06 AI 副驾</code>。切换顶部业务线页签时，不仅切换数据，还按各自真实业务逻辑自动组合对应的拆解形态与默认分析切刀；点击主逻辑骨架上任意节点，可在下方自由调用四类分析方法缩小嫌疑范围，最终直达原始证据。
+      </p>
+    </section>
+
+    <section class="toolbar" aria-label="总装视角与边界态控制">
+      <div class="toolbar__group" role="group" aria-label="展示视角">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn" data-view="example" aria-pressed="true">业务示例数据</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑</button>
+      </div>
+      <div class="toolbar__group" role="group" aria-label="页面边界态">
+        <span class="toolbar__label">全局场景</span>
+        <button type="button" class="btn" data-mode="normal" aria-pressed="true">常态</button>
+        <button type="button" class="btn" data-mode="warn" aria-pressed="false">偏离预警（策略 B 触线）</button>
+        <button type="button" class="btn" data-mode="stale" aria-pressed="false">数据过期（横切态）</button>
+        <button type="button" class="btn" data-mode="empty" aria-pressed="false">冷启动 / 无数据</button>
+      </div>
+    </section>
+
+    <div class="cockpit">
+      <!-- ① 顶层：跨页常驻投资准则 -->
+      <div class="cockpit-motto">
+        <div class="cockpit-motto__meta">2026-12-01 · 投资准则（跨全站常驻）</div>
+        <h2 class="cockpit-motto__text">慢即是快，规则之外不伸手。</h2>
+      </div>
+
+      <!-- ② 中层：个人投资系统窗口（当前位于 02 分析洞察） -->
+      <div class="sys-window">
+        <aside class="app-sidebar" aria-label="全站一级导航">
+          <div class="app-brand">
+            <span class="app-brand__dot">P</span>
+            <span>个人投资系统</span>
+          </div>
+          <nav class="app-nav">
+            <a class="app-nav__item" href="../workbench/demo.html">工作台</a>
+            <button type="button" class="app-nav__item" aria-current="page">分析洞察</button>
+            <a class="app-nav__item" href="../workbench/demo.html">观察池（待建）</a>
+            <a class="app-nav__item" href="../workbench/demo.html">决策复盘（待建）</a>
+            <a class="app-nav__item" href="../workbench/demo.html">台账与规则（待建）</a>
+          </nav>
+          <div class="app-sidebar__foot">
+            <span class="app-sidebar__dot" id="fresh-dot" data-stale="false"></span>
+            <span id="fresh-side-text">数据同步正常</span>
+          </div>
+        </aside>
+
+        <div class="app-main">
+          <header class="app-header">
+            <div class="app-header__title">
+              <span>分析洞察</span>
+              <span class="app-header__fresh" id="fresh-top-text">· 数据截止 2026-12-01 收盘</span>
+            </div>
+            <a class="btn" href="../workbench/demo.html" style="font-size:12px;">返回工作台 ↖</a>
+          </header>
+
+          <section class="an-stage" aria-label="02 分析洞察主作业面">
+            <!-- 阶段一：定位层（01 口径壳 + 02 主逻辑骨架 × 三类标准） -->
+            <div id="slot-scope"></div>
+            <div id="slot-spine"></div>
+
+            <!-- 阶段二：分析层（按当前节点动态挂载四类分析切刀之一） -->
+            <div id="bench-wrap" style="display:flex;flex-direction:column;gap:8px;">
+              <div class="an-bench-head">
+                <div class="an-bench-head__left">
+                  <span>聚焦</span>
+                  <strong id="bench-target">策略 B · 波段轮动</strong>
+                </div>
+                <div class="an-bench-tabs" role="group" aria-label="切换分析方法">
+                  <button type="button" class="an-bench-tab" data-lens="down" aria-pressed="false">向下拆</button>
+                  <button type="button" class="an-bench-tab" data-lens="slice" aria-pressed="false">横向切</button>
+                  <button type="button" class="an-bench-tab" data-lens="time" aria-pressed="false">纵向拉</button>
+                  <button type="button" class="an-bench-tab" data-lens="compare" aria-pressed="true">对照比</button>
+                </div>
+              </div>
+              <div id="slot-lens"></div>
+            </div>
+
+            <div id="ev-toast" class="an-ev-toast" hidden>
+              <span id="ev-toast-text"></span>
+              <button type="button" class="btn" id="ev-toast-close" style="font-size:11.5px;padding:3px 8px;">知道了</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ③ 底层：跨全站常驻 06 AI 副驾 Agent -->
+      <div id="slot-ai"></div>
+    </div>
+
+    <section class="arch-panel" aria-label="02 分析洞察单一事实源装配清单">
+      <h2>02 分析洞察 · 定位层 × 四类分析 单一事实源装配清单</h2>
+      <table class="arch-table">
+        <thead>
+          <tr>
+            <th>阶段 / 模块</th>
+            <th>唯一源码路径</th>
+            <th>核心职责</th>
+            <th>独立 Demo</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>定位层 · 01 视角与口径壳</td><td><code>./01-scope-bar/module.{css,js}</code></td><td>通道 A 业务线页签（健康微点）+ 时间窗 + 基准开关 + 本视角逻辑命题 + 数据过期横切带</td><td><a href="./01-scope-bar/demo.html">打开 ↗</a></td></tr>
+          <tr><td>定位层 · 02 主逻辑骨架 × 三类标准</td><td><code>./02-logic-spine/module.{css,js}</code></td><td>严格数学 / 定性相关 / 有序链路 + 主观/历史/外部三类标准标尺（同时供「向下拆」递归复用）</td><td><a href="./02-logic-spine/demo.html">打开 ↗</a></td></tr>
+          <tr><td>分析层 · 03 横向切（对象维）</td><td><code>./03-entity-slice/module.{css,js}</code></td><td>不同对象/群体间对比：帕累托 80/20 排行 / 属性分组 / 原生 SVG 二维张力象限</td><td><a href="./03-entity-slice/demo.html">打开 ↗</a></td></tr>
+          <tr><td>分析层 · 04 纵向拉（时间维）</td><td><code>./04-time-trajectory/module.{css,js}</code></td><td>原生 SVG 走势 + 历史标准带/红线 + 决策事件锚点事后回放（辅助验证视角）</td><td><a href="./04-time-trajectory/demo.html">打开 ↗</a></td></tr>
+          <tr><td>分析层 · 05 对照比（机制维）</td><td><code>./05-control-compare/module.{css,js}</code></td><td>严格 A/B Test 控制变量：锁定同对象同时空，对比 Control vs Treatment 机制净效应 Δ</td><td><a href="./05-control-compare/demo.html">打开 ↗</a></td></tr>
+          <tr><td>外环 · 06 全局 AI 副驾</td><td><code>../workbench/06-ai-copilot/module.{css,js}</code></td><td>跨页常驻；承接结构化分析上下文并输出自然语言综合研判（中层页零小作文）</td><td>全局常驻</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="./01-scope-bar/module.js"></script>
+  <script src="./02-logic-spine/module.js"></script>
+  <script src="./03-entity-slice/module.js"></script>
+  <script src="./04-time-trajectory/module.js"></script>
+  <script src="./05-control-compare/module.js"></script>
+  <script src="../workbench/06-ai-copilot/module.js"></script>
+  <script>
+    (function () {
+      let currentView = "example";
+      let currentMode = "normal";
+      let currentScope = "all";
+      let currentBenchOn = true;
+      let currentStd = "subjective";
+      let currentLens = "compare"; // down | slice | time | compare
+      let activeLensInst = null;
+
+      const lensSlot = document.getElementById("slot-lens");
+      const benchWrap = document.getElementById("bench-wrap");
+      const benchTarget = document.getElementById("bench-target");
+      const lensTabs = document.querySelectorAll(".an-bench-tab");
+      const evToast = document.getElementById("ev-toast");
+      const evToastText = document.getElementById("ev-toast-text");
+      const freshDot = document.getElementById("fresh-dot");
+      const freshSideText = document.getElementById("fresh-side-text");
+      const freshTopText = document.getElementById("fresh-top-text");
+
+      document.getElementById("ev-toast-close").addEventListener("click", () => { evToast.hidden = true; });
+
+      function showToast(msg) {
+        evToastText.textContent = msg;
+        evToast.hidden = false;
+      }
+
+      /* 底部常驻 AI 副驾 */
+      const ai = window.PPBModules.aiCopilot.mount(document.getElementById("slot-ai"), {
+        viewMode: currentView,
+        contextMode: "calm",
+        autoAgent: false,
+        activePage: { key: "analytics", label: "分析洞察", route: "/analytics" }
+      });
+
+      function updateFreshnessUI() {
+        const stale = currentMode === "stale";
+        freshDot.setAttribute("data-stale", stale ? "true" : "false");
+        freshSideText.textContent = stale ? "数据同步延迟" : "数据同步正常";
+        freshTopText.textContent = stale ? "· 数据截至 2026-11-26（落后 3 交易日）" : "· 数据截止 2026-12-01 收盘";
+      }
+
+      function scopeToConfig(scopeId) {
+        if (scopeId === "strategy-a") return { spinePreset: "qual-strategy-a", defaultLens: "slice", comparePair: "rule-version" };
+        if (scopeId === "strategy-b") return { spinePreset: "process-funnel", defaultLens: "time", comparePair: "exec-mech" };
+        if (scopeId === "strategy-c") return { spinePreset: "math-overview", defaultLens: "slice", comparePair: "strategy-mech" };
+        return { spinePreset: "math-overview", defaultLens: "compare", comparePair: "exec-mech" };
+      }
+
+      function mountLens(lensKey, opts) {
+        if (activeLensInst && typeof activeLensInst.destroy === "function") {
+          activeLensInst.destroy();
+          activeLensInst = null;
+        }
+        lensSlot.innerHTML = "";
+        currentLens = lensKey;
+        lensTabs.forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-lens") === lensKey ? "true" : "false"));
+        spine.setActiveAnalysis(lensKey);
+
+        if (currentMode === "empty") {
+          benchWrap.hidden = true;
+          return;
+        }
+        benchWrap.hidden = false;
+
+        const cfg = scopeToConfig(currentScope);
+        if (lensKey === "down") {
+          const recPreset = (opts && opts.recursePreset) || (currentScope === "strategy-a" ? "process-funnel" : "qual-strategy-a");
+          activeLensInst = window.PPBModules.analyticsLogicSpine.mount(lensSlot, {
+            preset: recPreset,
+            standard: currentStd,
+            mode: currentMode,
+            viewMode: currentView,
+            level: 2,
+            onAnalyze(mKey, childNode) {
+              if (mKey !== "down") mountLens(mKey, { targetName: childNode.nameEx });
+            },
+            onOpenEvidence(childNode) {
+              showToast("分析终点 · 原始证据下钻：「" + childNode.nameEx + "」→ 携带筛选参数前往 03 集合列表 / 05 决策复盘。");
+            }
+          });
+        } else if (lensKey === "slice") {
+          activeLensInst = window.PPBModules.analyticsEntitySlice.mount(lensSlot, {
+            view: currentScope === "strategy-c" ? "quadrant" : "pareto",
+            mode: currentMode,
+            viewMode: currentView,
+            onDrillEntity(ent) {
+              showToast("横向切下钻：打开「" + ent.nameEx + "」（" + ent.groupEx + "）04 对象详情页。");
+            }
+          });
+        } else if (lensKey === "time") {
+          activeLensInst = window.PPBModules.analyticsTimeTrajectory.mount(lensSlot, {
+            metric: currentMode === "warn" ? "drawdown" : "return",
+            benchmarkOn: currentBenchOn,
+            mode: currentMode,
+            viewMode: currentView,
+            onOpenEventRecord(ev) {
+              showToast("纵向拉事件回放：打开 " + ev.date + "「" + ev.labelEx + "」对应《决策复盘》档案。");
+            }
+          });
+        } else {
+          activeLensInst = window.PPBModules.analyticsControlCompare.mount(lensSlot, {
+            pair: cfg.comparePair,
+            mode: currentMode,
+            viewMode: currentView,
+            onOpenRecord(rec) {
+              showToast("对照比分歧核查：打开 " + rec.date + "「" + rec.objEx + "」（净效应 " + rec.delta + "）《决策复盘》记录。");
+            }
+          });
+        }
+      }
+
+      /* 01 口径壳 */
+      const sb = window.PPBModules.analyticsScopeBar.mount(document.getElementById("slot-scope"), {
+        scope: currentScope,
+        range: "ytd",
+        mode: currentMode,
+        viewMode: currentView,
+        onScopeChange(scopeId, summary) {
+          currentScope = scopeId;
+          const cfg = scopeToConfig(scopeId);
+          spine.setPreset(cfg.spinePreset);
+          benchTarget.textContent = summary.scopeLabel;
+          mountLens(cfg.defaultLens);
+          if (ai) ai.logEvent("已切换视角至「" + summary.scopeLabel + "」。");
+        },
+        onRangeChange(rangeId, summary) {
+          if (ai) ai.logEvent("时间周期已切换为「" + summary.rangeLabel + "」。");
+        },
+        onRetrySync() {
+          currentMode = "normal";
+          syncModeButtons("normal");
+          applyMode();
+        }
+      });
+
+      /* 02 主逻辑骨架 × 三类标准 */
+      const spine = window.PPBModules.analyticsLogicSpine.mount(document.getElementById("slot-spine"), {
+        preset: "math-overview",
+        standard: currentStd,
+        mode: currentMode,
+        viewMode: currentView,
+        level: 1,
+        onStandardChange(std) {
+          currentStd = std;
+          if (currentLens === "down" && activeLensInst && activeLensInst.setStandard) {
+            activeLensInst.setStandard(std);
+          }
+        },
+        onNodeSelect(node) {
+          benchTarget.textContent = currentView === "abstract" ? node.nameAbs : node.nameEx;
+          mountLens(node.recAnalysis || "compare", { recursePreset: node.recursePreset });
+        },
+        onAnalyze(methodKey, node) {
+          benchTarget.textContent = currentView === "abstract" ? node.nameAbs : node.nameEx;
+          mountLens(methodKey, { recursePreset: node.recursePreset });
+          if (ai) ai.logEvent("已对「" + node.nameEx + "」调用分析切刀：" + methodKey);
+        },
+        onOpenEvidence(node) {
+          showToast("原始证据下钻：携带「" + node.nameEx + "」筛选上下文前往 03 集合列表 / 05 决策复盘。");
+        },
+        onEmptyAction() {
+          showToast("冷启动引导：前往「06 台账与规则」录入首笔成交与净值记录。");
+        }
+      });
+
+      lensTabs.forEach((b) => {
+        b.addEventListener("click", () => {
+          mountLens(b.getAttribute("data-lens"));
+        });
+      });
+
+      function syncModeButtons(m) {
+        document.querySelectorAll("button[data-mode]").forEach((x) => {
+          x.setAttribute("aria-pressed", x.getAttribute("data-mode") === m ? "true" : "false");
+        });
+      }
+
+      function applyMode() {
+        updateFreshnessUI();
+        sb.setMode(currentMode);
+        spine.setMode(currentMode);
+        mountLens(currentLens);
+      }
+
+      document.querySelectorAll("button[data-view]").forEach((b) => {
+        b.addEventListener("click", () => {
+          currentView = b.getAttribute("data-view");
+          sb.setViewMode(currentView);
+          spine.setViewMode(currentView);
+          if (activeLensInst && activeLensInst.setViewMode) activeLensInst.setViewMode(currentView);
+          if (ai && ai.setViewMode) ai.setViewMode(currentView);
+          document.querySelectorAll("button[data-view]").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+        });
+      });
+
+      document.querySelectorAll("button[data-mode]").forEach((b) => {
+        b.addEventListener("click", () => {
+          currentMode = b.getAttribute("data-mode");
+          syncModeButtons(currentMode);
+          applyMode();
+        });
+      });
+
+      updateFreshnessUI();
+      mountLens("compare");
+    })();
+  </script>
+</body>
+</html>
