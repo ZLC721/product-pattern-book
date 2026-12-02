@@ -1197,6 +1197,7 @@
       let currentScene = "warn"; // warn | calm | stale | empty
       let currentShell = "framed"; // framed | live
       let currentRoute = "workbench"; // workbench | analytics | spoke
+      let lastPrimaryRoute = "workbench"; // 记录进入专题页前的来源主页（workbench | analytics），确保从哪来回哪去
       let spokeContext = null;
       let pendingCalmToastOnReturn = false;
 
@@ -1349,6 +1350,8 @@
         } else if (currentRoute === "analytics") {
           headerTitle.textContent = isAbs ? "02 分析洞察" : "分析洞察";
           ai.setActivePage({ key: "analytics", label: headerTitle.textContent, route: "/analytics" });
+        } else if (currentRoute === "spoke" && spokeContext) {
+          document.getElementById("spoke-back-btn").textContent = "← " + getReturnLabel(spokeContext.returnRoute);
         }
       }
 
@@ -1357,6 +1360,7 @@
         const back = spokeContext;
         spokeContext = null;
         currentRoute = "workbench";
+        lastPrimaryRoute = "workbench";
         pageWorkbench.hidden = false;
         pageAnalytics.hidden = true;
         pageSpoke.hidden = true;
@@ -1391,6 +1395,7 @@
       function showAnalytics(opts) {
         spokeContext = null;
         currentRoute = "analytics";
+        lastPrimaryRoute = "analytics";
         pageWorkbench.hidden = true;
         pageAnalytics.hidden = false;
         pageSpoke.hidden = true;
@@ -1429,13 +1434,33 @@
         pinBtn.setAttribute("aria-pressed", pinned ? "true" : "false");
       }
 
+      function getReturnLabel(route) {
+        const isAbs = currentView === "abstract";
+        if (route === "analytics") return isAbs ? "返回 02 分析洞察" : "返回分析洞察";
+        return isAbs ? "返回 01 工作台" : "返回工作台";
+      }
+
+      function returnFromSpoke() {
+        const back = spokeContext;
+        const target = (back && back.returnRoute) || lastPrimaryRoute || "workbench";
+        if (target === "analytics") {
+          showAnalytics({ silentLog: true });
+          if (back) ai.logEvent("已从「" + back.title + "」返回分析洞察，原聚焦节点与分析视图保持不变。");
+          return;
+        }
+        showWorkbench(true);
+      }
+
       function openSpoke(cfg) {
-        spokeContext = Object.assign({ completed: false }, cfg);
+        const originRoute = cfg.returnRoute || (currentRoute === "analytics" ? "analytics" : (currentRoute === "workbench" ? "workbench" : lastPrimaryRoute));
+        spokeContext = Object.assign({ completed: false, returnRoute: originRoute }, cfg);
         currentRoute = "spoke";
         if (cfg.navKey) setNavActive(cfg.navKey);
 
+        const backLabel = getReturnLabel(originRoute);
         document.getElementById("spoke-bar").className = "spoke-bar";
         document.getElementById("spoke-back-btn").hidden = false;
+        document.getElementById("spoke-back-btn").textContent = "← " + backLabel;
         document.getElementById("spoke-bar-sep").hidden = false;
         document.getElementById("spoke-done-actions").hidden = true;
         document.getElementById("spoke-bar-text").textContent = cfg.barText || cfg.title;
@@ -2055,14 +2080,15 @@
             : "✓ 已保存并自动勾选工作台定期待办";
           document.getElementById("spoke-return-primary").textContent = remain === 0 ? "返回工作台 ←" : "返回工作台（本期剩 " + remain + " 项）←";
         } else {
+          const backLabel = getReturnLabel(spokeContext.returnRoute);
           document.getElementById("spoke-bar-text").textContent = "✓ 已正式归档至个人投资系统，与跨页记录建立双向溯源";
-          document.getElementById("spoke-return-primary").textContent = "返回工作台 ←";
+          document.getElementById("spoke-return-primary").textContent = backLabel + " ←";
           ai.logEvent("《" + spokeContext.title + "》已保存归档。");
         }
       });
 
-      document.getElementById("spoke-back-btn").addEventListener("click", () => showWorkbench(true));
-      document.getElementById("spoke-return-primary").addEventListener("click", () => showWorkbench(true));
+      document.getElementById("spoke-back-btn").addEventListener("click", () => returnFromSpoke());
+      document.getElementById("spoke-return-primary").addEventListener("click", () => returnFromSpoke());
       document.getElementById("spoke-stay-btn").addEventListener("click", () => {
         document.getElementById("spoke-done-actions").hidden = true;
         document.getElementById("spoke-back-btn").hidden = false;

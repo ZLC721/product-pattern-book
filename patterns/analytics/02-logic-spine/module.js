@@ -26,12 +26,19 @@
       titleEx: "总账户年度收益构成",
       titleAbs: "主逻辑骨架（严格数学恒等型）",
       outcome: {
+        id: "total-return",
+        isOutcome: true,
         nameEx: "总账户年度收益",
         nameAbs: "最终结果 Y",
-        tipEx: "年初至今资金加权综合收益，严格等于右侧三条业务线收益贡献之和（算得平）。",
-        tipAbs: "严格数学恒等式的总产出项，与右侧各构成项精确算平。",
+        tipEx: "年初至今资金加权综合收益，严格等于右侧三条业务线收益贡献之和（点击可选中并对总账户直接展开二级分析）。",
+        tipAbs: "严格数学恒等式的总产出项，支持选中并对总指标展开二级分析。",
         valNormal: "+16.8%",
         valWarn: "+12.1%",
+        recordsNormal: 47,
+        recordsWarn: 51,
+        recAnalysis: "time",
+        canRecurse: true,
+        recursePreset: "qual-strategy-a",
         standards: {
           subjective: {
             normal: { ref: "≥ +15.0%", diff: "+1.8%", status: "ok", tick: 62, pos: 74 },
@@ -153,12 +160,19 @@
       titleEx: "策略 A · 单笔期望收益驱动拆解",
       titleAbs: "主逻辑骨架（定性相关性型）",
       outcome: {
+        id: "expected-return",
+        isOutcome: true,
         nameEx: "单笔期望收益",
         nameAbs: "核心结果 Y",
-        tipEx: "策略 A 单笔交易的平均期望回报；由右侧三个相关过程指标共同驱动（非直接相乘关系，用 ← 表达）。",
-        tipAbs: "无法写成简单算术恒等的结果指标，以 ← 连接其核心相关过程因子。",
+        tipEx: "策略 A 单笔交易的平均期望回报；由右侧三个相关过程指标共同驱动（点击可选中并对该结果指标直接展开二级分析）。",
+        tipAbs: "无法写成简单算术恒等的结果指标，支持选中并展开二级分析。",
         valNormal: "+4.6%",
         valWarn: "+3.1%",
+        recordsNormal: 24,
+        recordsWarn: 24,
+        recAnalysis: "compare",
+        canRecurse: true,
+        recursePreset: "process-funnel",
         standards: {
           subjective: {
             normal: { ref: "目标 ≥ +4.5%", diff: "+0.1%", status: "ok", tick: 62, pos: 66 },
@@ -412,17 +426,25 @@
       return currentMode === "warn" ? s.warn : s.normal;
     }
 
+    function getAllSelectable(preset) {
+      return preset.outcome ? [preset.outcome].concat(preset.nodes) : preset.nodes.slice();
+    }
+
+    function findItem(preset, id) {
+      return getAllSelectable(preset).find((x) => x.id === id) || null;
+    }
+
     function ensureSelected(preset) {
-      if (selectedId && preset.nodes.some((n) => n.id === selectedId)) return selectedId;
+      if (selectedId && findItem(preset, selectedId)) return selectedId;
       const warnNode = preset.nodes.find((n) => getNodeStd(n).status === "warn");
-      selectedId = (warnNode || preset.nodes[0]).id;
+      selectedId = (warnNode || preset.outcome || preset.nodes[0]).id;
       return selectedId;
     }
 
     function getSummary() {
       const preset = getPreset();
       const selId = ensureSelected(preset);
-      const selNode = preset.nodes.find((n) => n.id === selId) || preset.nodes[0];
+      const selNode = findItem(preset, selId) || preset.nodes[0];
       const isWarn = currentMode === "warn";
       const warnCount = currentMode === "empty"
         ? 0
@@ -435,9 +457,10 @@
         selectedNodeId: selId,
         selectedNode: selNode ? {
           id: selNode.id,
+          isOutcome: Boolean(selNode.isOutcome),
           nameEx: selNode.nameEx,
           nameAbs: selNode.nameAbs,
-          recAnalysis: selNode.recAnalysis,
+          recAnalysis: selNode.recAnalysis || "time",
           canRecurse: Boolean(selNode.canRecurse),
           recursePreset: selNode.recursePreset || null,
           recordsCount: isWarn ? selNode.recordsWarn : selNode.recordsNormal,
@@ -498,18 +521,22 @@
           ? '<span class="an-ls-chip an-ls-chip--warn">' + warnCount + " 项偏离</span>"
           : "";
 
-      /* 2. 中段骨架：结果节点（仅 math / qualitative）+ 过程节点 */
+      /* 2. 中段骨架：结果节点（仅 math / qualitative，支持选中下钻）+ 过程节点 */
       let outcomeHtml = "";
       if (preset.outcome) {
         const oStd = getNodeStd(preset.outcome);
         const oVal = isEmpty ? "—" : (isWarn ? preset.outcome.valWarn : preset.outcome.valNormal);
         const oStatus = isEmpty ? "neutral" : oStd.status;
+        const oSel = !isEmpty && preset.outcome.id === selId;
         const connHtml = preset.kind === "math"
           ? '<div class="an-ls-conn"><span class="an-ls-op an-ls-op--eq" aria-hidden="true">=</span></div>'
           : '<div class="an-ls-conn"><span class="an-ls-op an-ls-op--qual" title="定性相关驱动（非算术等式）" aria-hidden="true">←</span></div>';
 
         outcomeHtml =
-          '<div class="an-ls-outcome" data-status="' + oStatus + '" data-empty="' + (isEmpty ? "true" : "false") + '">' +
+          '<button type="button" class="an-ls-outcome" data-node="' + preset.outcome.id + '" ' +
+            'data-status="' + oStatus + '" ' +
+            'data-empty="' + (isEmpty ? "true" : "false") + '" ' +
+            'aria-pressed="' + (oSel ? "true" : "false") + '">' +
             '<div class="an-ls-node__top">' +
               '<span class="an-ls-tip-anchor">' +
                 '<span class="an-ls-name">' + (isAbs ? preset.outcome.nameAbs : preset.outcome.nameEx) + "</span>" +
@@ -523,7 +550,7 @@
               '<span class="an-ls-val an-ls-val--outcome' + (isEmpty ? " an-ls-val--empty" : (oStatus === "warn" ? " an-ls-val--warn" : "")) + '">' + oVal + "</span>" +
             "</div>" +
             renderGauge(oStd, isEmpty, stdMeta.short) +
-          "</div>" +
+          "</button>" +
           connHtml;
       }
 
@@ -583,7 +610,8 @@
         })
         .join("");
 
-      /* 3. 仅严格数学模式展示客观构成占比条 */
+      /* 3. 仅严格数学模式展示客观构成占比条（选中最左侧总结果项时全段高亮） */
+      const isOutcomeSelected = Boolean(preset.outcome && selId === preset.outcome.id);
       let shareHtml = "";
       if (preset.kind === "math") {
         const segs = isEmpty
@@ -593,7 +621,7 @@
                 const st = getNodeStd(n).status;
                 const w = isWarn ? n.shareWarn : n.shareNormal;
                 const cls = st === "ok" ? "an-ls-share__seg an-ls-share__seg--ok" : (st === "warn" ? "an-ls-share__seg an-ls-share__seg--warn" : "an-ls-share__seg");
-                return '<div class="' + cls + (n.id === selId ? "" : " an-ls-share__seg--dim") + '" style="width:' + w + '%;"></div>';
+                return '<div class="' + cls + (isOutcomeSelected || n.id === selId ? "" : " an-ls-share__seg--dim") + '" style="width:' + w + '%;"></div>';
               })
               .join("");
         shareHtml =
@@ -604,7 +632,7 @@
       }
 
       /* 4. 底部交棒条：默认在一级总装态隐藏（避免与下方唯一分析工具栏重复）；仅在冷启动空态或显式开启（单组件演示/二级下拆）时展示，且绝不复述上方卡片数值 */
-      const activeNode = preset.nodes.find((n) => n.id === selId) || preset.nodes[0];
+      const activeNode = findItem(preset, selId) || preset.nodes[0];
       const activeStd = getNodeStd(activeNode);
       const activeStatus = isEmpty ? "neutral" : activeStd.status;
       const activeRecCount = isWarn ? activeNode.recordsWarn : activeNode.recordsNormal;
@@ -688,7 +716,7 @@
         });
       });
 
-      container.querySelectorAll(".an-ls-node").forEach((btn) => {
+      container.querySelectorAll(".an-ls-node, .an-ls-outcome").forEach((btn) => {
         btn.addEventListener("click", () => {
           if (isEmpty) return;
           const nid = btn.getAttribute("data-node");
@@ -696,7 +724,7 @@
           selectedId = nid;
           activeAnalysisKey = null;
           render();
-          const nObj = getPreset().nodes.find((x) => x.id === selectedId);
+          const nObj = findItem(getPreset(), selectedId);
           if (typeof opts.onNodeSelect === "function") {
             opts.onNodeSelect(nObj, getSummary());
           }
@@ -708,7 +736,7 @@
           const mKey = btn.getAttribute("data-analyze");
           activeAnalysisKey = mKey;
           render();
-          const nObj = getPreset().nodes.find((x) => x.id === selectedId);
+          const nObj = findItem(getPreset(), selectedId);
           if (typeof opts.onAnalyze === "function") {
             opts.onAnalyze(mKey, nObj, getSummary());
           }
@@ -718,7 +746,7 @@
       const evBtn = container.querySelector('[data-role="evidence-btn"]');
       if (evBtn) {
         evBtn.addEventListener("click", () => {
-          const nObj = getPreset().nodes.find((x) => x.id === selectedId);
+          const nObj = findItem(getPreset(), selectedId);
           if (typeof opts.onOpenEvidence === "function") {
             opts.onOpenEvidence(nObj, getSummary());
           }

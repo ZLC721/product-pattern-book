@@ -227,9 +227,11 @@
   color: var(--gray-400);
 }
 
-/* 结果主节点（严格数学 / 定性相关左端） */
+/* 结果主节点（严格数学 / 定性相关左端，同样支持选中与二级分析） */
 .an-ls-outcome {
   flex: 0 0 210px;
+  text-align: left;
+  font: inherit;
   border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -239,6 +241,17 @@
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.an-ls-outcome:hover {
+  border-color: var(--gray-900);
+}
+
+.an-ls-outcome[aria-pressed="true"] {
+  border-color: var(--gray-900);
+  box-shadow: 0 0 0 1px var(--gray-900);
 }
 
 .an-ls-outcome[data-status="warn"] {
@@ -246,10 +259,16 @@
   background: var(--warn-soft);
 }
 
+.an-ls-outcome[data-status="warn"][aria-pressed="true"] {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 1px var(--warn);
+}
+
 .an-ls-outcome[data-empty="true"] {
   border-style: dashed;
   border-color: var(--gray-300);
   background: var(--bg);
+  cursor: default;
 }
 
 /* 过程指标 / 阶段节点卡 */
