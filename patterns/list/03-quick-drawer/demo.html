@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>03 快速预览抽屉 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    .page { max-width: 1120px; margin: 0 auto; padding: 20px 20px 72px; display: flex; flex-direction: column; gap: 16px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .crumb strong { color: var(--text-primary); }
+    .intro h1 { margin: 0; font-size: 19px; font-weight: 600; }
+    .intro p { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); max-width: 840px; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .toolbar__group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .stage-box { position: relative; height: 590px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: 16px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+    .fake-row { padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg); cursor: pointer; display: flex; justify-content: space-between; font-size: 13px; max-width: 520px; }
+    .fake-row[data-active="true"] { border-color: var(--gray-900); background: var(--surface); font-weight: 600; }
+    .echo { padding: 10px 14px; border-radius: var(--radius-md); border: 1px dashed var(--gray-300); background: var(--surface); font-size: 12px; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a><span>/</span>
+        <a href="../demo.html">03 集合列表模式展厅</a><span>/</span>
+        <strong>03 快速预览抽屉</strong>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a class="btn" href="./spec.md">查看规范</a>
+        <a class="btn" href="../demo.html">进入 03 总装 ↗</a>
+      </div>
+    </div>
+
+    <div class="intro">
+      <h1>03 快速预览抽屉（Quick Drawer）</h1>
+      <p>留在列表上下文内无打断连续翻阅：支持 ↑/↓ 连翻、原地微调买点线与笔记；A 类策展型底部弱化区提供「移出观察池（内联二次确认）」；C 类派生只读型则禁止删改核心金额，仅支持追加复盘备注与纠错红冲。</p>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar__group">
+        <button type="button" class="btn btn--primary" data-cm="curated">A 策展型（可改/可软移出）</button>
+        <button type="button" class="btn" data-cm="ledger">C 派生只读型（禁删/可红冲）</button>
+      </div>
+      <div class="toolbar__group">
+        <button type="button" class="btn btn--primary" data-vm="example">业务示例数据</button>
+        <button type="button" class="btn" data-vm="abstract">普适设计逻辑</button>
+        <button type="button" class="btn" id="btn-open">打开右侧抽屉</button>
+      </div>
+    </div>
+
+    <div class="stage-box" id="stage">
+      <div style="font-size:12px;color:var(--text-muted);">点击任意示例行打开抽屉，可用键盘 ↑ / ↓ 连翻：</div>
+      <div id="fake-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+
+    <div class="echo" id="echo">抽屉已就绪，试试底部的安全移出内联确认，或切至 C 类派生只读型查看权限差异。</div>
+  </main>
+
+  <script src="../02-collection-stage/module.js"></script>
+  <script src="./module.js"></script>
+  <script>
+    (function () {
+      const LCS = window.PPBModules.listCollectionStage;
+      const curated = LCS.createDefaultItems().slice(0, 4);
+      const ledger = LCS.createLedgerItems().slice(0, 4);
+      let mode = "curated";
+      let items = curated;
+      let idx = 0;
+      const listEl = document.getElementById("fake-list");
+      const echo = document.getElementById("echo");
+
+      function renderFake() {
+        listEl.innerHTML = items.map((it, i) =>
+          '<div class="fake-row" data-i="' + i + '" data-active="' + (i === idx && qd.isOpen() ? "true" : "false") + '">' +
+            "<span>" + it.nameEx + " · " + (mode === "ledger" ? it.ledgerNo : it.code) + "</span>" +
+            '<span class="num">' + (mode === "ledger" ? it.date : "买点 " + it.triggerPrice.toFixed(2)) + "</span>" +
+          "</div>"
+        ).join("");
+        listEl.querySelectorAll(".fake-row").forEach((el) => {
+          el.addEventListener("click", () => {
+            idx = Number(el.getAttribute("data-i"));
+            qd.open(items[idx], idx, items.length);
+            renderFake();
+          });
+        });
+      }
+
+      const qd = window.PPBModules.listQuickDrawer.mount(document.getElementById("stage"), {
+        collectionMode: "curated",
+        onNavigate(delta) {
+          const next = idx + delta;
+          if (next < 0 || next >= items.length) return;
+          idx = next;
+          qd.open(items[idx], idx, items.length);
+          renderFake();
+        },
+        onClose() { renderFake(); },
+        onUpdateStage(id, st) {
+          const it = items.find((x) => x.id === id);
+          if (it) { it.stage = st; qd.open(it, idx, items.length); renderFake(); echo.textContent = "原地更新阶段 → " + st; }
+        },
+        onUpdateTrigger(id, val) {
+          const it = items.find((x) => x.id === id);
+          if (it) {
+            it.triggerPrice = val;
+            LCS.recalcItem(it);
+            qd.open(it, idx, items.length);
+            renderFake();
+            echo.textContent = "原地更新目标买点 → " + val.toFixed(2) + "（新距买点 " + it.gapPct + "%）";
+          }
+        },
+        onAddNote(id, txt) {
+          const it = items.find((x) => x.id === id);
+          if (it) { it.notes.unshift({ date: "12-03", text: txt }); qd.open(it, idx, items.length); echo.textContent = "已追加记录：" + txt; }
+        },
+        onRemove(it) {
+          echo.textContent = "已通过内联二次确认软移出「" + it.nameEx + "」（在总装页中会弹出 5 秒撤销条）。";
+        },
+        onCorrectLedger(it) {
+          echo.textContent = "已对流水 " + it.ledgerNo + " 发起纠错红冲留痕（严禁物理删行）。";
+        },
+        onOpenDetail(it) { echo.textContent = "跳转 04 对象详情：「" + it.nameEx + "」（返回时保活现场）"; },
+        onOpenDecision(it) { echo.textContent = "跳转 05 决策工作：「" + it.nameEx + "」买入核对单"; }
+      });
+
+      qd.open(items[0], 0, items.length);
+      renderFake();
+
+      document.getElementById("btn-open").addEventListener("click", () => {
+        qd.open(items[idx], idx, items.length);
+        renderFake();
+      });
+
+      document.querySelectorAll("[data-cm]").forEach((b) => {
+        b.addEventListener("click", () => {
+          mode = b.getAttribute("data-cm");
+          items = mode === "ledger" ? ledger : curated;
+          idx = 0;
+          qd.setCollectionMode(mode);
+          qd.open(items[0], 0, items.length);
+          renderFake();
+          document.querySelectorAll("[data-cm]").forEach((x) => { x.className = x === b ? "btn btn--primary" : "btn"; });
+        });
+      });
+
+      document.querySelectorAll("[data-vm]").forEach((b) => {
+        b.addEventListener("click", () => {
+          qd.setViewMode(b.getAttribute("data-vm"));
+          document.querySelectorAll("[data-vm]").forEach((x) => { x.className = x === b ? "btn btn--primary" : "btn"; });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

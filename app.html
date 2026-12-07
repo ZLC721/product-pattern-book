@@ -16,6 +16,9 @@
   <link rel="stylesheet" href="./patterns/analytics/03-entity-slice/module.css" />
   <link rel="stylesheet" href="./patterns/analytics/04-time-trajectory/module.css" />
   <link rel="stylesheet" href="./patterns/analytics/05-control-compare/module.css" />
+  <link rel="stylesheet" href="./patterns/list/01-view-bar/module.css" />
+  <link rel="stylesheet" href="./patterns/list/02-collection-stage/module.css" />
+  <link rel="stylesheet" href="./patterns/list/03-quick-drawer/module.css" />
   <link rel="stylesheet" href="./patterns/workbench/06-ai-copilot/module.css" />
   <style>
     .page {
@@ -515,6 +518,158 @@
       min-height: 628px;
     }
 
+    /* ========== 页面 03：集合列表（观察池 · 628px / 708px 等高基线） ========== */
+    .ls-view {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 628px;
+    }
+
+    .ls-undo-bar {
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--gray-900);
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .ls-undo-bar[hidden] { display: none; }
+
+    .ls-undo-btn {
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .ls-undo-btn:hover { background: rgba(255, 255, 255, 0.25); }
+
+    .ls-modal-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background: rgba(24, 24, 27, 0.34);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .ls-modal-mask[hidden] { display: none; }
+
+    .ls-modal {
+      width: 470px;
+      max-width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.18);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ls-modal__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ls-modal__head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+
+    .ls-cand-search {
+      width: 100%;
+      height: 33px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font: inherit;
+      font-size: 12.5px;
+    }
+
+    .ls-cand-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    .ls-cand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      cursor: pointer;
+    }
+
+    .ls-cand-row:hover:not([data-exists="true"]) {
+      border-color: var(--gray-900);
+      background: var(--surface);
+    }
+
+    .ls-cand-row[data-exists="true"] { opacity: 0.55; cursor: not-allowed; }
+
+    .ls-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .ls-form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .ls-form-field--full { grid-column: 1 / -1; }
+
+    .ls-form-field input,
+    .ls-form-field select {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 12.5px;
+    }
+
+    .ls-modal__foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .app-main {
+      position: relative;
+      overflow: hidden;
+    }
+
     .an-bench-wrap {
       display: flex;
       flex-direction: column;
@@ -940,19 +1095,20 @@
       <div class="crumb">
         <a href="./index.html">product-pattern-book</a>
         <span>/</span>
-        <strong>全站三层驾驶舱总装（01 工作台 × 02 分析洞察 × 06 全局 AI Agent）</strong>
+        <strong>全站三层驾驶舱总装（01 工作台 × 02 分析洞察 × 03 集合列表 × 06 全局 AI Agent）</strong>
       </div>
       <div class="toolbar__group">
         <a class="btn" href="./index.html">返回展厅首页</a>
         <a class="btn" href="./patterns/workbench/demo.html">01 工作台专项页</a>
         <a class="btn" href="./patterns/analytics/demo.html">02 分析洞察专项页</a>
+        <a class="btn" href="./patterns/list/demo.html">03 集合列表专项页</a>
       </div>
     </header>
 
     <section class="intro">
-      <h1>个人决策驾驶舱 · 全站统一总装（切页零刷新 · 11 块单一事实源积木合体）</h1>
+      <h1>个人决策驾驶舱 · 全站统一总装（切页零刷新 · 14 块单一事实源积木合体）</h1>
       <p>
-        顶层投资准则、中层独立「个人投资系统」窗口（左栏 + 顶栏 + 六类业务页面）与底层全局实时纪要 &amp; AI Agent <strong>全局只挂载一次</strong>。在左侧导航或工作台入口间无缝切换 <strong>01 工作台</strong> 与 <strong>02 分析洞察</strong>（阶段二分析默认收起，与工作台 708px 等高零跳动），跨页记录持续沉淀至底部实时纪要与 AI Agent。
+        顶层投资准则、中层独立「个人投资系统」窗口（左栏 + 顶栏 + 六类业务页面）与底层全局实时纪要 &amp; AI Agent <strong>全局只挂载一次</strong>。在左侧导航或工作台入口间无缝切换 <strong>01 工作台</strong>、<strong>02 分析洞察</strong> 与 <strong>03 集合列表（观察池）</strong>（三页首屏严格 708px 等高零跳动），跨页记录持续沉淀至底部实时纪要与 AI Agent。
       </p>
     </section>
 
@@ -1015,7 +1171,6 @@
                   <svg class="app-nav__ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.2" cy="4.2" r="0.8" fill="currentColor"/><path d="M6 4.2h7.5"/><circle cx="3.2" cy="8" r="0.8" fill="currentColor"/><path d="M6 8h7.5"/><circle cx="3.2" cy="11.8" r="0.8" fill="currentColor"/><path d="M6 11.8h7.5"/></svg>
                   <span data-nav-label>观察池</span>
                 </span>
-                <span class="app-nav__tag">待建</span>
               </button>
               <button type="button" class="app-nav__item" data-nav="decision">
                 <span class="app-nav__left">
@@ -1038,7 +1193,7 @@
             </div>
           </aside>
 
-          <div class="app-main">
+          <div class="app-main" id="app-main-host">
             <header class="app-header">
               <div class="app-header__left">
                 <strong id="header-page-title">工作台</strong>
@@ -1093,6 +1248,19 @@
                   </div>
                   <div id="an-slot-lens" hidden></div>
                 </div>
+              </section>
+
+              <!-- 页面 03：真实集合列表（观察池 · 视图栏 × 多视图舞台 × 右侧快速预览抽屉） -->
+              <section id="page-list" class="ls-view" aria-label="03 集合列表" hidden>
+                <div id="ls-slot-viewbar"></div>
+                <div id="ls-undo-bar" class="ls-undo-bar" hidden>
+                  <span id="ls-undo-text"></span>
+                  <div style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0;">
+                    <button type="button" id="ls-undo-btn" class="ls-undo-btn">撤销</button>
+                    <button type="button" id="ls-undo-close" class="ls-undo-btn" style="opacity:0.75;">关闭</button>
+                  </div>
+                </div>
+                <div id="ls-slot-stage" style="display:flex;flex-direction:column;flex:1 1 auto;"></div>
               </section>
 
               <!-- 专题页 / 待建二级页统一回流视图（等高 628px） -->
@@ -1161,11 +1329,51 @@
           <tr><td>外环 · 顶层准则 &amp; 底层 AI Agent</td><td><strong>已接入（全局常驻）</strong></td><td><code>.cockpit-motto</code> + <code>06-ai-copilot</code></td><td>切页不刷新；连续记录跨页纪要；报告一键回写《决策复盘》</td></tr>
           <tr><td>01 工作台</td><td><strong>已接入（全功能）</strong></td><td><code>01 状态</code> / <code>02 态势</code> / <code>03 触发</code> / <code>04 定期</code> / <code>05 快捷</code></td><td>点 02「进入指标体系页 ↗」与 05「策略 A 归因」直接切至真实 02 分析洞察</td></tr>
           <tr><td>02 分析洞察</td><td><strong>已接入（全功能）</strong></td><td><code>01 口径壳</code> / <code>02 逻辑骨架</code> / <code>03 横向切</code> / <code>04 纵向拉</code> / <code>05 对照比</code></td><td>默认收起二级分析保 708px 等高；纵向拉全宽自适应 + 加高附图槽；证据直跳复盘</td></tr>
-          <tr><td>03 观察池 / 05 决策复盘 / 06 台账规则</td><td>轻占位联调中</td><td>统一等高专题回流视图</td><td>后续按单一事实源逐一替换为真实页面模块</td></tr>
+          <tr><td>03 集合列表（观察池）</td><td><strong>已接入（全功能）</strong></td><td><code>01 视图筛选栏</code> / <code>02 多视图舞台</code> / <code>03 快速预览抽屉</code></td><td>表格/看板/卡片/时间轴 4 视图 + 宽表首列冻结；两步搜选入池；软移出 5 秒撤销；详情返回保活现场；勾选多只唤醒 AI 择优</td></tr>
+          <tr><td>05 决策复盘 / 06 台账规则</td><td>轻占位联调中</td><td>统一等高专题回流视图</td><td>后续按单一事实源逐一替换为真实页面模块</td></tr>
         </tbody>
       </table>
     </section>
   </main>
+
+  <!-- 03 集合列表 · 两步「搜索选标 → 设规则线 → 入池」弹窗 -->
+  <div id="ls-add-modal" class="ls-modal-mask" hidden>
+    <div class="ls-modal" role="dialog" aria-label="搜索并加入观察池">
+      <div class="ls-modal__head">
+        <h3>加入观察池（两步搜选入池）</h3>
+        <button type="button" class="btn" id="ls-add-x" style="padding:2px 8px;">✕</button>
+      </div>
+      <div id="ls-add-s1" style="display:flex;flex-direction:column;gap:8px;">
+        <input type="text" class="ls-cand-search" id="ls-cand-search" placeholder="搜索标的库名称、代码或行业（已在池中自动防重复）…" />
+        <div class="ls-cand-list" id="ls-cand-list"></div>
+      </div>
+      <form id="ls-add-s2" style="display:none;flex-direction:column;gap:10px;">
+        <div id="ls-picked-info" style="padding:8px 10px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg);font-size:12px;"></div>
+        <div class="ls-form-grid">
+          <label class="ls-form-field">
+            <span>所属策略</span>
+            <select id="ls-f-strategy">
+              <option value="策略 A · 核心趋势">策略 A · 核心趋势</option>
+              <option value="策略 B · 波段轮动">策略 B · 波段轮动</option>
+              <option value="策略 C · 红利压舱">策略 C · 红利压舱</option>
+            </select>
+          </label>
+          <label class="ls-form-field">
+            <span>目标买点线</span>
+            <input type="number" step="0.01" id="ls-f-trigger" required />
+          </label>
+          <label class="ls-form-field ls-form-field--full">
+            <span>核心关注理由</span>
+            <input type="text" id="ls-f-thesis" required />
+          </label>
+        </div>
+        <div class="ls-modal__foot">
+          <button type="button" class="btn" id="ls-add-prev">← 重选标的</button>
+          <button type="submit" class="btn btn--primary">确认加入观察池</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- 全局 ⌘K 速查弹窗 -->
   <div id="cmd-mask" class="cmd-mask" hidden>
@@ -1186,6 +1394,9 @@
   <script src="./patterns/analytics/03-entity-slice/module.js"></script>
   <script src="./patterns/analytics/04-time-trajectory/module.js"></script>
   <script src="./patterns/analytics/05-control-compare/module.js"></script>
+  <script src="./patterns/list/01-view-bar/module.js"></script>
+  <script src="./patterns/list/02-collection-stage/module.js"></script>
+  <script src="./patterns/list/03-quick-drawer/module.js"></script>
   <script src="./patterns/workbench/06-ai-copilot/module.js"></script>
 
   <script>
@@ -1199,6 +1410,7 @@
 
       const pageWorkbench = document.getElementById("page-workbench");
       const pageAnalytics = document.getElementById("page-analytics");
+      const pageList = document.getElementById("page-list");
       const pageSpoke = document.getElementById("page-spoke");
 
       const trigNode = document.getElementById("wb-node-trigger");
@@ -1375,12 +1587,15 @@
         } else if (currentRoute === "analytics") {
           headerTitle.textContent = isAbs ? "02 分析洞察" : "分析洞察";
           ai.setActivePage({ key: "analytics", label: headerTitle.textContent, route: "/analytics" });
+        } else if (currentRoute === "list") {
+          headerTitle.textContent = isAbs ? "03 集合列表" : "观察池";
+          ai.setActivePage({ key: "list", label: headerTitle.textContent, route: "/lists/watchlist" });
         } else if (currentRoute === "spoke" && spokeContext) {
           document.getElementById("spoke-back-btn").textContent = "← " + getReturnLabel(spokeContext.returnRoute);
         }
       }
 
-      /* ========== 中层三态主页面路由（workbench / analytics / spoke） ========== */
+      /* ========== 中层四态主页面路由（workbench / analytics / list / spoke） ========== */
       function showWorkbench(fromBack) {
         const back = spokeContext;
         spokeContext = null;
@@ -1388,6 +1603,8 @@
         lastPrimaryRoute = "workbench";
         pageWorkbench.hidden = false;
         pageAnalytics.hidden = true;
+        pageList.hidden = true;
+        if (lsQd) lsQd.close();
         pageSpoke.hidden = true;
         setNavActive("workbench");
 
@@ -1423,6 +1640,8 @@
         lastPrimaryRoute = "analytics";
         pageWorkbench.hidden = true;
         pageAnalytics.hidden = false;
+        pageList.hidden = true;
+        if (lsQd) lsQd.close();
         pageSpoke.hidden = true;
         setNavActive("analytics");
 
@@ -1445,6 +1664,33 @@
         }
       }
 
+      function showList(opts) {
+        spokeContext = null;
+        currentRoute = "list";
+        lastPrimaryRoute = "list";
+        pageWorkbench.hidden = true;
+        pageAnalytics.hidden = true;
+        pageList.hidden = false;
+        pageSpoke.hidden = true;
+        setNavActive("list");
+
+        const title = currentView === "abstract" ? "03 集合列表" : "观察池";
+        headerTitle.textContent = title;
+        ai.setActivePage({ key: "list", label: title, route: "/lists/watchlist" });
+
+        if (opts && opts.preset && lsVb) {
+          lsVb.setPreset(opts.preset);
+        }
+        if (opts && opts.view && lsVb && lsCs) {
+          lsVb.setView(opts.view);
+          lsCs.setView(opts.view);
+        }
+        syncListAll();
+        if (!opts || !opts.silentLog) {
+          ai.logEvent("已切至「" + title + "」——点任意行右侧滑出抽屉连翻，勾选多只可交由下方 AI 副驾横向择优。");
+        }
+      }
+
       function updateSpokePinButton() {
         const pinBtn = document.getElementById("spoke-pin-btn");
         if (!spokeContext || !spokeContext.qaId || !qa.canPin(spokeContext.qaId)) {
@@ -1462,6 +1708,7 @@
       function getReturnLabel(route) {
         const isAbs = currentView === "abstract";
         if (route === "analytics") return isAbs ? "返回 02 分析洞察" : "返回分析洞察";
+        if (route === "list") return isAbs ? "返回 03 集合列表" : "返回观察池";
         return isAbs ? "返回 01 工作台" : "返回工作台";
       }
 
@@ -1473,11 +1720,25 @@
           if (back) ai.logEvent("已从「" + back.title + "」返回分析洞察，原聚焦节点与分析视图保持不变。");
           return;
         }
+        if (target === "list") {
+          showList({ silentLog: true });
+          if (lsReturnSnapshot) {
+            lsActiveId = lsReturnSnapshot.activeId;
+            if (lsCs) {
+              lsCs.setActiveId(lsActiveId);
+              const pos = lsReturnSnapshot.scroll;
+              requestAnimationFrame(() => lsCs.setScrollPos(pos));
+            }
+            lsReturnSnapshot = null;
+          }
+          if (back) ai.logEvent("已从「" + back.title + "」返回观察池，筛选、视图、滚动位置与上次阅读行高亮均已保活。");
+          return;
+        }
         showWorkbench(true);
       }
 
       function openSpoke(cfg) {
-        const originRoute = cfg.returnRoute || (currentRoute === "analytics" ? "analytics" : (currentRoute === "workbench" ? "workbench" : lastPrimaryRoute));
+        const originRoute = cfg.returnRoute || (currentRoute === "analytics" ? "analytics" : (currentRoute === "list" ? "list" : (currentRoute === "workbench" ? "workbench" : lastPrimaryRoute)));
         spokeContext = Object.assign({ completed: false, returnRoute: originRoute }, cfg);
         currentRoute = "spoke";
         if (cfg.navKey) setNavActive(cfg.navKey);
@@ -1521,6 +1782,8 @@
 
         pageWorkbench.hidden = true;
         pageAnalytics.hidden = true;
+        pageList.hidden = true;
+        if (lsQd) lsQd.close();
         pageSpoke.hidden = false;
 
         ai.setActivePage({ key: cfg.kind || "spoke", label: cfg.title, route: cfg.route || "/page" });
@@ -2222,6 +2485,373 @@
         ai.logEvent("已收起二级分析台，页面恢复至 708px 首屏基准高度。");
       });
 
+      /* ========== 挂载 03 集合列表（观察池：视图栏 × 多视图舞台 × 右侧快速预览抽屉） ========== */
+      const LCS = window.PPBModules.listCollectionStage;
+      let lsItems = LCS.createDefaultItems();
+      let lsActiveId = null;
+      let lsReturnSnapshot = null;
+      let lsUndoPayload = null;
+      let lsUndoTimer = null;
+      let lsVb = null;
+      let lsCs = null;
+      let lsQd = null;
+
+      const lsUndoBar = document.getElementById("ls-undo-bar");
+      const lsUndoText = document.getElementById("ls-undo-text");
+      const lsUndoBtn = document.getElementById("ls-undo-btn");
+      document.getElementById("ls-undo-close").addEventListener("click", hideLsUndo);
+
+      function hideLsUndo() {
+        lsUndoBar.hidden = true;
+        if (lsUndoTimer) { clearInterval(lsUndoTimer); lsUndoTimer = null; }
+      }
+
+      function showLsUndo(removedEntries, label) {
+        hideLsUndo();
+        lsUndoPayload = removedEntries;
+        let sec = 5;
+        lsUndoText.textContent = "已将 " + label + " 移出观察池（仅移出清单，标的档案保留）。";
+        lsUndoBtn.textContent = "撤销 (" + sec + "s)";
+        lsUndoBar.hidden = false;
+        lsUndoTimer = setInterval(() => {
+          sec -= 1;
+          if (sec <= 0) {
+            lsUndoPayload = null;
+            hideLsUndo();
+          } else {
+            lsUndoBtn.textContent = "撤销 (" + sec + "s)";
+          }
+        }, 1000);
+      }
+
+      lsUndoBtn.addEventListener("click", () => {
+        if (!lsUndoPayload || !lsUndoPayload.length) return;
+        lsUndoPayload.slice().sort((a, b) => a.index - b.index).forEach((entry) => {
+          lsItems.splice(Math.min(entry.index, lsItems.length), 0, entry.item);
+        });
+        const cnt = lsUndoPayload.length;
+        lsUndoPayload = null;
+        hideLsUndo();
+        syncListAll();
+        ai.logEvent("已撤销移出操作，恢复 " + cnt + " 只观察标的至原位置。");
+      });
+
+      function performLsRemove(ids) {
+        const set = new Set(ids);
+        const removed = [];
+        const rest = [];
+        lsItems.forEach((it, idx) => {
+          if (set.has(it.id)) removed.push({ item: it, index: idx });
+          else rest.push(it);
+        });
+        if (!removed.length) return;
+        lsItems = rest;
+        if (set.has(lsActiveId)) {
+          lsActiveId = null;
+          if (lsQd) lsQd.close();
+        }
+        if (lsCs) lsCs.clearSelection();
+        syncListAll();
+        const label = removed.length === 1 ? "「" + removed[0].item.nameEx + "」" : removed.length + " 只标的";
+        showLsUndo(removed, label);
+        ai.logEvent("已从观察池软移出 " + label + "（5 秒内可一键撤销）。");
+      }
+
+      /* 两步「搜索候选标的 → 设规则线 → 入池」弹窗 */
+      const lsAddModal = document.getElementById("ls-add-modal");
+      const lsAddS1 = document.getElementById("ls-add-s1");
+      const lsAddS2 = document.getElementById("ls-add-s2");
+      const lsCandSearch = document.getElementById("ls-cand-search");
+      const lsCandList = document.getElementById("ls-cand-list");
+      const lsPickedInfo = document.getElementById("ls-picked-info");
+      let lsPicked = null;
+
+      function renderLsCands() {
+        const kw = (lsCandSearch.value || "").trim().toLowerCase();
+        const existing = new Set(lsItems.map((x) => x.code));
+        const pool = LCS.CANDIDATE_CATALOG.concat(
+          lsItems.slice(0, 3).map((x) => ({ code: x.code, nameEx: x.nameEx, sectorEx: x.sectorEx, price: x.price, valPct: x.valPct, divYield: x.divYield }))
+        );
+        const matched = pool.filter((c) => !kw || (c.nameEx + " " + c.code + " " + c.sectorEx).toLowerCase().includes(kw));
+        lsCandList.innerHTML = matched.length
+          ? matched.map((c) => {
+              const ex = existing.has(c.code);
+              return (
+                '<div class="ls-cand-row" data-cand-code="' + c.code + '" data-exists="' + (ex ? "true" : "false") + '">' +
+                  '<div><div style="font-size:13px;font-weight:600;">' + c.nameEx + ' <span style="color:var(--text-muted);font-weight:400;">' + c.code + '</span></div>' +
+                  '<div style="font-size:11.5px;color:var(--text-muted);">' + c.sectorEx + " · 现价 " + c.price.toFixed(2) + " · 估值 " + c.valPct + "%</div></div>" +
+                  (ex ? '<span class="ls-cs-stage-tag">已在池中</span>' : '<button type="button" class="btn" style="font-size:11.5px;padding:3px 9px;">选择 →</button>') +
+                "</div>"
+              );
+            }).join("")
+          : '<div style="padding:18px;text-align:center;font-size:12px;color:var(--text-muted);">未匹配到候选标的</div>';
+      }
+
+      function openLsAddModal() {
+        lsPicked = null;
+        lsCandSearch.value = "";
+        lsAddS1.style.display = "flex";
+        lsAddS2.style.display = "none";
+        renderLsCands();
+        lsAddModal.hidden = false;
+        lsCandSearch.focus();
+      }
+      function closeLsAddModal() { lsAddModal.hidden = true; }
+      document.getElementById("ls-add-x").addEventListener("click", closeLsAddModal);
+      lsAddModal.addEventListener("click", (e) => { if (e.target === lsAddModal) closeLsAddModal(); });
+      lsCandSearch.addEventListener("input", renderLsCands);
+      lsCandList.addEventListener("click", (e) => {
+        const row = e.target.closest("[data-cand-code]");
+        if (!row || row.getAttribute("data-exists") === "true") return;
+        const found = LCS.CANDIDATE_CATALOG.find((c) => c.code === row.getAttribute("data-cand-code"));
+        if (!found) return;
+        lsPicked = found;
+        lsPickedInfo.innerHTML = "<strong>" + found.nameEx + "</strong> (" + found.code + ") · " + found.sectorEx + " · 现价 <strong>" + found.price.toFixed(2) + "</strong> · 估值 <strong>" + found.valPct + "%</strong>";
+        document.getElementById("ls-f-strategy").value = found.defaultStrategy;
+        document.getElementById("ls-f-trigger").value = found.suggestedTrigger.toFixed(2);
+        document.getElementById("ls-f-thesis").value = found.thesisEx;
+        lsAddS1.style.display = "none";
+        lsAddS2.style.display = "flex";
+      });
+      document.getElementById("ls-add-prev").addEventListener("click", () => {
+        lsAddS1.style.display = "flex";
+        lsAddS2.style.display = "none";
+      });
+      lsAddS2.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!lsPicked) return;
+        const trig = parseFloat(document.getElementById("ls-f-trigger").value);
+        const thesis = document.getElementById("ls-f-thesis").value.trim();
+        if (!Number.isFinite(trig) || trig <= 0 || !thesis) return;
+        const gap = ((lsPicked.price - trig) / trig) * 100;
+        const stage = gap <= 0 ? "triggered" : (gap <= 5 ? "near" : "tracking");
+        const added = LCS.recalcItem({
+          id: "w-" + Date.now(),
+          code: lsPicked.code,
+          nameEx: lsPicked.nameEx,
+          nameAbs: lsPicked.nameAbs,
+          strategyEx: document.getElementById("ls-f-strategy").value,
+          strategyAbs: "归属 A",
+          sectorEx: lsPicked.sectorEx,
+          sectorAbs: lsPicked.sectorAbs,
+          stage: stage,
+          price: lsPicked.price,
+          triggerPrice: trig,
+          valPct: lsPicked.valPct,
+          divYield: lsPicked.divYield,
+          pe: lsPicked.pe,
+          roe: lsPicked.roe,
+          mcap: lsPicked.mcap,
+          updatedAt: "12-03",
+          spark: lsPicked.spark,
+          thesisEx: thesis,
+          thesisAbs: "新纳入观察对象，已配置规则阈值。",
+          ruleSummaryEx: "回踩目标买点线 " + trig.toFixed(2) + " 触发关注 · " + thesis,
+          ruleSummaryAbs: "触及设定阈值线后进入处置态",
+          notes: [{ date: "12-03", text: "从候选库搜索入池，设定买点线 " + trig.toFixed(2) + "：" + thesis }]
+        });
+        lsItems.unshift(added);
+        closeLsAddModal();
+        lsActiveId = added.id;
+        lsCs.setActiveId(lsActiveId);
+        syncListAll();
+        ai.logEvent("观察池通过两步搜选新增「" + added.nameEx + "」（目标买点 " + trig.toFixed(2) + "），列表与页签计数已实时更新。");
+      });
+
+      function syncListAll() {
+        if (!lsVb || !lsCs) return;
+        const pool = currentScene === "empty" ? [] : lsItems;
+        const counts = { all: pool.length, triggered: 0, near: 0, tracking: 0, paused: 0 };
+        pool.forEach((it) => { if (Object.prototype.hasOwnProperty.call(counts, it.stage)) counts[it.stage] += 1; });
+        lsVb.setCounts(counts);
+
+        const st = lsVb.getState();
+        const kw = (st.search || "").trim().toLowerCase();
+        const filtered = pool.filter((it) => {
+          if (st.preset !== "all" && it.stage !== st.preset) return false;
+          if (st.filters.strategy !== "all" && it.strategyEx !== st.filters.strategy) return false;
+          if (st.filters.sector !== "all" && it.sectorEx !== st.filters.sector) return false;
+          if (st.filters.valCap !== "all" && it.valPct > Number(st.filters.valCap)) return false;
+          if (kw) {
+            const hay = (it.nameEx + " " + it.nameAbs + " " + it.code + " " + it.sectorEx + " " + (it.thesisEx || "")).toLowerCase();
+            if (!hay.includes(kw)) return false;
+          }
+          return true;
+        });
+        lsCs.setItems(filtered, pool.length);
+
+        if (lsActiveId && lsQd && lsQd.isOpen()) {
+          const ordered = lsCs.getOrderedItems();
+          const idx = ordered.findIndex((x) => x.id === lsActiveId);
+          if (idx >= 0) lsQd.open(ordered[idx], idx, ordered.length);
+          else lsQd.close();
+        }
+      }
+
+      lsVb = window.PPBModules.listViewBar.mount(document.getElementById("ls-slot-viewbar"), {
+        preset: "all",
+        views: ["table", "board", "cards", "timeline"],
+        view: "table",
+        columns: LCS.CURATED_COLUMNS,
+        viewMode: currentView,
+        onViewChange(v) {
+          lsCs.setView(v);
+        },
+        onColumnsChange(cols) {
+          lsCs.setVisibleColumns(cols);
+        },
+        onStateChange() {
+          syncListAll();
+        },
+        onCreateClick() {
+          openLsAddModal();
+        }
+      });
+
+      lsCs = LCS.mount(document.getElementById("ls-slot-stage"), {
+        items: lsItems,
+        totalCount: lsItems.length,
+        view: "table",
+        viewMode: currentView,
+        onInspect(item) {
+          lsActiveId = item.id;
+          const ordered = lsCs.getOrderedItems();
+          const idx = ordered.findIndex((x) => x.id === item.id);
+          lsQd.open(item, idx >= 0 ? idx : 0, ordered.length);
+        },
+        onQuickAction(item) {
+          lsReturnSnapshot = { activeId: item.id, scroll: lsCs.getScrollPos() };
+          openSpoke({
+            navKey: "decision",
+            kind: "list-decision",
+            title: "买入核对单 · " + item.nameEx,
+            sub: "由「03 集合列表（观察池）」直达买入前规则核对",
+            tag: "03 观察池 → 05 决策工作",
+            route: "/decision/check/" + item.code,
+            barText: "正在对「" + item.nameEx + "」执行买入前规则核对",
+            contexts: [
+              { k: "标的与所属策略", v: item.nameEx + " · " + item.strategyEx },
+              { k: "现价 / 目标买点", v: item.price.toFixed(2) + " / " + item.triggerPrice.toFixed(2) + " (" + item.gapPct + "%)" },
+              { k: "估值分位 / 股息率", v: item.valPct + "% · " + item.divYield.toFixed(1) + "%" }
+            ],
+            canComplete: true,
+            completeLabel: "完成买入核对并存档",
+            riskAuditTarget: item.nameEx,
+            returnRoute: "list"
+          });
+        },
+        onBatchAI(selectedList) {
+          const names = selectedList.map((x) => x.nameEx + "(" + x.gapPct + "%)").join("、");
+          ai.logEvent("收到观察池批量择优请求：" + names + "，已交由底层 AI 副驾生成多信号横向对比。");
+          ai.runAgent("multi-signal");
+        },
+        onBatchStageChange(ids, nextStage) {
+          ids.forEach((id) => {
+            const it = lsItems.find((x) => x.id === id);
+            if (it) it.stage = nextStage;
+          });
+          syncListAll();
+          ai.logEvent("观察池已批量将 " + ids.length + " 只标的调整至阶段：" + nextStage + "。");
+        },
+        onBatchRemove(ids) {
+          performLsRemove(ids);
+        },
+        onClearFilters() {
+          lsVb.setPreset("all");
+          lsVb.clearFilters();
+          syncListAll();
+        },
+        onCreateFirst() {
+          if (currentScene === "empty") applyScene("calm");
+          openLsAddModal();
+        }
+      });
+
+      lsQd = window.PPBModules.listQuickDrawer.mount(document.getElementById("app-main-host"), {
+        viewMode: currentView,
+        onNavigate(delta) {
+          const ordered = lsCs.getOrderedItems();
+          const curIdx = ordered.findIndex((x) => x.id === lsActiveId);
+          const nextIdx = curIdx + delta;
+          if (nextIdx < 0 || nextIdx >= ordered.length) return;
+          lsActiveId = ordered[nextIdx].id;
+          lsCs.setActiveId(lsActiveId);
+          lsQd.open(ordered[nextIdx], nextIdx, ordered.length);
+        },
+        onClose() {
+          lsActiveId = null;
+          lsCs.setActiveId(null);
+        },
+        onUpdateStage(id, nextStage) {
+          const it = lsItems.find((x) => x.id === id);
+          if (!it) return;
+          it.stage = nextStage;
+          syncListAll();
+          ai.logEvent("观察池抽屉已原地更新「" + it.nameEx + "」阶段为 " + nextStage + "。");
+        },
+        onUpdateTrigger(id, nextPrice) {
+          const it = lsItems.find((x) => x.id === id);
+          if (!it) return;
+          it.triggerPrice = nextPrice;
+          LCS.recalcItem(it);
+          if (it.gapPct <= 0) it.stage = "triggered";
+          else if (it.gapPct <= 5) it.stage = "near";
+          syncListAll();
+          ai.logEvent("观察池抽屉已原地微调「" + it.nameEx + "」目标买点线为 " + nextPrice.toFixed(2) + "（距买点 " + it.gapPct + "%）。");
+        },
+        onAddNote(id, text) {
+          const it = lsItems.find((x) => x.id === id);
+          if (!it) return;
+          it.notes.unshift({ date: "12-03", text: text });
+          syncListAll();
+          ai.logEvent("已为「" + it.nameEx + "」追加一条观察笔记。");
+        },
+        onRemove(item) {
+          performLsRemove([item.id]);
+        },
+        onOpenDetail(item) {
+          lsReturnSnapshot = { activeId: item.id, scroll: lsCs.getScrollPos() };
+          lsQd.close();
+          openSpoke({
+            navKey: "list",
+            kind: "object-detail",
+            title: item.nameEx + " · 完整研究档案",
+            sub: "04 对象详情（待建轻占位 · 由 03 集合列表抽屉无缝深挖进入，返回时 100% 保活列表现场）",
+            tag: "04 对象详情",
+            route: "/objects/" + item.code,
+            barText: "正在深度查看「" + item.nameEx + "」完整研究档案",
+            contexts: [
+              { k: "规则触发线", v: item.ruleSummaryEx },
+              { k: "现价 / 目标买点", v: item.price.toFixed(2) + " / " + item.triggerPrice.toFixed(2) + " (" + item.gapPct + "%)" },
+              { k: "估值分位 / 股息率", v: item.valPct + "% · " + item.divYield.toFixed(1) + "%" }
+            ],
+            returnRoute: "list"
+          });
+        },
+        onOpenDecision(item) {
+          lsReturnSnapshot = { activeId: item.id, scroll: lsCs.getScrollPos() };
+          lsQd.close();
+          openSpoke({
+            navKey: "decision",
+            kind: "list-decision",
+            title: "买入核对单 · " + item.nameEx,
+            sub: "由「03 观察池 · 快速预览抽屉」携带上下文进入买入前规则核对",
+            tag: "03 观察池 → 05 决策工作",
+            route: "/decision/check/" + item.code,
+            barText: "正在对「" + item.nameEx + "」执行买入前规则核对",
+            contexts: [
+              { k: "标的与所属策略", v: item.nameEx + " · " + item.strategyEx },
+              { k: "现价 / 目标买点", v: item.price.toFixed(2) + " / " + item.triggerPrice.toFixed(2) + " (" + item.gapPct + "%)" },
+              { k: "核心触发规则", v: item.ruleSummaryEx }
+            ],
+            canComplete: true,
+            completeLabel: "完成买入核对并存档",
+            riskAuditTarget: item.nameEx,
+            returnRoute: "list"
+          });
+        }
+      });
+
       /* ========== 专题页按钮交互 ========== */
       document.getElementById("spoke-audit-btn").addEventListener("click", () => {
         if (!spokeContext) return;
@@ -2286,6 +2916,10 @@
             showAnalytics({ lens: anLens });
             return;
           }
+          if (target === "list") {
+            showList();
+            return;
+          }
           const info = NAV_SCHEMA[target];
           const isAbs = currentView === "abstract";
           if (info) {
@@ -2333,15 +2967,16 @@
           ai.setContextMode("action");
         }
 
-        /* 同步分析洞察状态 */
+        /* 同步分析洞察与集合列表状态 */
         const anMode = sceneToAnMode();
         anSb.setMode(anMode);
         anSpine.setMode(anMode);
         syncAnBenchMeta();
         mountAnLens(anLens);
+        syncListAll();
 
         const sceneLabel = { warn: "行动态（策略 B 预警）", calm: "静默态（常态稳健）", stale: "数据过期横切态", empty: "冷启动 / 无数据态" }[scene];
-        ai.logEvent("全局场景已切换至「" + sceneLabel + "」，工作台与分析洞察已同步刷新。");
+        ai.logEvent("全局场景已切换至「" + sceneLabel + "」，工作台、分析洞察与观察池已同步刷新。");
       }
 
       function applyShell(shell) {
@@ -2369,6 +3004,10 @@
           syncAnBenchMeta();
           if (anLensInst && anLensInst.setViewMode) anLensInst.setViewMode(currentView);
           if (anL3Inst && anL3Inst.setViewMode) anL3Inst.setViewMode(currentView);
+          if (lsVb) lsVb.setViewMode(currentView);
+          if (lsCs) lsCs.setViewMode(currentView);
+          if (lsQd) lsQd.setViewMode(currentView);
+          syncListAll();
           ai.setViewMode(currentView);
           syncShellLabels();
           renderMotto();
@@ -2394,6 +3033,9 @@
         { label: "前往 02 分析洞察 · 总览", meta: "一级主页 · /analytics", run: () => showAnalytics({ scope: "all", lens: null }) },
         { label: "前往 02 分析洞察 · 展开纵向拉走势大图", meta: "分析切刀 · 全宽折线 + 附图槽", run: () => showAnalytics({ scope: "all", lens: "time" }) },
         { label: "前往 02 分析洞察 · 策略 A 归因", meta: "通道 A 视角 · /analytics/strategy-a", run: () => showAnalytics({ scope: "strategy-a", lens: null }) },
+        { label: "前往 03 集合列表 · 观察池（表格）", meta: "一级主页 · /lists/watchlist", run: () => showList({ preset: "all", view: "table" }) },
+        { label: "前往 03 集合列表 · 今日触发信号", meta: "预置视图 · 2 只已入击球区", run: () => showList({ preset: "triggered", view: "table" }) },
+        { label: "前往 03 集合列表 · 研究管线看板", meta: "同级视图 · 4 阶段看板", run: () => showList({ preset: "all", view: "board" }) },
         { label: "运行 AI Agent：同日多信号择优选股报告", meta: "底层 AI 副驾 · 全宽报告", run: () => ai.runAgent("multi-signal") },
         { label: "运行 AI Agent：蓝筹样本 A 开仓风险审计", meta: "底层 AI 副驾 · 红黄绿灯风控", run: () => ai.runAgent("risk-audit", { target: "蓝筹样本 A" }) }
       ];
@@ -2437,10 +3079,13 @@
       syncTriggerCardSurface();
       syncAnBenchMeta();
       mountAnLens(null);
+      syncListAll();
       updateFreshnessUI();
 
       if (window.location.hash === "#analytics") {
         showAnalytics({ scope: "all", lens: null, silentLog: true });
+      } else if (window.location.hash === "#list") {
+        showList({ silentLog: true });
       }
     })();
   </script>

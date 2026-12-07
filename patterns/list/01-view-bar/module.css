@@ -1,0 +1,582 @@
+/* 01 预置视图与轻筛选栏（View Bar）· 独立组件样式（单一事实源）
+ * 严格使用 .ls-vb-* 命名空间隔离，遵循全站统一的下划线页签与 28px 分段滑块规范。
+ * 支持：自定义预置页签、折叠筛选浮层、自定义列显隐浮层（列 ▾）、4 种同级视图切换、策展型/派生只读型主动作适配。
+ */
+
+.ls-vb {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.ls-vb-main {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px 10px;
+  min-height: 44px;
+  padding: 0 10px 0 12px;
+  min-width: 0;
+}
+
+/* 左侧：全站统一页面级下划线页签（无正常态绿点，仅触发/预警亮 5px 琥珀点） */
+.ls-vb-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ls-vb-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ls-vb-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+
+.ls-vb-tab:hover {
+  color: var(--text-primary);
+}
+
+.ls-vb-tab[aria-selected="true"] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.ls-vb-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--gray-900);
+}
+
+.ls-vb-tab:focus-visible {
+  outline: 2px solid var(--gray-900);
+  outline-offset: -3px;
+  border-radius: var(--radius-sm);
+}
+
+.ls-vb-count {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ls-vb-tab[aria-selected="true"] .ls-vb-count {
+  color: var(--text-secondary);
+}
+
+.ls-vb-warn-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--warn);
+  flex-shrink: 0;
+}
+
+/* 右侧：轻搜索 + 折叠筛选浮层 + 自定义列浮层 + 同级视图滑块 + 主动作 */
+.ls-vb-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 0;
+  flex-shrink: 0;
+}
+
+.ls-vb-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 132px;
+}
+
+.ls-vb-search__ic {
+  position: absolute;
+  left: 7px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.ls-vb-search__input {
+  width: 100%;
+  height: 28px;
+  padding: 0 20px 0 22px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.ls-vb-search__input:focus {
+  outline: none;
+  border-color: var(--gray-900);
+  background: var(--surface);
+}
+
+.ls-vb-search__input::placeholder {
+  color: var(--text-muted);
+}
+
+.ls-vb-search__clear {
+  position: absolute;
+  right: 3px;
+  width: 17px;
+  height: 17px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ls-vb-search__clear:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.ls-vb-search__clear[hidden],
+.ls-vb-filter-badge[hidden],
+.ls-vb-col-wrap[hidden],
+.ls-vb-primary[hidden],
+.ls-vb-readonly-badge[hidden] {
+  display: none !important;
+}
+
+/* 折叠筛选 & 自定义列按钮与浮层 */
+.ls-vb-filter-wrap,
+.ls-vb-col-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ls-vb-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.ls-vb-filter-btn:hover {
+  border-color: var(--gray-400);
+  color: var(--text-primary);
+}
+
+.ls-vb-filter-btn[data-active="true"] {
+  border-color: var(--gray-900);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.ls-vb-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--gray-900);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ls-vb-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: 276px;
+  padding: 12px 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(24, 24, 27, 0.12);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ls-vb-popover--cols {
+  width: 248px;
+  gap: 8px;
+}
+
+.ls-vb-popover[hidden] {
+  display: none;
+}
+
+.ls-vb-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ls-vb-col-hint {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.ls-vb-col-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.ls-vb-col-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.ls-vb-col-item:hover {
+  background: var(--bg);
+}
+
+.ls-vb-col-item--locked {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.ls-vb-col-item label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: inherit;
+  flex: 1 1 auto;
+}
+
+.ls-vb-col-item input[type="checkbox"] {
+  accent-color: var(--gray-900);
+  width: 13px;
+  height: 13px;
+}
+
+.ls-vb-col-lock {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.ls-vb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ls-vb-field__label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ls-vb-field__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ls-vb-chip-opt {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.ls-vb-chip-opt:hover {
+  border-color: var(--gray-400);
+  color: var(--text-primary);
+}
+
+.ls-vb-chip-opt[aria-pressed="true"] {
+  border-color: var(--gray-900);
+  background: var(--gray-900);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.ls-vb-pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.ls-vb-pop-reset {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.ls-vb-pop-reset:hover {
+  color: var(--text-primary);
+}
+
+.ls-vb-pop-done {
+  height: 25px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-900);
+  background: var(--gray-900);
+  color: #ffffff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ls-vb-pop-quick {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ls-vb-pop-quick:hover {
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+}
+
+/* 同级视图切换：全站统一 28px 浅灰槽分段滑块 */
+.ls-vb-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.ls-vb-seg-btn {
+  height: 24px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ls-vb-seg-btn:hover {
+  color: var(--text-primary);
+}
+
+.ls-vb-seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+}
+
+/* 策展型唯一主动作 */
+.ls-vb-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-900);
+  background: var(--gray-900);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 0.14s ease;
+}
+
+.ls-vb-primary:hover {
+  opacity: 0.9;
+}
+
+/* 派生只读型提示胶囊（C 类列表禁止直接加行） */
+.ls-vb-readonly-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--gray-300);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* 条件生效条（仅存在低频筛选或搜索词时展开，平时完全隐藏） */
+.ls-vb-active-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  border-bottom-left-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
+  font-size: 11.5px;
+}
+
+.ls-vb-active-bar[hidden] {
+  display: none;
+}
+
+.ls-vb-active-list {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ls-vb-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 11.5px;
+}
+
+.ls-vb-active-pill button {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ls-vb-active-pill button:hover {
+  color: var(--text-primary);
+}
+
+.ls-vb-clear-all {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ls-vb-clear-all:hover {
+  color: var(--text-primary);
+}
+
+@media (max-width: 1120px) {
+  .ls-vb-main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0 12px;
+  }
+
+  .ls-vb-tabs {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ls-vb-tools {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .ls-vb-search {
+    flex: 1 1 130px;
+  }
+}

@@ -24,7 +24,7 @@
 | :--- | :--- | :--- | :--- |
 | 01 | **工作台** | 今天先看什么、先处理什么、去哪儿 | 已齐备 · 可总装体验 |
 | 02 | **分析洞察** | 定位业务卡点，按四类方法缩小嫌疑至原始证据 | 已齐备 · 可总装体验 |
-| 03 | **集合列表** | 找、筛、对比、批量处理一组对象 | [方法论已定 · 待建积木](patterns/list/README.md) |
+| 03 | **集合列表** | 找、筛、对比、批量处理一组对象 | 已齐备 · 可总装体验 |
 | 04 | **对象详情** | 看清一个对象的全貌、历史和关联 | 待建 |
 | 05 | **决策工作** | 对着证据和规则做判断或拍板 | 待建 |
 | 06 | **录入与配置** | 写入数据，或修改目标、阈值和偏好 | 待建 |
@@ -59,13 +59,24 @@
 | 04 | **纵向拉 · 时间拐点镜** | 时间维（辅助）：原生 SVG 走势 + 历史标准带/红线 + 决策/改规则事件锚点与事后窗口回放 | [spec.md](patterns/analytics/04-time-trajectory/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/analytics/04-time-trajectory/demo.html) | 已定型 v1.0 |
 | 05 | **对照比 · 机制控制变量镜** | 机制维（A/B Test）：锁定同对象与同时空，只换机制（Control vs Treatment）量化净效应 Δ 与分歧样本 | [spec.md](patterns/analytics/05-control-compare/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/analytics/05-control-compare/demo.html) | 已定型 v1.0 |
 
+### 03 集合列表（List · 面向对象的收敛、扫视与流转）
+
+- [集合列表设计模式总纲](patterns/list/README.md) — 4 种同级视图选型、常规表与宽表首列冻结协议、三类列表增删权限矩阵（策展/配置/派生只读）、三层筛选标签与详情返回保活协议
+- **[完整集合列表模式展厅 Demo（4 视图 × 权限对比 × 现场保活）](https://zlc721.github.io/product-pattern-book/patterns/list/demo.html)** — 并已直接接入全站驾驶舱 [app.html](https://zlc721.github.io/product-pattern-book/app.html#list)
+
+| 编号 | 模块 | 职责 | 规范文档 | 在线 Demo | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 01 | **预置视图与轻筛选栏** | 三层筛选标签（下划线预置页签 + 折叠筛选 + 动态胶囊）+ 自定义列 `列 ▾` + 4 视图切换 + 按权限适配主动作 | [spec.md](patterns/list/01-view-bar/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/list/01-view-bar/demo.html) | 已升级 v1.1 |
+| 02 | **多视图集合舞台** | 表格（默认含微走势 + 首列冻结宽表 + 底部汇总行）/ 看板 / 卡片 / 时间轴 4 同级视图 + 勾选批量栏（含软移出）+ 双空态 | [spec.md](patterns/list/02-collection-stage/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/list/02-collection-stage/demo.html) | 已升级 v1.1 |
+| 03 | **快速预览抽屉** | 窗口内右侧滑出、`↑/↓` 连翻、原地改阶段/买点线/笔记、策展型安全移出内联确认、派生只读型红冲留痕、直达 04/05 | [spec.md](patterns/list/03-quick-drawer/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/list/03-quick-drawer/demo.html) | 已升级 v1.1 |
+
 ---
 
 ## 仓库结构
 
 ```text
 product-pattern-book/
-├── app.html                                    # 全站三层驾驶舱统一总装（01工作台 × 02分析洞察 × 06全局AI，切页零刷新）
+├── app.html                                    # 全站三层驾驶舱统一总装（01工作台 × 02分析洞察 × 03观察池 × 06全局AI，切页零刷新）
 ├── index.html                                  # 在线展厅首页（双击本地预览 & GitHub Pages）
 ├── tokens.css                                  # 灰阶白模 + 极克制语义视觉变量
 └── patterns/
@@ -73,7 +84,11 @@ product-pattern-book/
     ├── module-architecture.md                  # 零构建单一事实源架构规范（PPBModules）
     ├── visual-theming.md                       # 视觉主题与 6 类组件分类换肤规划（待建）
     ├── list/                                   # 03 集合列表
-    │   └── README.md                           # 集合列表模式总纲（第一性原理、四大呈现原则、积木拆分与边界）
+    │   ├── README.md                           # 集合列表模式总纲（第一性原理、四大呈现原则、积木拆分与边界）
+    │   ├── demo.html                           # 集合列表总装（观察池 01～03 联合装配 + 06 AI 副驾）
+    │   ├── 01-view-bar/                        # 预置视图与轻筛选栏（.ls-vb-*）
+    │   ├── 02-collection-stage/                # 多视图集合舞台（.ls-cs-*）
+    │   └── 03-quick-drawer/                    # 快速预览抽屉（.ls-qd-*）
     └── workbench/                              # 01 工作台
         ├── README.md                           # 工作台模式总纲
         ├── demo.html                           # 三层驾驶舱总装（顶层准则 + 中层系统窗口 + 底层 AI Agent）

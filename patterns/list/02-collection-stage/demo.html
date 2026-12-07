@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>02 多视图集合舞台 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    .page { max-width: 1180px; margin: 0 auto; padding: 20px 20px 80px; display: flex; flex-direction: column; gap: 16px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .crumb strong { color: var(--text-primary); }
+    .intro h1 { margin: 0; font-size: 19px; font-weight: 600; }
+    .intro p { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); max-width: 920px; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .toolbar__group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .toolbar__label { font-size: 12px; color: var(--text-muted); }
+    .echo { padding: 10px 14px; border-radius: var(--radius-md); border: 1px dashed var(--gray-300); background: var(--surface); font-size: 12px; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a><span>/</span>
+        <a href="../demo.html">03 集合列表模式展厅</a><span>/</span>
+        <strong>02 多视图集合舞台</strong>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a class="btn" href="./spec.md">查看规范</a>
+        <a class="btn" href="../demo.html">进入 03 总装 ↗</a>
+      </div>
+    </div>
+
+    <div class="intro">
+      <h1>02 多视图集合舞台（Collection Stage）</h1>
+      <p>同一份对象集合支持 4 种同级形态切换：高密度表格（默认 6 业务列含微走势 + 可展开宽表首列冻结横向滚动 + 底部汇总行）、阶段看板、卡片网格、时间轴流水；勾选浮出批量栏并支持策展型批量移出。</p>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar__group">
+        <span class="toolbar__label">视角</span>
+        <button type="button" class="btn btn--primary" data-vm="example">业务示例数据</button>
+        <button type="button" class="btn" data-vm="abstract">普适设计逻辑</button>
+      </div>
+      <div class="toolbar__group">
+        <span class="toolbar__label">视图与宽表</span>
+        <button type="button" class="btn btn--primary" data-sc="table">表格（常规）</button>
+        <button type="button" class="btn" data-sc="wide">表格（宽表首列冻结）</button>
+        <button type="button" class="btn" data-sc="board">阶段看板</button>
+        <button type="button" class="btn" data-sc="cards">卡片网格</button>
+        <button type="button" class="btn" data-sc="timeline">时间轴流水</button>
+        <button type="button" class="btn" data-sc="nomatch">筛选无命中</button>
+        <button type="button" class="btn" data-sc="cold">冷启动空池</button>
+      </div>
+    </div>
+
+    <div id="mount"></div>
+    <div class="echo" id="echo">点上方「表格（宽表首列冻结）」体验横向拉动时首列冻结效果，或切换 4 种同级视图。</div>
+  </main>
+
+  <script src="./module.js"></script>
+  <script>
+    (function () {
+      const LCS = window.PPBModules.listCollectionStage;
+      const echo = document.getElementById("echo");
+      const allItems = LCS.createDefaultItems();
+      const defaultCols = LCS.CURATED_COLUMNS.filter((c) => c.defaultVisible).map((c) => c.key);
+      const allCols = LCS.CURATED_COLUMNS.map((c) => c.key);
+
+      const cs = LCS.mount(document.getElementById("mount"), {
+        items: allItems,
+        totalCount: allItems.length,
+        view: "table",
+        visibleColumns: defaultCols,
+        onInspect(item) { echo.textContent = "触发快速预览抽屉：「" + item.nameEx + "」（" + item.code + " · 距买点 " + item.gapPct + "%）"; },
+        onQuickAction(item) { echo.textContent = "触发行尾快捷动作：「" + item.nameEx + "」→ 跳转 05 决策工作（买入核对单）"; },
+        onBatchAI(list) { echo.textContent = "已将 " + list.map((x) => x.nameEx).join(" / ") + " 交棒给底层 06 AI Agent 横向择优。"; },
+        onBatchStageChange(ids, nextStage) {
+          ids.forEach((id) => {
+            const target = allItems.find((x) => x.id === id);
+            if (target) target.stage = nextStage;
+          });
+          cs.setItems(allItems, allItems.length);
+          echo.textContent = "已批量更新 " + ids.length + " 项的阶段为：" + nextStage;
+        },
+        onBatchRemove(ids, list) {
+          echo.textContent = "触发策展型批量安全移出：" + list.map((x) => x.nameEx).join("、") + "（进入二次确认 + 5 秒撤销流）。";
+        },
+        onClearFilters() {
+          cs.setItems(allItems, allItems.length);
+          echo.textContent = "已一键清空筛选条件，恢复完整列表。";
+        },
+        onCreateFirst() { echo.textContent = "触发冷启动主引导：打开两步搜选入池弹窗。"; }
+      });
+
+      document.querySelectorAll("[data-vm]").forEach((b) => {
+        b.addEventListener("click", () => {
+          cs.setViewMode(b.getAttribute("data-vm"));
+          document.querySelectorAll("[data-vm]").forEach((x) => { x.className = x === b ? "btn btn--primary" : "btn"; });
+        });
+      });
+
+      document.querySelectorAll("[data-sc]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const sc = b.getAttribute("data-sc");
+          if (sc === "table") { cs.setVisibleColumns(defaultCols); cs.setView("table"); cs.setItems(allItems, allItems.length); }
+          if (sc === "wide") { cs.setVisibleColumns(allCols); cs.setView("table"); cs.setItems(allItems, allItems.length); }
+          if (sc === "board") { cs.setView("board"); cs.setItems(allItems, allItems.length); }
+          if (sc === "cards") { cs.setView("cards"); cs.setItems(allItems, allItems.length); }
+          if (sc === "timeline") { cs.setView("timeline"); cs.setItems(allItems, allItems.length); }
+          if (sc === "nomatch") { cs.setView("table"); cs.setItems([], allItems.length); }
+          if (sc === "cold") { cs.setView("table"); cs.setItems([], 0); }
+          document.querySelectorAll("[data-sc]").forEach((x) => { x.className = x === b ? "btn btn--primary" : "btn"; });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

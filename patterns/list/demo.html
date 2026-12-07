@@ -1,0 +1,1420 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>03 集合列表总装（多视图 × 宽表首列冻结 × 增删权限 × 现场保活返回）· Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../tokens.css" />
+  <!-- 单一事实源：直接加载 03 集合列表 3 个分模块 + 跨页常驻 06 AI 副驾 -->
+  <link rel="stylesheet" href="./01-view-bar/module.css" />
+  <link rel="stylesheet" href="./02-collection-stage/module.css" />
+  <link rel="stylesheet" href="./03-quick-drawer/module.css" />
+  <link rel="stylesheet" href="../workbench/06-ai-copilot/module.css" />
+  <style>
+    .page {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: var(--space-5) var(--space-5) 80px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .crumb strong { color: var(--text-primary); font-weight: 600; }
+
+    .intro h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .intro p {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+      max-width: 1080px;
+      line-height: 1.6;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+    }
+
+    .toolbar__group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toolbar__label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    /* ========== 三层个人决策驾驶舱（708px 等高对齐） ========== */
+    .cockpit-shell {
+      border-radius: 16px;
+      background: #eff1f5;
+      border: 1px solid var(--border);
+      padding: 14px 18px 20px;
+    }
+
+    .cockpit-canvas {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cockpit-motto {
+      text-align: center;
+      padding: 4px 12px 2px;
+    }
+
+    .cockpit-motto__meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .cockpit-motto__text {
+      margin: 2px 0 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--text-primary);
+    }
+
+    .sys-window {
+      border: 1px solid #d4d4d8;
+      border-radius: 14px;
+      background: var(--bg);
+      box-shadow: 0 10px 32px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      display: flex;
+      min-height: 708px;
+    }
+
+    .app-sidebar {
+      position: relative;
+      z-index: 10;
+      width: 204px;
+      flex: 0 0 204px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      border-radius: 13px 0 0 13px;
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .app-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .app-brand__dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--gray-900);
+      color: #ffffff;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .app-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .app-nav__item {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .app-nav__item:hover {
+      background: var(--surface-subtle);
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+
+    .app-nav__item[aria-current="page"] {
+      background: var(--gray-900);
+      color: #ffffff;
+    }
+
+    .app-sidebar__foot {
+      margin-top: auto;
+      padding: 10px 8px 2px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .app-sidebar__dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: var(--highlight);
+    }
+
+    .app-main {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: 0 13px 13px 0;
+      overflow: hidden;
+    }
+
+    .app-header {
+      position: relative;
+      z-index: 10;
+      height: 48px;
+      padding: 0 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .app-header__title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .app-header__fresh {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ls-stage {
+      position: relative;
+      flex: 1 1 auto;
+      padding: 12px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .ls-stage[hidden] { display: none; }
+
+    /* 回执与 5 秒撤销条 */
+    .ls-toast {
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--highlight-light);
+      background: var(--highlight-soft);
+      color: var(--highlight-text);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .ls-toast--undo {
+      border-color: var(--gray-900);
+      background: var(--gray-900);
+      color: #ffffff;
+    }
+
+    .ls-toast[hidden] { display: none; }
+
+    .ls-toast__acts {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .ls-undo-btn {
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .ls-undo-btn:hover { background: rgba(255, 255, 255, 0.26); }
+
+    /* 轻量 04 对象详情演示层（验证「列表 → 详情 → 返回现场保活」） */
+    .ls-detail-view {
+      flex: 1 1 auto;
+      padding: 14px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .ls-detail-view[hidden] { display: none; }
+
+    .ls-detail-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12.5px;
+    }
+
+    .ls-detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ls-detail-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .ls-detail-kv {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .ls-detail-kv span { font-size: 11px; color: var(--text-muted); }
+    .ls-detail-kv strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+
+    /* 两步搜选入池弹窗 */
+    .ls-modal-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(24, 24, 27, 0.34);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .ls-modal-mask[hidden] { display: none; }
+
+    .ls-modal {
+      width: 480px;
+      max-width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.18);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ls-modal__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .ls-modal__head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+
+    .ls-step-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .ls-step-pill {
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .ls-step-pill[data-on="true"] {
+      border-color: var(--gray-900);
+      background: var(--gray-900);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .ls-cand-search {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .ls-cand-search:focus {
+      outline: none;
+      border-color: var(--gray-900);
+      background: var(--surface);
+    }
+
+    .ls-cand-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .ls-cand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .ls-cand-row:hover:not([data-exists="true"]) {
+      border-color: var(--gray-900);
+      background: var(--surface);
+    }
+
+    .ls-cand-row[data-exists="true"] {
+      opacity: 0.56;
+      cursor: not-allowed;
+    }
+
+    .ls-cand-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+    .ls-cand-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+
+    .ls-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .ls-form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .ls-form-field--full { grid-column: 1 / -1; }
+
+    .ls-form-field input,
+    .ls-form-field select {
+      height: 31px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 12.5px;
+    }
+
+    .ls-picked-banner {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .ls-modal__foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* 下方装配清单与权限矩阵 */
+    .arch-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .arch-panel h2 { margin: 0; font-size: 14px; font-weight: 600; }
+
+    .arch-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    .arch-table th,
+    .arch-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .arch-table th {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--bg);
+    }
+
+    .arch-table tr:last-child td { border-bottom: none; }
+
+    @media (max-width: 960px) {
+      .sys-window { flex-direction: column; min-height: 0; }
+      .app-sidebar { width: auto; flex: none; border-right: none; border-bottom: 1px solid var(--border); border-radius: 13px 13px 0 0; }
+      .ls-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <div class="crumb">
+        <a href="../../index.html">product-pattern-book</a>
+        <span>/</span>
+        <strong>03 集合列表模式展厅</strong>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn" href="../../app.html#list">打开全站驾驶舱 ↗</a>
+        <a class="btn" href="./README.md">查看设计总纲</a>
+        <a class="btn" href="../../index.html">返回展厅</a>
+      </div>
+    </div>
+
+    <div class="intro">
+      <h1>03 集合列表模式展厅（4 视图 × 宽表首列冻结 × 增删权限协议 × 详情保活返回）</h1>
+      <p>面向选型与规则验证的模式库 Demo：完整演示 <strong>表格 / 看板 / 卡片 / 时间轴</strong> 4 种同级视图、右上 <strong>「列 ▾ → 宽表全开」首列冻结横向滚动</strong>、<strong>A 策展型（两步搜选入池 + 软移出 5 秒撤销）</strong> vs <strong>C 派生只读型（禁直接增删 + 纠错红冲）</strong> 权限对比，以及 <strong>抽屉连翻 → 进 04 详情 → 返回现场 100% 保活</strong>。</p>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar__group" role="group" aria-label="列表权限类型对比">
+        <span class="toolbar__label">集合权限示例</span>
+        <button type="button" class="btn btn--primary" data-cm="curated" aria-pressed="true">A 策展型 · 观察池（可增可软移出）</button>
+        <button type="button" class="btn" data-cm="ledger" aria-pressed="false">C 派生只读型 · 交易流水（禁直接增删）</button>
+      </div>
+      <div class="toolbar__group" role="group" aria-label="展示视角">
+        <span class="toolbar__label">视角</span>
+        <button type="button" class="btn btn--primary" data-vm="example" aria-pressed="true">业务示例数据</button>
+        <button type="button" class="btn" data-vm="abstract" aria-pressed="false">普适设计逻辑</button>
+      </div>
+      <div class="toolbar__group" role="group" aria-label="边界态演练">
+        <span class="toolbar__label">边界态</span>
+        <button type="button" class="btn btn--primary" data-sc="normal" aria-pressed="true">常态</button>
+        <button type="button" class="btn" data-sc="nomatch" aria-pressed="false">筛选无命中</button>
+        <button type="button" class="btn" data-sc="cold" aria-pressed="false">冷启动空池</button>
+      </div>
+    </div>
+
+    <div class="cockpit-shell">
+      <div class="cockpit-canvas">
+        <header class="cockpit-motto">
+          <div class="cockpit-motto__meta">2026-12-03 · 投资准则（跨全站常驻）</div>
+          <h2 class="cockpit-motto__text">慢即是快，规则之外不伸手。</h2>
+        </header>
+
+        <div class="sys-window">
+          <aside class="app-sidebar" aria-label="系统主导航">
+            <div class="app-brand">
+              <span class="app-brand__dot">P</span>
+              <span>个人投资系统</span>
+            </div>
+            <nav class="app-nav">
+              <a class="app-nav__item" href="../workbench/demo.html">工作台</a>
+              <a class="app-nav__item" href="../analytics/demo.html">分析洞察</a>
+              <button type="button" class="app-nav__item" aria-current="page">观察池</button>
+              <a class="app-nav__item" href="../../app.html">决策复盘（待建）</a>
+              <a class="app-nav__item" href="../../app.html">台账与规则（待建）</a>
+            </nav>
+            <div class="app-sidebar__foot">
+              <span class="app-sidebar__dot"></span>
+              <span>数据同步正常</span>
+            </div>
+          </aside>
+
+          <div class="app-main" id="drawer-host">
+            <header class="app-header">
+              <div class="app-header__title">
+                <span id="hdr-title">观察池</span>
+                <span class="app-header__fresh" id="hdr-count">· 9 只标的 · 今日触发 2</span>
+              </div>
+              <a class="btn" href="../../app.html" style="font-size:12px;">打开全站驾驶舱 ↗</a>
+            </header>
+
+            <!-- 主集合列表作业面 -->
+            <section class="ls-stage" id="list-stage" aria-label="03 集合列表作业面">
+              <div id="slot-viewbar"></div>
+              <div id="ls-toast" class="ls-toast" hidden>
+                <span id="ls-toast-text"></span>
+                <div class="ls-toast__acts">
+                  <button type="button" class="ls-undo-btn" id="ls-toast-undo" hidden>撤销</button>
+                  <button type="button" class="btn" id="ls-toast-close" style="font-size:11.5px;padding:3px 8px;">关闭</button>
+                </div>
+              </div>
+              <div id="slot-stage" style="display:flex;flex-direction:column;flex:1 1 auto;"></div>
+            </section>
+
+            <!-- 轻量 04 对象详情模拟面（验证列表 → 详情 → 返回现场保活） -->
+            <section class="ls-detail-view" id="detail-stage" aria-label="04 对象详情模拟" hidden>
+              <div class="ls-detail-bar">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <button type="button" class="btn btn--primary" id="btn-back-list">← 返回观察池（保活现场）</button>
+                  <span style="color:var(--text-muted);" id="detail-ctx-hint">已快照列表的预置页签、筛选胶囊、当前视图、列显隐与滚动位置</span>
+                </div>
+                <span class="ls-vb-active-pill" id="detail-route">/objects/LC-A</span>
+              </div>
+              <div class="ls-detail-card" id="detail-card-body"></div>
+            </section>
+          </div>
+        </div>
+
+        <div id="slot-ai"></div>
+      </div>
+    </div>
+
+    <section class="arch-panel" aria-label="03 集合列表三类增删权限协议与单一事实源装配清单">
+      <h2>03 集合列表 · 三类增删权限协议与单一事实源装配清单</h2>
+      <table class="arch-table">
+        <thead>
+          <tr>
+            <th>列表数据源类型</th>
+            <th>典型业务</th>
+            <th>如何增加（Add）</th>
+            <th>如何删除（Remove / Delete）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>A. 策展 / 收藏型</strong>（可在上方切换体验）</td>
+            <td>观察池、重点研究池</td>
+            <td>两步「搜索候选标的（防重复）→ 设买点线与理由 → 入池」</td>
+            <td>软移出（仅移出当前清单、保留标的档案）：二次确认 + 5 秒撤销恢复</td>
+          </tr>
+          <tr>
+            <td><strong>B. 自建 / 配置型</strong></td>
+            <td>交易规则表、定期待办模板</td>
+            <td>表单弹窗/抽屉直接新建规则对象</td>
+            <td>优先「停用 / 归档」；物理删除需二次确认并提示关联引用</td>
+          </tr>
+          <tr>
+            <td><strong>C. 派生 / 事实流水型</strong>（可在上方切换体验）</td>
+            <td>持仓池、成交与分红流水</td>
+            <td>禁止直接手动加行（由上游成交/决策动作自动派生）</td>
+            <td>严禁物理删行；误录仅支持「纠错红冲 / 追加备注」留痕</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <!-- 两步「搜索候选标的 → 设规则线 → 入池」弹窗 -->
+  <div class="ls-modal-mask" id="add-modal" hidden>
+    <div class="ls-modal" role="dialog" aria-label="加入观察池">
+      <div class="ls-modal__head">
+        <h3>加入观察池（A 类策展型两步入池）</h3>
+        <button type="button" class="btn" id="add-cancel-x" style="padding:2px 8px;">✕</button>
+      </div>
+      <div class="ls-step-bar">
+        <span class="ls-step-pill" id="step-pill-1" data-on="true">1. 搜索选择标的</span>
+        <span>→</span>
+        <span class="ls-step-pill" id="step-pill-2" data-on="false">2. 设定规则线与理由</span>
+      </div>
+
+      <!-- Step 1：搜索选择候选标的 -->
+      <div id="add-step-1" style="display:flex;flex-direction:column;gap:8px;">
+        <input type="text" class="ls-cand-search" id="cand-search" placeholder="输入名称、代码或行业检索系统标的库（自动标出已在池中）…" />
+        <div class="ls-cand-list" id="cand-list"></div>
+      </div>
+
+      <!-- Step 2：设定买点线与关注理由 -->
+      <form id="add-step-2" style="display:none;flex-direction:column;gap:10px;">
+        <div class="ls-picked-banner" id="picked-banner"></div>
+        <div class="ls-form-grid">
+          <label class="ls-form-field">
+            <span>归属策略</span>
+            <select id="f-strategy">
+              <option value="策略 A · 核心趋势">策略 A · 核心趋势</option>
+              <option value="策略 B · 波段轮动">策略 B · 波段轮动</option>
+              <option value="策略 C · 红利压舱">策略 C · 红利压舱</option>
+            </select>
+          </label>
+          <label class="ls-form-field">
+            <span>目标买点线（自动算距买点）</span>
+            <input type="number" step="0.01" id="f-trigger" required />
+          </label>
+          <label class="ls-form-field ls-form-field--full">
+            <span>核心关注理由（一句话）</span>
+            <input type="text" id="f-thesis" required placeholder="为何纳入观察池？等待什么条件触发？" />
+          </label>
+        </div>
+        <div id="f-preview-gap" style="font-size:12px;color:var(--text-secondary);"></div>
+        <div class="ls-modal__foot">
+          <button type="button" class="btn" id="btn-step-prev">← 重选标的</button>
+          <button type="submit" class="btn btn--primary">确认加入观察池</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 批量移出二次确认弹窗 -->
+  <div class="ls-modal-mask" id="rm-modal" hidden>
+    <div class="ls-modal" role="dialog" aria-label="确认移出观察池" style="width:400px;">
+      <div class="ls-modal__head">
+        <h3>确认批量移出观察池？</h3>
+        <button type="button" class="btn" id="rm-cancel-x" style="padding:2px 8px;">✕</button>
+      </div>
+      <p id="rm-desc" style="margin:0;font-size:12.5px;color:var(--text-secondary);line-height:1.6;"></p>
+      <div class="ls-modal__foot">
+        <button type="button" class="btn" id="rm-cancel">取消</button>
+        <button type="button" class="btn btn--primary" id="rm-confirm" style="background:#dc2626;border-color:#dc2626;">确认移出（5秒内可撤销）</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./01-view-bar/module.js"></script>
+  <script src="./02-collection-stage/module.js"></script>
+  <script src="./03-quick-drawer/module.js"></script>
+  <script src="../workbench/06-ai-copilot/module.js"></script>
+  <script>
+    (function () {
+      const LCS = window.PPBModules.listCollectionStage;
+      const CURATED_PRESETS = [
+        { id: "all", labelEx: "全部", labelAbs: "全部对象", warnDot: false },
+        { id: "triggered", labelEx: "今日触发", labelAbs: "触发态", warnDot: true },
+        { id: "near", labelEx: "近击球区", labelAbs: "临近阈", warnDot: false },
+        { id: "tracking", labelEx: "深度跟踪", labelAbs: "跟踪中", warnDot: false },
+        { id: "paused", labelEx: "暂缓观察", labelAbs: "已暂缓", warnDot: false }
+      ];
+      const LEDGER_PRESETS = [
+        { id: "all", labelEx: "全部流水", labelAbs: "全部记录", warnDot: false },
+        { id: "buy", labelEx: "买入", labelAbs: "正向派生", warnDot: false },
+        { id: "sell", labelEx: "卖出", labelAbs: "反向派生", warnDot: false },
+        { id: "dividend", labelEx: "分红", labelAbs: "收益事件", warnDot: false },
+        { id: "adjust", labelEx: "纠错红冲", labelAbs: "冲正留痕", warnDot: true }
+      ];
+
+      let curatedItems = LCS.createDefaultItems();
+      let ledgerItems = LCS.createLedgerItems();
+      let collectionMode = "curated"; // curated | ledger
+      let currentViewMode = "example";
+      let currentScenario = "normal"; // normal | nomatch | cold
+      let activeId = null;
+
+      /* 撤销缓存与定时器 */
+      let undoPayload = null;
+      let undoTimer = null;
+
+      /* 列表 → 详情 → 返回现场保活快照 */
+      let returnSnapshot = null;
+
+      const hdrTitle = document.getElementById("hdr-title");
+      const hdrCount = document.getElementById("hdr-count");
+      const listStage = document.getElementById("list-stage");
+      const detailStage = document.getElementById("detail-stage");
+      const detailCardBody = document.getElementById("detail-card-body");
+      const detailRoute = document.getElementById("detail-route");
+      const btnBackList = document.getElementById("btn-back-list");
+
+      const toastEl = document.getElementById("ls-toast");
+      const toastText = document.getElementById("ls-toast-text");
+      const toastUndo = document.getElementById("ls-toast-undo");
+
+      function hideToast() {
+        toastEl.hidden = true;
+        toastEl.className = "ls-toast";
+        toastUndo.hidden = true;
+        if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
+      }
+
+      document.getElementById("ls-toast-close").addEventListener("click", hideToast);
+
+      function showToast(msg) {
+        hideToast();
+        toastText.textContent = msg;
+        toastEl.hidden = false;
+      }
+
+      function showUndoToast(removedEntries, label) {
+        hideToast();
+        undoPayload = removedEntries;
+        let sec = 5;
+        toastEl.className = "ls-toast ls-toast--undo";
+        toastText.textContent = "已将 " + label + " 移出观察池（仅移出清单，历史档案保留）。";
+        toastUndo.hidden = false;
+        toastUndo.textContent = "撤销 (" + sec + "s)";
+        toastEl.hidden = false;
+        undoTimer = setInterval(() => {
+          sec -= 1;
+          if (sec <= 0) {
+            undoPayload = null;
+            hideToast();
+          } else {
+            toastUndo.textContent = "撤销 (" + sec + "s)";
+          }
+        }, 1000);
+      }
+
+      toastUndo.addEventListener("click", () => {
+        if (!undoPayload || !undoPayload.length) return;
+        /* 按原索引恢复 */
+        undoPayload
+          .slice()
+          .sort((a, b) => a.index - b.index)
+          .forEach((entry) => {
+            curatedItems.splice(Math.min(entry.index, curatedItems.length), 0, entry.item);
+          });
+        const count = undoPayload.length;
+        undoPayload = null;
+        hideToast();
+        syncAll();
+        showToast("已撤销移出，恢复 " + count + " 只标的至原位置。");
+        if (ai) ai.logEvent("用户撤销了移出操作，已恢复 " + count + " 只标的。");
+      });
+
+      const ai = window.PPBModules.aiCopilot.mount(document.getElementById("slot-ai"), {
+        viewMode: currentViewMode,
+        contextMode: "calm",
+        autoAgent: false,
+        activePage: { key: "list", label: "观察池", route: "/lists/watchlist" }
+      });
+
+      function computeCounts(pool) {
+        if (collectionMode === "ledger") {
+          const c = { all: pool.length, buy: 0, sell: 0, dividend: 0, adjust: 0 };
+          pool.forEach((it) => { if (Object.prototype.hasOwnProperty.call(c, it.eventType)) c[it.eventType] += 1; });
+          return c;
+        }
+        const c = { all: pool.length, triggered: 0, near: 0, tracking: 0, paused: 0 };
+        pool.forEach((it) => { if (Object.prototype.hasOwnProperty.call(c, it.stage)) c[it.stage] += 1; });
+        return c;
+      }
+
+      function getFilteredItems(pool, vbState) {
+        if (currentScenario === "nomatch") return [];
+        const kw = (vbState.search || "").trim().toLowerCase();
+        return pool.filter((it) => {
+          if (collectionMode === "ledger") {
+            if (vbState.preset !== "all" && it.eventType !== vbState.preset) return false;
+            if (vbState.filters.strategy !== "all" && it.strategyEx !== vbState.filters.strategy) return false;
+            if (kw) {
+              const hay = (it.nameEx + " " + it.code + " " + it.ledgerNo + " " + it.summaryEx).toLowerCase();
+              if (!hay.includes(kw)) return false;
+            }
+            return true;
+          }
+          if (vbState.preset !== "all" && it.stage !== vbState.preset) return false;
+          if (vbState.filters.strategy !== "all" && it.strategyEx !== vbState.filters.strategy) return false;
+          if (vbState.filters.sector !== "all" && it.sectorEx !== vbState.filters.sector) return false;
+          if (vbState.filters.valCap !== "all" && it.valPct > Number(vbState.filters.valCap)) return false;
+          if (kw) {
+            const hay = (it.nameEx + " " + it.nameAbs + " " + it.code + " " + it.sectorEx + " " + it.thesisEx).toLowerCase();
+            if (!hay.includes(kw)) return false;
+          }
+          return true;
+        });
+      }
+
+      function syncAll() {
+        const master = collectionMode === "ledger" ? ledgerItems : curatedItems;
+        const pool = currentScenario === "cold" ? [] : master;
+        const counts = computeCounts(pool);
+        vb.setCounts(counts);
+
+        const vbState = vb.getState();
+        const filtered = getFilteredItems(pool, vbState);
+        cs.setItems(filtered, pool.length);
+
+        const isAbs = currentViewMode === "abstract";
+        if (collectionMode === "ledger") {
+          hdrTitle.textContent = isAbs ? "C 类派生只读集合" : "交易与事件流水（C 类派生只读）";
+          hdrCount.textContent = "· 共 " + pool.length + " 条不可删流水 · 纠错红冲 " + counts.adjust;
+        } else {
+          hdrTitle.textContent = isAbs ? "A 类策展集合" : "观察池（A 类策展型）";
+          hdrCount.textContent = isAbs
+            ? "· 共 " + pool.length + " 项 · 触发态 " + counts.triggered
+            : "· " + pool.length + " 只标的 · 今日触发 " + counts.triggered;
+        }
+
+        if (activeId && qd.isOpen()) {
+          const ordered = cs.getOrderedItems();
+          const idx = ordered.findIndex((x) => x.id === activeId);
+          if (idx >= 0) qd.open(ordered[idx], idx, ordered.length);
+          else qd.close();
+        }
+      }
+
+      /* 模拟进入 04 对象详情 + 返回现场保活 */
+      function openDetailDemo(item) {
+        returnSnapshot = {
+          scroll: cs.getScrollPos(),
+          activeId: item.id,
+          vbState: vb.getState()
+        };
+        qd.close();
+        listStage.hidden = true;
+        detailStage.hidden = false;
+        btnBackList.textContent = collectionMode === "ledger" ? "← 返回交易流水（保活现场）" : "← 返回观察池（保活现场）";
+        detailRoute.textContent = "/objects/" + item.code;
+
+        const targetObj = curatedItems.find((x) => x.code === item.code) || item;
+        detailCardBody.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">' +
+            "<div>" +
+              '<h2 style="margin:0;font-size:18px;">' + targetObj.nameEx + " · 完整研究档案（04 对象详情）</h2>" +
+              '<div style="margin-top:4px;font-size:12px;color:var(--text-muted);">' + targetObj.code + " · " + targetObj.strategyEx + (targetObj.sectorEx ? " · " + targetObj.sectorEx : "") + "</div>" +
+            "</div>" +
+            '<span class="ls-cs-stage-tag" data-stage="' + (targetObj.stage || "tracking") + '">' + (targetObj.gapPct !== undefined ? "距买点 " + targetObj.gapPct + "%" : "事实流水关联标的") + "</span>" +
+          "</div>" +
+          '<div class="ls-detail-grid">' +
+            '<div class="ls-detail-kv"><span>当前参考价</span><strong>' + (targetObj.price ? targetObj.price.toFixed(2) : "—") + "</strong></div>" +
+            '<div class="ls-detail-kv"><span>目标买点线</span><strong>' + (targetObj.triggerPrice ? targetObj.triggerPrice.toFixed(2) : "—") + "</strong></div>" +
+            '<div class="ls-detail-kv"><span>估值分位 / PE</span><strong>' + (targetObj.valPct ? targetObj.valPct + "% · " + (targetObj.pe || "—") + "x" : "—") + "</strong></div>" +
+            '<div class="ls-detail-kv"><span>股息率 / ROE</span><strong>' + (targetObj.divYield ? targetObj.divYield.toFixed(1) + "% · " + (targetObj.roe || "—") + "%" : "—") + "</strong></div>" +
+          "</div>" +
+          '<div style="font-size:13px;color:var(--text-secondary);line-height:1.65;">' +
+            "<strong>核心研究摘要：</strong>" + (targetObj.thesisEx || targetObj.summaryEx || "完整研究框架与历史决策记录将由 04 对象详情模式承接。") +
+          "</div>" +
+          '<div style="padding:10px 12px;border-radius:var(--radius-sm);background:var(--bg);border:1px dashed var(--gray-300);font-size:12px;color:var(--text-secondary);">' +
+            "<strong>返回现场保活验证：</strong>点击左上角「← 返回」，刚才在列表中选中的预置页签（<code>" + returnSnapshot.vbState.preset + "</code>）、视图（<code>" + returnSnapshot.vbState.view + "</code>）、搜索与筛选胶囊、宽表列显隐、滚动位置以及该行高亮都将 <strong>100% 原样保留</strong>。" +
+          "</div>";
+      }
+
+      btnBackList.addEventListener("click", () => {
+        detailStage.hidden = true;
+        listStage.hidden = false;
+        if (returnSnapshot) {
+          activeId = returnSnapshot.activeId;
+          cs.setActiveId(activeId);
+          const pos = returnSnapshot.scroll;
+          requestAnimationFrame(() => cs.setScrollPos(pos));
+          showToast("已返回列表并 100% 恢复离开前的视图、筛选条件、滚动位置与高亮行。");
+        }
+      });
+
+      /* 挂载 01 视图栏 */
+      const vb = window.PPBModules.listViewBar.mount(document.getElementById("slot-viewbar"), {
+        preset: "all",
+        presets: CURATED_PRESETS,
+        views: ["table", "board", "cards", "timeline"],
+        view: "table",
+        collectionMode: "curated",
+        columns: LCS.CURATED_COLUMNS,
+        viewMode: currentViewMode,
+        onViewChange(v) {
+          cs.setView(v);
+        },
+        onColumnsChange(cols) {
+          cs.setVisibleColumns(cols);
+        },
+        onStateChange() {
+          if (currentScenario === "nomatch") {
+            currentScenario = "normal";
+            syncScenarioBtns("normal");
+          }
+          syncAll();
+        },
+        onCreateClick() {
+          openAddModal();
+        }
+      });
+
+      /* 批量移出二次确认 */
+      const rmModal = document.getElementById("rm-modal");
+      const rmDesc = document.getElementById("rm-desc");
+      let pendingRemoveIds = [];
+
+      function closeRmModal() { rmModal.hidden = true; pendingRemoveIds = []; }
+      document.getElementById("rm-cancel").addEventListener("click", closeRmModal);
+      document.getElementById("rm-cancel-x").addEventListener("click", closeRmModal);
+      rmModal.addEventListener("click", (e) => { if (e.target === rmModal) closeRmModal(); });
+
+      function performRemoveIds(ids) {
+        const idSet = new Set(ids);
+        const removed = [];
+        const remaining = [];
+        curatedItems.forEach((it, idx) => {
+          if (idSet.has(it.id)) removed.push({ item: it, index: idx });
+          else remaining.push(it);
+        });
+        if (!removed.length) return;
+        curatedItems = remaining;
+        if (idSet.has(activeId)) {
+          activeId = null;
+          qd.close();
+        }
+        cs.clearSelection();
+        syncAll();
+        const label = removed.length === 1
+          ? "「" + removed[0].item.nameEx + "」"
+          : removed.length + " 只标的";
+        showUndoToast(removed, label);
+        if (ai) ai.logEvent("已从观察池软移出 " + label + "（5 秒内可撤销，历史档案保留）。");
+      }
+
+      document.getElementById("rm-confirm").addEventListener("click", () => {
+        const ids = pendingRemoveIds.slice();
+        closeRmModal();
+        performRemoveIds(ids);
+      });
+
+      /* 挂载 02 多视图舞台 */
+      const cs = LCS.mount(document.getElementById("slot-stage"), {
+        collectionMode: "curated",
+        items: curatedItems,
+        totalCount: curatedItems.length,
+        view: "table",
+        viewMode: currentViewMode,
+        onInspect(item) {
+          activeId = item.id;
+          const ordered = cs.getOrderedItems();
+          const idx = ordered.findIndex((x) => x.id === item.id);
+          qd.open(item, idx >= 0 ? idx : 0, ordered.length);
+        },
+        onQuickAction(item) {
+          showToast("已携带「" + item.nameEx + "」（现价 " + item.price.toFixed(2) + " / 买点线 " + item.triggerPrice.toFixed(2) + "）前往 05 决策工作 · 买入核对单。");
+          if (ai) ai.logEvent("已从观察池发起「" + item.nameEx + "」买入规则核对。");
+        },
+        onBatchAI(selectedList) {
+          const names = selectedList.map((x) => x.nameEx).join("、");
+          showToast("已将所选 " + selectedList.length + " 项交给底部 AI 副驾分析，请看底部实时纪要。");
+          if (ai) {
+            ai.logEvent(collectionMode === "ledger"
+              ? "收到交易流水复盘请求：" + names + "。正在核对是否出现偏离规则与连续延迟止损模式。"
+              : "收到观察池多标的横向择优请求：" + names + "。建议优先对比估值安全垫与单一行业仓位上限。");
+          }
+        },
+        onBatchStageChange(ids, nextStage) {
+          ids.forEach((id) => {
+            const it = curatedItems.find((x) => x.id === id);
+            if (it) it.stage = nextStage;
+          });
+          syncAll();
+          showToast("已将选中的 " + ids.length + " 项批量更新阶段。");
+        },
+        onBatchRemove(ids, list) {
+          pendingRemoveIds = ids;
+          const names = list.map((x) => "「" + x.nameEx + "」").join("、");
+          rmDesc.textContent = "即将把 " + names + " 共 " + ids.length + " 只标的移出观察池。移出仅清理观察清单，不删除标的历史档案，且移出后 5 秒内可一键撤销。";
+          rmModal.hidden = false;
+        },
+        onClearFilters() {
+          currentScenario = "normal";
+          syncScenarioBtns("normal");
+          vb.setPreset("all");
+          vb.clearFilters();
+          syncAll();
+        },
+        onCreateFirst() {
+          openAddModal();
+        }
+      });
+
+      /* 挂载 03 快速预览抽屉 */
+      const qd = window.PPBModules.listQuickDrawer.mount(document.getElementById("drawer-host"), {
+        collectionMode: "curated",
+        viewMode: currentViewMode,
+        onNavigate(delta) {
+          const ordered = cs.getOrderedItems();
+          const curIdx = ordered.findIndex((x) => x.id === activeId);
+          const nextIdx = curIdx + delta;
+          if (nextIdx < 0 || nextIdx >= ordered.length) return;
+          activeId = ordered[nextIdx].id;
+          cs.setActiveId(activeId);
+          qd.open(ordered[nextIdx], nextIdx, ordered.length);
+        },
+        onClose() {
+          activeId = null;
+          cs.setActiveId(null);
+        },
+        onUpdateStage(id, nextStage) {
+          const it = curatedItems.find((x) => x.id === id);
+          if (!it) return;
+          it.stage = nextStage;
+          syncAll();
+          if (ai) ai.logEvent("观察池原地更新「" + it.nameEx + "」阶段为 " + nextStage + "。");
+        },
+        onUpdateTrigger(id, nextPrice) {
+          const it = curatedItems.find((x) => x.id === id);
+          if (!it) return;
+          it.triggerPrice = nextPrice;
+          LCS.recalcItem(it);
+          if (it.gapPct <= 0) it.stage = "triggered";
+          else if (it.gapPct <= 5) it.stage = "near";
+          syncAll();
+          showToast("已原地更新「" + it.nameEx + "」目标买点线为 " + nextPrice.toFixed(2) + "，距买点重算为 " + it.gapPct + "%。");
+        },
+        onAddNote(id, text) {
+          const pool = collectionMode === "ledger" ? ledgerItems : curatedItems;
+          const it = pool.find((x) => x.id === id);
+          if (!it) return;
+          it.notes.unshift({ date: "12-03", text: text });
+          syncAll();
+        },
+        onRemove(item) {
+          performRemoveIds([item.id]);
+        },
+        onCorrectLedger(item) {
+          const adj = {
+            id: "lg-adj-" + Date.now(),
+            ledgerNo: "TX-20261203-ADJ",
+            code: item.code,
+            nameEx: item.nameEx,
+            nameAbs: item.nameAbs,
+            strategyEx: item.strategyEx,
+            strategyAbs: item.strategyAbs,
+            eventType: "adjust",
+            stage: "adjust",
+            date: "2026-12-03",
+            amount: 0,
+            qty: 0,
+            price: item.price,
+            ruleCheck: "纠错红冲",
+            summaryEx: "针对原流水 " + item.ledgerNo + " 发起纠错红冲留痕（原记录保留可追溯，严禁物理删行）。",
+            summaryAbs: "基于 C 类事实流水规范生成的冲正审计记录。",
+            notes: [{ date: "12-03", text: "系统已保留原始记录并新增一条红冲校验流水。" }]
+          };
+          ledgerItems.unshift(adj);
+          qd.close();
+          syncAll();
+          showToast("已针对 " + item.ledgerNo + " 生成一条「纠错红冲」留痕记录（原流水未删除，保持审计可追溯）。");
+          if (ai) ai.logEvent("已对流水 " + item.ledgerNo + " 发起纠错红冲留痕，符合 C 类派生流水规范。");
+        },
+        onOpenDetail(item) {
+          openDetailDemo(item);
+        },
+        onOpenDecision(item) {
+          showToast("进入 05 决策工作：携带「" + item.nameEx + "」打开买入规则核对单。");
+          if (ai) ai.logEvent("从抽屉发起「" + item.nameEx + "」买入核对单。");
+        }
+      });
+
+      /* ========== 两步「搜索选标 → 设规则线 → 入池」弹窗 ========== */
+      const addModal = document.getElementById("add-modal");
+      const addStep1 = document.getElementById("add-step-1");
+      const addStep2 = document.getElementById("add-step-2");
+      const stepPill1 = document.getElementById("step-pill-1");
+      const stepPill2 = document.getElementById("step-pill-2");
+      const candSearch = document.getElementById("cand-search");
+      const candList = document.getElementById("cand-list");
+      const pickedBanner = document.getElementById("picked-banner");
+      const fStrategy = document.getElementById("f-strategy");
+      const fTrigger = document.getElementById("f-trigger");
+      const fThesis = document.getElementById("f-thesis");
+      const fPreviewGap = document.getElementById("f-preview-gap");
+      let pickedCandidate = null;
+
+      function setAddStep(n) {
+        addStep1.style.display = n === 1 ? "flex" : "none";
+        addStep2.style.display = n === 2 ? "flex" : "none";
+        stepPill1.setAttribute("data-on", n === 1 ? "true" : "false");
+        stepPill2.setAttribute("data-on", n === 2 ? "true" : "false");
+      }
+
+      function renderCandidates() {
+        const kw = (candSearch.value || "").trim().toLowerCase();
+        const existingCodes = new Set(curatedItems.map((x) => x.code));
+        const allPool = LCS.CANDIDATE_CATALOG.concat(
+          curatedItems.slice(0, 3).map((x) => ({
+            code: x.code, nameEx: x.nameEx, sectorEx: x.sectorEx, price: x.price, valPct: x.valPct, divYield: x.divYield
+          }))
+        );
+        const filtered = allPool.filter((c) => {
+          if (!kw) return true;
+          return (c.nameEx + " " + c.code + " " + c.sectorEx).toLowerCase().includes(kw);
+        });
+        candList.innerHTML = filtered.length
+          ? filtered.map((c) => {
+              const exists = existingCodes.has(c.code);
+              return (
+                '<div class="ls-cand-row" data-cand-code="' + c.code + '" data-exists="' + (exists ? "true" : "false") + '">' +
+                  "<div>" +
+                    '<div class="ls-cand-title">' + c.nameEx + " <span style='color:var(--text-muted);font-weight:400;'>" + c.code + "</span></div>" +
+                    '<div class="ls-cand-sub">' + c.sectorEx + " · 现价 " + c.price.toFixed(2) + " · 估值分位 " + c.valPct + "% · 股息 " + c.divYield.toFixed(1) + "%</div>" +
+                  "</div>" +
+                  (exists
+                    ? '<span class="ls-cs-stage-tag">已在观察池</span>'
+                    : '<button type="button" class="btn" style="font-size:11.5px;padding:3px 9px;">选择 →</button>') +
+                "</div>"
+              );
+            }).join("")
+          : '<div style="padding:20px;text-align:center;font-size:12px;color:var(--text-muted);">未检索到匹配候选标的</div>';
+      }
+
+      function updateGapPreview() {
+        if (!pickedCandidate) return;
+        const trig = parseFloat(fTrigger.value);
+        if (!Number.isFinite(trig) || trig <= 0) {
+          fPreviewGap.textContent = "请输入大于 0 的目标买点线";
+          return;
+        }
+        const gap = Number((((pickedCandidate.price - trig) / trig) * 100).toFixed(1));
+        const stLabel = gap <= 0 ? "已入击球区（今日触发）" : (gap <= 5 ? "近击球区（≤5%）" : "深度跟踪");
+        fPreviewGap.innerHTML =
+          "按当前价 <strong>" + pickedCandidate.price.toFixed(2) + "</strong> 计算，距买点 <strong>" + (gap > 0 ? "+" : "") + gap + "%</strong> → 初始归类：<strong>" + stLabel + "</strong>";
+      }
+
+      function openAddModal() {
+        pickedCandidate = null;
+        candSearch.value = "";
+        setAddStep(1);
+        renderCandidates();
+        addModal.hidden = false;
+        candSearch.focus();
+      }
+
+      function closeAddModal() { addModal.hidden = true; }
+      document.getElementById("add-cancel-x").addEventListener("click", closeAddModal);
+      addModal.addEventListener("click", (e) => { if (e.target === addModal) closeAddModal(); });
+      candSearch.addEventListener("input", renderCandidates);
+
+      candList.addEventListener("click", (e) => {
+        const row = e.target.closest("[data-cand-code]");
+        if (!row || row.getAttribute("data-exists") === "true") return;
+        const code = row.getAttribute("data-cand-code");
+        const found = LCS.CANDIDATE_CATALOG.find((c) => c.code === code);
+        if (!found) return;
+        pickedCandidate = found;
+        pickedBanner.innerHTML =
+          "<div><strong>" + found.nameEx + "</strong> (" + found.code + ") · " + found.sectorEx + "</div>" +
+          "<div>现价 <strong>" + found.price.toFixed(2) + "</strong> · 估值 <strong>" + found.valPct + "%</strong></div>";
+        fStrategy.value = found.defaultStrategy;
+        fTrigger.value = found.suggestedTrigger.toFixed(2);
+        fThesis.value = found.thesisEx;
+        updateGapPreview();
+        setAddStep(2);
+        fTrigger.focus();
+      });
+
+      fTrigger.addEventListener("input", updateGapPreview);
+      document.getElementById("btn-step-prev").addEventListener("click", () => {
+        setAddStep(1);
+        candSearch.focus();
+      });
+
+      addStep2.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!pickedCandidate) return;
+        const trig = parseFloat(fTrigger.value);
+        const thesis = fThesis.value.trim();
+        if (!Number.isFinite(trig) || trig <= 0 || !thesis) return;
+        const gap = ((pickedCandidate.price - trig) / trig) * 100;
+        const stage = gap <= 0 ? "triggered" : (gap <= 5 ? "near" : "tracking");
+        const newItem = LCS.recalcItem({
+          id: "w-" + Date.now(),
+          code: pickedCandidate.code,
+          nameEx: pickedCandidate.nameEx,
+          nameAbs: pickedCandidate.nameAbs,
+          strategyEx: fStrategy.value,
+          strategyAbs: "归属 A",
+          sectorEx: pickedCandidate.sectorEx,
+          sectorAbs: pickedCandidate.sectorAbs,
+          stage: stage,
+          price: pickedCandidate.price,
+          triggerPrice: trig,
+          valPct: pickedCandidate.valPct,
+          divYield: pickedCandidate.divYield,
+          pe: pickedCandidate.pe,
+          roe: pickedCandidate.roe,
+          mcap: pickedCandidate.mcap,
+          updatedAt: "12-03",
+          spark: pickedCandidate.spark,
+          thesisEx: thesis,
+          thesisAbs: "新纳入观察对象，已配置规则阈值。",
+          ruleSummaryEx: "回踩目标买点线 " + trig.toFixed(2) + " 触发关注 · " + thesis,
+          ruleSummaryAbs: "触及设定阈值线后进入处置态",
+          notes: [{ date: "12-03", text: "从候选库检索入池，设定买点线 " + trig.toFixed(2) + "：" + thesis }]
+        });
+        curatedItems.unshift(newItem);
+        currentScenario = "normal";
+        syncScenarioBtns("normal");
+        closeAddModal();
+        activeId = newItem.id;
+        cs.setActiveId(activeId);
+        syncAll();
+        showToast("已将「" + newItem.nameEx + "」加入观察池（买点线 " + trig.toFixed(2) + "）。");
+        if (ai) ai.logEvent("通过两步搜选入池新增「" + newItem.nameEx + "」（买点线 " + trig.toFixed(2) + "）。");
+      });
+
+      /* ========== 顶部工具栏切换（集合类型 / 视角 / 边界态） ========== */
+      function syncScenarioBtns(sc) {
+        document.querySelectorAll("[data-sc]").forEach((b) => {
+          const on = b.getAttribute("data-sc") === sc;
+          b.className = on ? "btn btn--primary" : "btn";
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+      }
+
+      document.querySelectorAll("[data-cm]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const nextMode = b.getAttribute("data-cm");
+          if (nextMode === collectionMode) return;
+          collectionMode = nextMode;
+          detailStage.hidden = true;
+          listStage.hidden = false;
+          hideToast();
+          activeId = null;
+
+          if (collectionMode === "ledger") {
+            const defCols = LCS.LEDGER_COLUMNS.filter((c) => c.defaultVisible).map((c) => c.key);
+            vb.setCollectionConfig({
+              collectionMode: "ledger",
+              presets: LEDGER_PRESETS,
+              preset: "all",
+              views: ["table", "timeline"],
+              columns: LCS.LEDGER_COLUMNS,
+              visibleColumns: defCols,
+              resetFilters: true
+            });
+            cs.setCollectionMode("ledger", defCols);
+            cs.setView("table");
+            qd.setCollectionMode("ledger");
+          } else {
+            const defCols = LCS.CURATED_COLUMNS.filter((c) => c.defaultVisible).map((c) => c.key);
+            vb.setCollectionConfig({
+              collectionMode: "curated",
+              presets: CURATED_PRESETS,
+              preset: "all",
+              views: ["table", "board", "cards", "timeline"],
+              columns: LCS.CURATED_COLUMNS,
+              visibleColumns: defCols,
+              resetFilters: true
+            });
+            cs.setCollectionMode("curated", defCols);
+            cs.setView("table");
+            qd.setCollectionMode("curated");
+          }
+
+          document.querySelectorAll("[data-cm]").forEach((x) => {
+            const on = x === b;
+            x.className = on ? "btn btn--primary" : "btn";
+            x.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+          syncAll();
+        });
+      });
+
+      document.querySelectorAll("[data-vm]").forEach((b) => {
+        b.addEventListener("click", () => {
+          currentViewMode = b.getAttribute("data-vm");
+          vb.setViewMode(currentViewMode);
+          cs.setViewMode(currentViewMode);
+          qd.setViewMode(currentViewMode);
+          ai.setViewMode(currentViewMode);
+          syncAll();
+          document.querySelectorAll("[data-vm]").forEach((x) => {
+            const on = x === b;
+            x.className = on ? "btn btn--primary" : "btn";
+            x.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+        });
+      });
+
+      document.querySelectorAll("[data-sc]").forEach((b) => {
+        b.addEventListener("click", () => {
+          currentScenario = b.getAttribute("data-sc");
+          detailStage.hidden = true;
+          listStage.hidden = false;
+          qd.close();
+          cs.clearSelection();
+          syncScenarioBtns(currentScenario);
+          syncAll();
+        });
+      });
+
+      syncAll();
+    })();
+  </script>
+</body>
+</html>

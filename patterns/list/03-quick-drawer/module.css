@@ -1,0 +1,499 @@
+/* 03 快速预览抽屉（Quick Drawer）· 独立组件样式（单一事实源）
+ * 严格使用 .ls-qd-* 命名空间隔离，挂载于中层窗口容器内部，绝不遮挡外部全局 AI 副驾。
+ */
+
+.ls-qd-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(24, 24, 27, 0.14);
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.ls-qd-overlay[hidden] {
+  display: none;
+}
+
+.ls-qd-panel {
+  width: 432px;
+  max-width: 92%;
+  height: 100%;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: -12px 0 32px rgba(15, 23, 42, 0.12);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 顶部连翻控制条 */
+.ls-qd-top {
+  flex: 0 0 auto;
+  height: 44px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ls-qd-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ls-qd-nav-btn {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ls-qd-nav-btn:hover:not(:disabled) {
+  border-color: var(--gray-900);
+}
+
+.ls-qd-nav-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ls-qd-pos {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+}
+
+.ls-qd-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ls-qd-kbd {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.ls-qd-close {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ls-qd-close:hover {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+/* 中部滚动内容区 */
+.ls-qd-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.ls-qd-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ls-qd-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.ls-qd-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ls-qd-stage-select {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ls-qd-stage-select[data-stage="triggered"] {
+  border-color: var(--highlight-light);
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
+}
+
+.ls-qd-stage-select[data-stage="near"] {
+  border-color: #fde68a;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.ls-qd-ro-pill {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* 核心规则距离卡片 */
+.ls-qd-rule-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ls-qd-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ls-qd-metric {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ls-qd-metric__k {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.ls-qd-metric__v {
+  font-size: 14.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.ls-qd-metric__v--hit {
+  color: var(--highlight-text);
+}
+
+.ls-qd-metric__v--near {
+  color: var(--warn);
+}
+
+.ls-qd-gauge-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ls-qd-gauge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ls-qd-gauge {
+  position: relative;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--gray-200);
+}
+
+.ls-qd-gauge__tick {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  background: var(--gray-700);
+  border-radius: 1px;
+}
+
+.ls-qd-gauge__dot {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  transform: translate(-50%, -50%);
+  background: var(--gray-500);
+  border: 1.5px solid var(--surface);
+}
+
+.ls-qd-gauge__dot[data-stage="triggered"] {
+  background: var(--highlight);
+}
+
+.ls-qd-gauge__dot[data-stage="near"] {
+  background: var(--warn);
+}
+
+.ls-qd-rule-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* 原地微调买点线 */
+.ls-qd-trigger-edit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 12px;
+}
+
+.ls-qd-trigger-inputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ls-qd-num-input {
+  width: 86px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ls-qd-mini-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-300);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ls-qd-mini-btn:hover {
+  border-color: var(--gray-900);
+}
+
+/* 原地轻笔记与记录流 */
+.ls-qd-sec-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ls-qd-note-form {
+  display: flex;
+  gap: 6px;
+}
+
+.ls-qd-note-input {
+  flex: 1 1 auto;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.ls-qd-note-input:focus {
+  outline: none;
+  border-color: var(--gray-900);
+  background: var(--surface);
+}
+
+.ls-qd-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.ls-qd-note-item {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.ls-qd-note-date {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  margin-right: 6px;
+}
+
+/* 安全移出区（弱化折叠，需内联二次确认 + 5秒撤销，不与高频按钮平级防误触） */
+.ls-qd-danger-zone {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ls-qd-remove-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.ls-qd-remove-trigger {
+  border: none;
+  background: transparent;
+  color: #b91c1c;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.ls-qd-remove-trigger:hover {
+  background: #fef2f2;
+}
+
+.ls-qd-confirm-box {
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 11.5px;
+  color: #7f1d1d;
+  line-height: 1.45;
+}
+
+.ls-qd-confirm-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.ls-qd-confirm-btn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 4px;
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: #ffffff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* 底部双出口（04 对象详情 + 05 决策工作） */
+.ls-qd-foot {
+  flex: 0 0 auto;
+  padding: 11px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ls-qd-foot-btn {
+  flex: 1 1 0;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-300);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ls-qd-foot-btn:hover {
+  border-color: var(--gray-900);
+}
+
+.ls-qd-foot-btn--primary {
+  border-color: var(--gray-900);
+  background: var(--gray-900);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.ls-qd-foot-btn--hit {
+  border-color: var(--highlight);
+  background: var(--highlight);
+  color: #ffffff;
+  font-weight: 600;
+}
