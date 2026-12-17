@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>00 三段式手风琴左侧主导航（Sidebar Nav）· Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    .page { max-width: 1220px; margin: 0 auto; padding: 20px 20px 72px; display: flex; flex-direction: column; gap: 16px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .crumb strong { color: var(--text-primary); }
+    .intro h1 { margin: 0; font-size: 19px; font-weight: 600; }
+    .intro p { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); max-width: 900px; line-height: 1.6; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .toolbar__group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .toolbar__label { font-size: 12px; color: var(--text-muted); }
+
+    .demo-win {
+      border: 1px solid #d4d4d8;
+      border-radius: 14px;
+      background: var(--bg);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+      display: flex;
+      min-height: 580px;
+      overflow: hidden;
+    }
+    .demo-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .demo-hdr {
+      height: 48px;
+      padding: 0 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .demo-body {
+      flex: 1 1 auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .demo-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .demo-tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .demo-tab {
+      padding: 8px 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      position: relative;
+    }
+    .demo-tab[aria-selected="true"] {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+    .demo-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      left: 8px; right: 8px; bottom: -1px;
+      height: 2px;
+      background: var(--gray-900);
+    }
+    .echo {
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 1px dashed var(--gray-300);
+      background: var(--surface);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a><span>/</span>
+        <a href="../README.md">00 全局壳层与导航</a><span>/</span>
+        <strong>01 三段式手风琴主导航</strong>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a class="btn" href="./spec.md">查看规范</a>
+        <a class="btn" href="../../../app.html">打开全站驾驶舱 ↗</a>
+      </div>
+    </div>
+
+    <div class="intro">
+      <h1>00 全局壳层与导航 · 三段式手风琴主导航（Sidebar Nav）</h1>
+      <p>导航栏按「用户业务心智」而非「六类页面范式」组织：顶段枢纽（工作台）× 中段纵向专属（多策略手风琴单组展开）× 中段横向共用（进页再切策略标签）× 底段钉底（系统设置）；支持 204px ↔ 58px 一键收起给宽图宽表让出空间，并演示「带参跳转 vs 直点公共页」上下文记忆。</p>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar__group">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn btn--primary" data-vm="example">业务示例（投资系统）</button>
+        <button type="button" class="btn" data-vm="abstract">普适设计逻辑</button>
+      </div>
+      <div class="toolbar__group">
+        <button type="button" class="btn" id="btn-alerts">开启硬触发微标</button>
+        <button type="button" class="btn" id="btn-clear-alerts">静默无微标</button>
+        <button type="button" class="btn" id="btn-toggle-collapse">切换侧栏收起</button>
+      </div>
+    </div>
+
+    <div class="demo-win">
+      <div id="nav-slot" style="display:flex;"></div>
+      <div class="demo-main">
+        <header class="demo-hdr">
+          <span id="page-title">工作台</span>
+          <span class="badge" id="page-pattern">对应范式：01 工作台</span>
+        </header>
+        <section class="demo-body">
+          <div class="demo-card" id="stage-card"></div>
+          <div class="echo" id="echo">点击左侧策略组体验「手风琴单组展开」，或在「月度决策」里点击带参跳转体验「策略上下文记忆」。</div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="./module.js"></script>
+  <script>
+    (function () {
+      const titleEl = document.getElementById("page-title");
+      const patEl = document.getElementById("page-pattern");
+      const stageCard = document.getElementById("stage-card");
+      const echo = document.getElementById("echo");
+
+      const publicLastTab = { list: "all", analytics: "all", form: "rotation" };
+      let currentKey = "workbench";
+      let currentViewMode = "example";
+
+      function renderStage(key, forcedTab, reason) {
+        currentKey = key;
+        const isPublic = ["list", "analytics", "form"].includes(key);
+        if (isPublic && forcedTab) publicLastTab[key] = forcedTab;
+
+        if (isPublic) {
+          const tabs = [
+            { id: "all", label: key === "form" ? "通用设置" : "全盘汇总" },
+            { id: "rotation", label: "策略 A · 周期轮动" },
+            { id: "breakout", label: "策略 B · 趋势突破" },
+            { id: "dividend", label: "策略 C · 稳健收息" }
+          ];
+          const curTab = publicLastTab[key] || "all";
+          stageCard.innerHTML =
+            '<div class="demo-tabs">' +
+              tabs.map((t) => '<button type="button" class="demo-tab" data-pub-tab="' + t.id + '" aria-selected="' + (t.id === curTab ? "true" : "false") + '">' + t.label + "</button>").join("") +
+            "</div>" +
+            '<div style="font-size:13px;color:var(--text-secondary);line-height:1.6;">' +
+              "当前位于横向共用页，采用 <strong>通道 2（页内二级页签）</strong> 切换策略。当前选中标签：<strong>" + tabs.find((x) => x.id === curTab).label + "</strong>。" +
+              (reason ? "<br /><span style='color:var(--highlight-text);'>" + reason + "</span>" : "") +
+            "</div>";
+          stageCard.querySelectorAll("[data-pub-tab]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              publicLastTab[key] = btn.getAttribute("data-pub-tab");
+              renderStage(key, null, "已记住你在此公共页选择的标签，下次从左侧栏直接点回来将自动停在这里。");
+            });
+          });
+        } else if (key === "rot-decision") {
+          stageCard.innerHTML =
+            '<h3 style="margin:0;font-size:15px;">策略 A · 月度决策（业务专属页 · 05 决策工作）</h3>' +
+            '<p style="margin:0;font-size:13px;color:var(--text-secondary);line-height:1.6;">策略专属页直接放在左侧「策略 A · 周期轮动」手风琴组下；从这里带参跳往跨策略公共页时，会自动定位到「策略 A · 周期轮动」标签：</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn btn--primary" id="jump-holdings">带参查看策略 A 持仓 ↗</button>' +
+              '<button type="button" class="btn" id="jump-settings">带参调整策略 A 参数 ↗</button>' +
+            "</div>";
+          document.getElementById("jump-holdings").addEventListener("click", () => {
+            nav.setActive("list");
+            titleEl.textContent = "当前持仓";
+            patEl.textContent = "对应范式：03 集合列表";
+            renderStage("list", "rotation", "✓ 由「月度决策」带参直达，已自动锁定「策略 A · 周期轮动」标签。");
+          });
+          document.getElementById("jump-settings").addEventListener("click", () => {
+            nav.setActive("form");
+            titleEl.textContent = "系统设置";
+            patEl.textContent = "对应范式：06 录入与配置";
+            renderStage("form", "rotation", "✓ 由「月度决策」带参直达，已自动锁定「策略 A · 周期轮动」参数标签。");
+          });
+        } else {
+          stageCard.innerHTML =
+            '<h3 style="margin:0;font-size:15px;">' + titleEl.textContent + "</h3>" +
+            '<p style="margin:0;font-size:13px;color:var(--text-secondary);line-height:1.6;">演示「导航归属（按业务域）」与「页面范式（按当下任务）」正交解耦。点击左侧其他策略组可看到手风琴自动收起上一组、展开当前组。</p>';
+        }
+      }
+
+      const nav = window.PPBModules.shellNav.mount(document.getElementById("nav-slot"), {
+        activeKey: "workbench",
+        expandedGroup: "rotation",
+        badges: { workbench: { count: 2 }, "rot-decision": { dot: true } },
+        onNavigate(item, meta) {
+          const isAbs = currentViewMode === "abstract";
+          const lbl = isAbs ? item.labelAbs : item.labelEx;
+          titleEl.textContent = meta.group ? (isAbs ? meta.group.labelAbs : meta.group.labelEx) + " · " + lbl : lbl;
+          patEl.textContent = "对应范式：" + (item.pattern || "—");
+          renderStage(item.key, null, null);
+          echo.textContent = "导航事件：key=" + item.key + " · source=" + meta.source + " · state=" + JSON.stringify(nav.getState());
+        },
+        onCollapseChange(c) {
+          echo.textContent = "侧栏已" + (c ? "收起（58px，为趋势图/宽表释放 146px 横向画布）" : "展开（204px）");
+        }
+      });
+
+      renderStage("workbench", null, null);
+
+      document.querySelectorAll("[data-vm]").forEach((b) => {
+        b.addEventListener("click", () => {
+          currentViewMode = b.getAttribute("data-vm");
+          nav.setViewMode(currentViewMode);
+          document.querySelectorAll("[data-vm]").forEach((x) => { x.className = x === b ? "btn btn--primary" : "btn"; });
+        });
+      });
+
+      document.getElementById("btn-alerts").addEventListener("click", () => {
+        nav.setBadges({ workbench: { count: 2 }, "rot-decision": { dot: true } });
+      });
+      document.getElementById("btn-clear-alerts").addEventListener("click", () => {
+        nav.setBadges({});
+      });
+      document.getElementById("btn-toggle-collapse").addEventListener("click", () => {
+        nav.setCollapsed(!nav.getState().collapsed);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,443 @@
+/* 00 全局壳层与导航 · 三段式手风琴左侧主导航（Sidebar Nav）· 单一事实源样式
+ * 严格使用 .sn-* 命名空间隔离，支持 204px 展开态 ↔ 58px 极简收起态、单组手风琴展开、克制状态微标。
+ */
+
+.sn {
+  position: relative;
+  z-index: 10;
+  width: 204px;
+  flex: 0 0 204px;
+  height: 100%;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  border-radius: 13px 0 0 13px;
+  padding: 14px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: width 0.16s ease, flex-basis 0.16s ease, padding 0.16s ease;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.sn[data-collapsed="true"] {
+  width: 58px;
+  flex-basis: 58px;
+  padding: 14px 8px 12px;
+}
+
+/* 顶部品牌与一键收起按钮 */
+.sn-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 4px 4px;
+}
+
+.sn[data-collapsed="true"] .sn-brand-row {
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0 4px;
+}
+
+.sn-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sn-brand__dot {
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+  background: var(--gray-900);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sn-brand__text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sn[data-collapsed="true"] .sn-brand__text {
+  display: none;
+}
+
+.sn-collapse-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.sn-collapse-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+
+/* 导航滚动体（正常单屏无滚动条，仅极窄高时优雅降级） */
+.sn-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.sn-body::-webkit-scrollbar {
+  display: none;
+}
+
+/* 分区标题 */
+.sn-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sn-sec--sep {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.sn-sec__label {
+  padding: 0 8px 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sn[data-collapsed="true"] .sn-sec__label {
+  display: none;
+}
+
+/* 通用导航项 */
+.sn-item {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease, color 0.12s ease;
+  position: relative;
+}
+
+.sn-item:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.sn-item[aria-current="page"] {
+  background: var(--gray-900);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sn[data-collapsed="true"] .sn-item {
+  justify-content: center;
+  padding: 0;
+  height: 34px;
+}
+
+.sn-item__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sn-ic {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  opacity: 0.78;
+}
+
+.sn-item[aria-current="page"] .sn-ic {
+  opacity: 1;
+}
+
+.sn-item__text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sn[data-collapsed="true"] .sn-item__text,
+.sn[data-collapsed="true"] .sn-item__right {
+  display: none;
+}
+
+.sn-item__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* 克制状态微标（仅硬触发待办亮计数或 5px 琥珀微点） */
+.sn-badge {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sn-item[aria-current="page"] .sn-badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.sn-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--warn);
+  flex-shrink: 0;
+}
+
+.sn[data-collapsed="true"] .sn-item[data-has-alert="true"]::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--warn);
+}
+
+.sn-tag {
+  font-size: 10px;
+  color: var(--text-muted);
+  background: var(--surface-subtle);
+  border-radius: var(--radius-pill);
+  padding: 1px 6px;
+  line-height: 1.4;
+}
+
+.sn-item[aria-current="page"] .sn-tag {
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* 纵向手风琴策略组（单组展开） */
+.sn-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sn-group__head {
+  width: 100%;
+  height: 31px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+  position: relative;
+}
+
+.sn-group__head:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.sn-group[data-has-active="true"] > .sn-group__head {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.sn[data-collapsed="true"] .sn-group__head {
+  justify-content: center;
+  padding: 0;
+  height: 34px;
+}
+
+.sn[data-collapsed="true"] .sn-group[data-has-active="true"] > .sn-group__head {
+  background: var(--gray-900);
+  color: #ffffff;
+}
+
+.sn[data-collapsed="true"] .sn-group__head .sn-item__text,
+.sn[data-collapsed="true"] .sn-group__head .sn-item__right {
+  display: none;
+}
+
+.sn-group__chev {
+  font-size: 10px;
+  color: var(--text-muted);
+  transition: transform 0.14s ease;
+}
+
+.sn-group[data-expanded="true"] .sn-group__chev {
+  transform: rotate(90deg);
+}
+
+.sn-group__children {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 0 3px 16px;
+  margin-left: 11px;
+  border-left: 1px solid var(--border);
+}
+
+.sn-group[data-expanded="false"] .sn-group__children,
+.sn[data-collapsed="true"] .sn-group__children {
+  display: none;
+}
+
+.sn-subitem {
+  width: 100%;
+  height: 29px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.sn-subitem:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.sn-subitem[aria-current="page"] {
+  background: var(--gray-900);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sn-subitem[aria-current="page"] .sn-tag {
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.sn-subitem[aria-current="page"] .sn-dot {
+  background: #fbbf24;
+}
+
+/* 底段钉底（系统设置 + 数据同步状态） */
+.sn-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sn-status {
+  padding: 2px 8px 0;
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sn[data-collapsed="true"] .sn-status {
+  justify-content: center;
+  padding: 4px 0 0;
+}
+
+.sn[data-collapsed="true"] .sn-status__text {
+  display: none;
+}
+
+.sn-status__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--highlight);
+  flex-shrink: 0;
+}
+
+.sn-status__dot[data-stale="true"] {
+  background: var(--warn);
+}
+
+@media (max-width: 1024px) {
+  .sn,
+  .sn[data-collapsed="true"] {
+    width: 100%;
+    flex: none;
+    height: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    border-radius: 13px 13px 0 0;
+    padding: 12px;
+  }
+
+  .sn-collapse-btn {
+    display: none;
+  }
+}

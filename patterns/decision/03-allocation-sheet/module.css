@@ -1,0 +1,473 @@
+/* 03 全宽配额执行单（Allocation Sheet）· 独立组件样式（单一事实源）
+ * 命名空间：.dc-as-*
+ */
+
+.dc-as {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dc-as--fixed {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dc-as[data-stale="true"] {
+  opacity: 0.78;
+}
+
+/* 工作台内放大（铺满 .dc-view / 628px 工作台内容区，绝不遮盖全局壳层） */
+.dc-as.is-expanded {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  z-index: 40;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  border-color: var(--gray-300);
+}
+
+/* 顶栏：统一页面级下划线页签 */
+.dc-as-bar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  height: 36px;
+  min-height: 36px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.dc-as-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dc-as-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dc-as-tab:hover {
+  color: var(--text-primary);
+}
+
+.dc-as-tab[aria-selected="true"] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.dc-as-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--gray-900);
+}
+
+.dc-as-cnt {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-as-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.dc-as-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--gray-100);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+
+.dc-as-seg-btn {
+  height: 18px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dc-as-seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.dc-as-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dc-as-btn:hover:not(:disabled) {
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+}
+
+.dc-as-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 中部表格滚动容器 */
+.dc-as-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.dc-as-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-as-table th,
+.dc-as-table td {
+  padding: 7px 9px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.dc-as-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.dc-as-table th.dc-as-num,
+.dc-as-table td.dc-as-num {
+  text-align: right;
+}
+
+.dc-as-table tbody tr:hover {
+  background: var(--bg);
+}
+
+.dc-as-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: #fafafa;
+  border-top: 1px solid var(--gray-300);
+  border-bottom: none;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dc-as-etf-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.dc-as-etf-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dc-as-etf-arrow {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.dc-as-code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* 原地回填实盘入场价输入框 */
+.dc-as-price-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.dc-as-price-input {
+  width: 68px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid #f5c6a5;
+  background: #fffaf5;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-as-price-input:focus {
+  outline: none;
+  border-color: var(--gray-900);
+  background: #ffffff;
+}
+
+.dc-as-price-input[data-edited="true"] {
+  border-color: var(--gray-900);
+  background: #ffffff;
+}
+
+.dc-as-price-input:disabled {
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+
+.dc-as-diff {
+  font-size: 10px;
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.dc-as-weight-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.dc-as-wtrack {
+  width: 34px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--gray-200);
+  overflow: hidden;
+}
+
+.dc-as-wfill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--gray-700);
+}
+
+.dc-as-lot {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.dc-as-muted {
+  color: var(--text-muted);
+}
+
+/* 全赛道筛选状态标签 */
+.dc-as-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dc-as-pill--sel {
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
+  border: 1px solid var(--highlight-light);
+}
+
+.dc-as-pill--sub {
+  background: var(--gray-100);
+  color: var(--text-secondary);
+}
+
+.dc-as-pill--cool {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.dc-as-pill--watch {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+/* N = 0 空仓月与冷启动空态 */
+.dc-as-empty {
+  margin: 22px 16px;
+  padding: 28px 20px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--gray-300);
+  background: var(--bg);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.dc-as-empty strong {
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.dc-as-empty span {
+  font-size: 12px;
+  color: var(--text-secondary);
+  max-width: 560px;
+}
+
+/* 底部钉底拍板回写栏 */
+.dc-as-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  min-height: 44px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.dc-as-foot-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dc-as-summary {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dc-as-summary strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.dc-as-note {
+  flex: 1 1 160px;
+  max-width: 280px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.dc-as-note:focus {
+  outline: none;
+  border-color: var(--gray-900);
+}
+
+.dc-as-note:disabled {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.dc-as-foot-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.dc-as-done-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--highlight-text);
+  white-space: nowrap;
+}
+
+.dc-as-commit-btn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-900);
+  background: var(--gray-900);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dc-as-commit-btn:hover:not(:disabled) {
+  background: var(--gray-700);
+}
+
+.dc-as-commit-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

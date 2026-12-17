@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>02 弹性风控预警带 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    .page { max-width: 1180px; margin: 0 auto; padding: 20px 20px 72px; display: flex; flex-direction: column; gap: 16px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .crumb strong { color: var(--text-primary); }
+    .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a><span>/</span>
+        <a href="../demo.html">05 决策工作总装</a><span>/</span>
+        <strong>02 弹性风控预警带</strong>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a class="btn" href="./spec.md">查看规范</a>
+        <a class="btn" href="../demo.html">进入 05 总装 ↗</a>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" class="btn btn--primary" id="b-calm">常态安全（32px 收折）</button>
+      <button type="button" class="btn" id="b-stop">触发风控预警（展开回填退出价）</button>
+    </div>
+
+    <div id="mount"></div>
+  </main>
+
+  <script src="../decision-engine.js"></script>
+  <script src="./module.js"></script>
+  <script>
+    (function () {
+      const store = window.PPBModules.decisionEngine.createStore("build");
+      const inst = window.PPBModules.decisionStopStrip.mount(document.getElementById("mount"), {
+        data: store.compute(),
+        onChangeFillPrice(lotId, p) { inst.setData(store.setStopFillPrice(lotId, p)); },
+        onConfirmStop(lotId) { inst.setData(store.confirmStopAlert(lotId)); },
+        onUndoStop(lotId) { inst.setData(store.undoStopAlert(lotId)); }
+      });
+
+      document.getElementById("b-calm").addEventListener("click", (e) => {
+        inst.setData(store.loadScenario("build"));
+        e.target.className = "btn btn--primary";
+        document.getElementById("b-stop").className = "btn";
+      });
+      document.getElementById("b-stop").addEventListener("click", (e) => {
+        inst.setData(store.loadScenario("stop"));
+        e.target.className = "btn btn--primary";
+        document.getElementById("b-calm").className = "btn";
+      });
+    })();
+  </script>
+</body>
+</html>

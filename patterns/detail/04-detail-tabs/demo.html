@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>04 底层结构化明细页签 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    .page { max-width: 1180px; margin: 0 auto; padding: 20px 20px 72px; display: flex; flex-direction: column; gap: 16px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .crumb strong { color: var(--text-primary); }
+    .intro h1 { margin: 0; font-size: 19px; font-weight: 600; }
+    .intro p { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); max-width: 900px; }
+    .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .echo { padding: 10px 14px; border-radius: var(--radius-md); border: 1px dashed var(--gray-300); background: var(--surface); font-size: 12px; color: var(--text-secondary); font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a><span>/</span>
+        <a href="../demo.html">04 对象详情总装</a><span>/</span>
+        <strong>04 底层结构化明细页签</strong>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a class="btn" href="./spec.md">查看规范</a>
+        <a class="btn" href="../demo.html">进入 04 总装 ↗</a>
+      </div>
+    </div>
+
+    <div class="intro">
+      <h1>04 底层结构化明细页签（Structured Detail Tabs）</h1>
+      <p>页内双下划线页签分区收纳：波段顶底台账（点行原地高亮联动主图，零滚动回弹）与逐日明细（单一口径基准价 + 月点/拐点快筛 + 明确分页 + CSV 导出）。</p>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" class="btn btn--primary" data-etf="516310">银行 516310</button>
+      <button type="button" class="btn" data-etf="516350">芯片 516350</button>
+      <button type="button" class="btn" data-etf="512010">医药龙头 512010</button>
+    </div>
+
+    <div id="mount"></div>
+    <div class="echo" id="echo">切换 2 个页签、点击波段行或点击「CSV」测试底层明细交互。</div>
+  </main>
+
+  <script src="../real-etf-data.js"></script>
+  <script src="../trend-engine.js"></script>
+  <script src="./module.js"></script>
+  <script>
+    (function () {
+      const store = window.PPBModules.detailTrendEngine.createStore();
+      const echo = document.getElementById("echo");
+      const inst = window.PPBModules.detailTabs.mount(document.getElementById("mount"), {
+        data: store.compute("516310"),
+        onSelectWave(wid) { echo.textContent = wid ? ("选中波段 " + wid + " → 同步联动上方主图高亮") : "取消波段高亮"; },
+        onExportCsv(name, cnt) { echo.textContent = "已导出 CSV：" + name + "（共 " + cnt + " 条明细记录）"; }
+      });
+
+      document.querySelectorAll("[data-etf]").forEach((b) => {
+        b.addEventListener("click", () => {
+          inst.setData(store.compute(b.getAttribute("data-etf")));
+          document.querySelectorAll("[data-etf]").forEach((x) => { x.className = x === b ? "btn btn--primary" : "btn"; });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

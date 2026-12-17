@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>04 对象详情总装（策略 A · 趋势划分）· Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../tokens.css" />
+  <!-- 单一事实源：零拷贝加载 00 左侧导航 + 04 对象详情 4 个分模块 + 06 全局 AI 副驾 -->
+  <link rel="stylesheet" href="../navigation/01-sidebar-nav/module.css" />
+  <link rel="stylesheet" href="./00-etf-rail/module.css" />
+  <link rel="stylesheet" href="./01-object-header/module.css" />
+  <link rel="stylesheet" href="./02-state-chart/module.css" />
+  <link rel="stylesheet" href="./04-detail-tabs/module.css" />
+  <link rel="stylesheet" href="../workbench/06-ai-copilot/module.css" />
+  <style>
+    .page {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: var(--space-5) var(--space-5) 80px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .crumb strong { color: var(--text-primary); font-weight: 600; }
+
+    .intro h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .intro p {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+      max-width: 1080px;
+      line-height: 1.6;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+    }
+
+    .toolbar__group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toolbar__label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    /* 三层驾驶舱壳层（与 app.html 完全同构） */
+    .cockpit-shell {
+      border-radius: 16px;
+      background: #eff1f5;
+      border: 1px solid var(--border);
+      padding: 14px 18px 20px;
+    }
+
+    .cockpit-canvas {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cockpit-motto {
+      text-align: center;
+      padding: 2px 12px 1px;
+    }
+
+    .cockpit-motto__meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+
+    .cockpit-motto__text {
+      margin: 2px 0 0;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .sys-window {
+      border: 1px solid #d4d4d8;
+      border-radius: 14px;
+      background: var(--bg);
+      box-shadow: 0 10px 32px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      display: flex;
+      min-height: 708px;
+    }
+
+    .app-sidebar-host {
+      display: flex;
+      flex-shrink: 0;
+    }
+
+    .app-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-header {
+      position: relative;
+      z-index: 10;
+      height: 48px;
+      padding: 0 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      border-radius: 0 13px 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .app-header__left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .app-header__left strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .app-content {
+      padding: 12px 16px 14px;
+      height: 654px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .dt-view {
+      position: relative;
+      display: flex;
+      flex-direction: row;
+      gap: 10px;
+      height: 628px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .dt-rail-slot {
+      width: 184px;
+      height: 100%;
+      flex-shrink: 0;
+      min-height: 0;
+    }
+
+    .dt-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dt-tabs-slot {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .arch-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .arch-panel__head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .arch-panel__head h2 {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .arch-panel__head span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .arch-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .arch-table th,
+    .arch-table td {
+      padding: 8px 12px;
+      text-align: left;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .arch-table th {
+      background: var(--bg);
+      color: var(--text-muted);
+      font-weight: 600;
+      border-top: none;
+    }
+
+    .arch-table td:first-child {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    [hidden] { display: none !important; }
+
+    @media (max-width: 960px) {
+      .sys-window { flex-direction: column; }
+      .app-header { border-radius: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="crumb">
+        <a href="../../index.html">product-pattern-book</a>
+        <span>/</span>
+        <strong>04 对象详情 · 趋势划分（全模块真合体 Demo）</strong>
+      </div>
+      <div class="toolbar__group">
+        <a class="btn" href="./README.md">设计模式总纲</a>
+        <a class="btn btn--primary" href="../../app.html#rot-trend">在全站驾驶舱中体验 ↗</a>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>04 对象详情（Object Detail）· 以「策略 A · 趋势划分」为蓝本</h1>
+      <p>
+        遵循 <strong>定高 Master-Detail（628px 等高、导航不自动折叠、工作台内放大）</strong>、<strong>单一事实口径只读锁死</strong> 与 <strong>零回流图↔表联动</strong> 原则，直接装配 <code>00 左侧对象池</code> + <code>01 单行状态顶栏</code> + <code>02 无级缩放趋势图</code> + <code>04 定高内滚明细页签</code>。
+      </p>
+    </section>
+
+    <section class="toolbar" aria-label="视角、样本与边界态控制栏">
+      <div class="toolbar__group" role="group" aria-label="展示视角">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn btn--primary" data-view="example" aria-pressed="true">业务示例（策略 A）</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑（04 详情）</button>
+      </div>
+
+      <div class="toolbar__group" role="group" aria-label="典型样本直达">
+        <span class="toolbar__label">样本直达</span>
+        <button type="button" class="btn btn--primary" data-sample="516310">银行 516310</button>
+        <button type="button" class="btn" data-sample="516350">芯片 516350</button>
+        <button type="button" class="btn" data-sample="512010">医药龙头 512010</button>
+        <button type="button" class="btn" data-sample="513880">日经 513880</button>
+      </div>
+
+      <div class="toolbar__group" role="group" aria-label="入场与边界态">
+        <span class="toolbar__label">状态模拟</span>
+        <button type="button" class="btn" id="btn-toggle-drill">模拟从持仓下钻（带返航）</button>
+        <button type="button" class="btn btn--primary" data-mode="normal">常态</button>
+        <button type="button" class="btn" data-mode="stale">数据过期</button>
+        <button type="button" class="btn" data-mode="empty">冷启动空态</button>
+      </div>
+    </section>
+
+    <div class="cockpit-shell">
+      <div class="cockpit-canvas">
+        <header class="cockpit-motto">
+          <div class="cockpit-motto__meta">2026-12-16 · 投资准则</div>
+          <div class="cockpit-motto__text">慢即是快，规则之外不伸手。</div>
+        </header>
+
+        <div class="sys-window">
+          <div id="sidebar-host" class="app-sidebar-host"></div>
+
+          <div class="app-main">
+            <header class="app-header">
+              <div class="app-header__left">
+                <strong id="hdr-title">策略 A · 趋势划分</strong>
+                <span id="hdr-meta" style="color:var(--text-muted);">· 10 分组 × 25 只 ETF · 波段走势演示 · 数据截至 2026-12-10 收盘</span>
+              </div>
+              <span style="font-size:11.5px;color:var(--text-muted);">提示：点左上收起侧栏可将主图拓宽 +146px · 键盘 <code>[</code> / <code>]</code> 连续翻阅</span>
+            </header>
+
+            <div class="app-content">
+              <div class="dt-view">
+                <div id="dt-slot-rail" class="dt-rail-slot"></div>
+                <div class="dt-main">
+                  <div id="dt-slot-header"></div>
+                  <div id="dt-slot-chart"></div>
+                  <div id="dt-slot-tabs" class="dt-tabs-slot"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="global-slot-ai"></div>
+      </div>
+    </div>
+
+    <section class="arch-panel">
+      <div class="arch-panel__head">
+        <h2>04 对象详情 · 四块独立积木（单一事实源）</h2>
+        <span>独立展厅链接均可直接打开验视</span>
+      </div>
+      <table class="arch-table">
+        <thead>
+          <tr><th>模块</th><th>职责定位</th><th>核心交互 / 新沉淀设计点</th><th>独立 Demo / 规范</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>00 左侧分组对象池栏</td>
+            <td>固定窄栏（184px）直出同族对象池</td>
+            <td>10 分组 × 25 ETF 分组展示、搜索 + <code>全部 / 上行</code> 快筛、<code>[</code>/<code>]</code> 连翻，不自动收起外层导航</td>
+            <td><a href="./00-etf-rail/spec.md">spec.md</a></td>
+          </tr>
+          <tr>
+            <td>01 紧凑单行状态顶栏</td>
+            <td>对象身份、单行状态快照与唯一口径</td>
+            <td>下钻返航面包屑 + 阶段/较阶段低点/波段/最新 + 固定口径只读标（<code>跟踪指数</code> 或 <code>ETF复权</code>，杜绝两套顶底标准）</td>
+            <td><a href="./01-object-header/demo.html">独立 Demo</a> · <a href="./01-object-header/spec.md">spec.md</a></td>
+          </tr>
+          <tr>
+            <td>02 无级缩放趋势主图</td>
+            <td>极简高可读趋势舞台（去滞后与临界噪音）</td>
+            <td>蓝线曲线 + 全量二维避让红顶/绿底数字 + 橙色月度节点 + 滚轮缩放/拖拽 + <code>16px</code> 窄滑块 + 工作台内放大 + 单行整齐浮框</td>
+            <td><a href="./02-state-chart/demo.html">独立 Demo</a> · <a href="./02-state-chart/spec.md">spec.md</a></td>
+          </tr>
+          <tr>
+            <td>04 定高内滚明细页签</td>
+            <td>波段台账与单一口径逐日原始明细</td>
+            <td><code>波段顶底</code>（6 列，原地高亮零回弹）· <code>逐日明细</code>（单一口径基准价 + 筛选 + 分页 + CSV 导出）+ 工作台内放大</td>
+            <td><a href="./04-detail-tabs/demo.html">独立 Demo</a> · <a href="./04-detail-tabs/spec.md">spec.md</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="../navigation/01-sidebar-nav/module.js"></script>
+  <script src="./real-etf-data.js"></script>
+  <script src="./trend-engine.js"></script>
+  <script src="./00-etf-rail/module.js"></script>
+  <script src="./01-object-header/module.js"></script>
+  <script src="./02-state-chart/module.js"></script>
+  <script src="./04-detail-tabs/module.js"></script>
+  <script src="../workbench/06-ai-copilot/module.js"></script>
+  <script>
+    (function () {
+      const store = window.PPBModules.detailTrendEngine.createStore();
+      let currentId = "516310";
+      let currentView = "example";
+      let currentMode = "normal";
+      let selectedWaveId = null;
+      let isDrill = false;
+
+      const ai = window.PPBModules.aiCopilot.mount(document.getElementById("global-slot-ai"), {
+        viewMode: currentView,
+        activePage: { key: "rot-trend", label: "策略 A · 趋势划分", route: "/strategy-a/trend" }
+      });
+
+      const nav = window.PPBModules.shellNav.mount(document.getElementById("sidebar-host"), {
+        activeKey: "rot-trend",
+        expandedGroup: "rotation",
+        collapsed: false,
+        viewMode: currentView,
+        badges: { workbench: { count: 2 }, "rot-decision": { dot: true } },
+        onNavigate(item) {
+          ai.logEvent("在 04 专项展厅中点击了左侧「" + item.labelEx + "」——完整跨页切换请点击右上角进入全站驾驶舱 app.html。");
+        },
+        onCollapseChange(collapsed) {
+          ai.logEvent(collapsed ? "左侧全局导航已收起（58px），主画布拓宽。" : "左侧全局导航已展开（204px）。");
+        }
+      });
+
+      const rail = window.PPBModules.detailEtfRail.mount(document.getElementById("dt-slot-rail"), {
+        summaries: store.getAllSummaries(),
+        activeId: currentId,
+        viewMode: currentView,
+        onSelectEtf(id) {
+          selectEtf(id);
+        },
+        onStep(delta) {
+          const list = store.CATALOG;
+          const idx = list.findIndex((x) => x.id === currentId);
+          const next = list[(idx + delta + list.length) % list.length];
+          selectEtf(next.id);
+        }
+      });
+
+      const hdr = window.PPBModules.detailObjectHeader.mount(document.getElementById("dt-slot-header"), {
+        data: store.compute(currentId),
+        summaries: store.getAllSummaries(),
+        compact: true,
+        viewMode: currentView,
+        mode: currentMode,
+        onBack() {
+          isDrill = false;
+          hdr.setBackContext(null);
+          document.getElementById("btn-toggle-drill").className = "btn";
+          ai.logEvent("触发面包屑返航 ← 返回来源持仓列表。");
+        },
+        onJumpSettings() {
+          ai.logEvent("点击只读全局演示参数 → 带参跳转 06 系统设置。");
+        },
+        onJumpHolding() {
+          tabs.setTab("holdings");
+          ai.logEvent("已切换至底部「关联持仓」页签。");
+        },
+        onRetrySync() {
+          setMode("normal");
+          ai.logEvent("行情已重试同步。");
+        }
+      });
+
+      const chart = window.PPBModules.detailStateChart.mount(document.getElementById("dt-slot-chart"), {
+        data: store.compute(currentId),
+        compact: true,
+        plotHeight: 242,
+        viewMode: currentView,
+        mode: currentMode,
+        onSelectWave(wid) {
+          selectedWaveId = wid;
+          tabs.setSelectedWave(wid);
+          if (wid) ai.logEvent("趋势主图聚焦波段 " + wid + "，底部波段顶底台账已同步高亮。");
+        },
+        onAskAi(d) {
+          ai.runAgent("risk-audit", { target: d.etf.nameEx + "（" + d.etf.code + " · " + (d.current.inUpSwing ? "上行阶段" : "下行阶段") + "）" });
+        }
+      });
+
+      const tabs = window.PPBModules.detailTabs.mount(document.getElementById("dt-slot-tabs"), {
+        data: store.compute(currentId),
+        fixedHeight: true,
+        viewMode: currentView,
+        mode: currentMode,
+        onSelectWave(wid) {
+          selectedWaveId = wid;
+          chart.setSelectedWave(wid);
+          if (wid) ai.logEvent("点击波段台账 " + wid + "，上方趋势主图已联动高亮对应区间。");
+        },
+        onExportCsv(filename, count) {
+          ai.logEvent("已导出「" + filename + "」（共 " + count + " 条明细）。");
+        }
+      });
+
+      function syncAll(d) {
+        selectedWaveId = null;
+        const sums = store.getAllSummaries();
+        rail.setData(d.etf.id, sums);
+        hdr.setData(d, sums);
+        chart.setData(d);
+        tabs.setData(d);
+      }
+
+      function selectEtf(id) {
+        currentId = id;
+        const d = store.compute(id);
+        syncAll(d);
+        document.querySelectorAll("[data-sample]").forEach((x) => {
+          x.className = x.getAttribute("data-sample") === id ? "btn btn--primary" : "btn";
+        });
+        ai.logEvent("切换趋势划分标的 → " + d.etf.nameEx + "（" + d.etf.code + "）。");
+      }
+
+      function setMode(m) {
+        currentMode = m;
+        hdr.setMode(m);
+        chart.setMode(m);
+        tabs.setMode(m);
+        nav.setFreshness({
+          textExample: m === "stale" ? "数据同步延迟" : "数据同步正常",
+          textAbstract: m === "stale" ? "系统同步延迟" : "系统同步状态",
+          stale: m === "stale"
+        });
+        document.querySelectorAll("[data-mode]").forEach((x) => {
+          x.className = x.getAttribute("data-mode") === m ? "btn btn--primary" : "btn";
+        });
+      }
+
+      document.querySelectorAll("[data-view]").forEach((b) => {
+        b.addEventListener("click", () => {
+          currentView = b.getAttribute("data-view");
+          nav.setViewMode(currentView);
+          rail.setViewMode(currentView);
+          hdr.setViewMode(currentView);
+          chart.setViewMode(currentView);
+          tabs.setViewMode(currentView);
+          ai.setViewMode(currentView);
+          document.getElementById("hdr-title").textContent = currentView === "abstract" ? "04 对象详情（定高 Master-Detail）" : "策略 A · 趋势划分";
+          document.getElementById("hdr-meta").textContent = currentView === "abstract"
+            ? "· 左侧对象池 × 状态栏 × 趋势主图 × 固定高明细"
+            : "· 10 分组 × 25 只 ETF · 波段走势演示 · 数据截至 2026-12-10 收盘";
+          document.querySelectorAll("[data-view]").forEach((x) => {
+            x.className = x === b ? "btn btn--primary" : "btn";
+            x.setAttribute("aria-pressed", x === b ? "true" : "false");
+          });
+        });
+      });
+
+      document.querySelectorAll("[data-sample]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const val = b.getAttribute("data-sample");
+          selectEtf(val);
+        });
+      });
+
+      document.querySelectorAll("[data-mode]").forEach((b) => {
+        b.addEventListener("click", () => setMode(b.getAttribute("data-mode")));
+      });
+
+      document.getElementById("btn-toggle-drill").addEventListener("click", (e) => {
+        isDrill = !isDrill;
+        hdr.setBackContext(isDrill ? { labelExample: "← 返回当前持仓", labelAbstract: "← 返回 03 集合列表" } : null);
+        e.target.className = isDrill ? "btn btn--primary" : "btn";
+      });
+    })();
+  </script>
+</body>
+</html>

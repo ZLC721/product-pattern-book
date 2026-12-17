@@ -1,0 +1,518 @@
+/* 04 底层结构化明细页签（Structured Detail Tabs）· 独立组件样式（单一事实源）
+ * 命名空间：.dt-tb-*
+ */
+
+.dt-tb {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dt-tb[data-stale="true"] {
+  opacity: 0.78;
+}
+
+/* 顶部统一页面级下划线页签栏 */
+.dt-tb-bar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  min-height: 42px;
+}
+
+.dt-tb-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dt-tb-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.dt-tb-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  min-height: 42px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+
+.dt-tb-tab:hover {
+  color: var(--text-primary);
+}
+
+.dt-tb-tab[aria-selected="true"] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.dt-tb-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--gray-900);
+}
+
+.dt-tb-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-tb-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 0;
+  flex-wrap: wrap;
+}
+
+.dt-tb-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* 轻量分页与筛选工具 */
+.dt-tb-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--gray-100);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+
+.dt-tb-seg-btn {
+  height: 20px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dt-tb-seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.dt-tb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dt-tb-btn:hover:not(:disabled) {
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+}
+
+.dt-tb-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 表格滚动容器 */
+.dt-tb-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.dt-tb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-tb-table th,
+.dt-tb-table td {
+  padding: 8px 11px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.dt-tb-table th {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg);
+}
+
+.dt-tb-table th.dt-tb-num,
+.dt-tb-table td.dt-tb-num {
+  text-align: right;
+}
+
+/* 输入 / 输出双层分组表头 */
+.dt-tb-group-th {
+  padding: 5px 11px !important;
+  font-size: 10.5px !important;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+
+.dt-tb-group-th--in {
+  background: #f6f6f5 !important;
+  color: var(--text-secondary) !important;
+}
+
+.dt-tb-group-th--out {
+  background: #eff1f4 !important;
+  color: var(--text-primary) !important;
+  border-left: 2px solid var(--gray-300);
+}
+
+.dt-tb-io-split {
+  border-left: 2px solid var(--gray-200);
+}
+
+.dt-tb-src-active {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--gray-900);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+/* 波段表交互行 */
+.dt-tb-wave-row {
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.dt-tb-wave-row:hover {
+  background: var(--bg);
+}
+
+.dt-tb-wave-row[data-selected="true"] {
+  background: var(--surface-subtle);
+}
+
+.dt-tb-wave-row[data-selected="true"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--gray-900);
+}
+
+.dt-tb-sig-row {
+  background: rgba(255, 251, 235, 0.55);
+}
+
+.dt-tb-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.dt-tb-dir--up {
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
+}
+
+.dt-tb-dir--down {
+  background: var(--gray-100);
+  color: var(--text-secondary);
+}
+
+.dt-tb-live {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--gray-900);
+  color: #ffffff;
+}
+
+.dt-tb-pos {
+  color: var(--highlight-text);
+  font-weight: 600;
+}
+
+.dt-tb-neg {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.dt-tb-warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.dt-tb-muted {
+  color: var(--text-muted);
+}
+
+.dt-tb-sig-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* 底部分页条 */
+.dt-tb-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg);
+  border-radius: 0 0 calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-tb-pager-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* 页签 C：关联持仓与决策记录 */
+.dt-tb-hold-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dt-tb-cool-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #fde68a;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dt-tb-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.dt-tb-subhead span {
+  font-weight: 400;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.dt-tb-empty {
+  padding: 22px 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px dashed var(--gray-300);
+  border-radius: var(--radius-sm);
+}
+
+.dt-tb-stop-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dt-tb-stop-track {
+  width: 44px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--gray-200);
+  overflow: hidden;
+}
+
+.dt-tb-stop-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--gray-700);
+}
+
+.dt-tb-stop-fill--warn {
+  background: var(--warn);
+}
+
+/* ========== 固定高度内滚模式 + 手动展开浮层 ========== */
+.dt-tb--fixed {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dt-tb--fixed .dt-tb-bar {
+  height: 36px;
+  min-height: 36px;
+  flex-wrap: nowrap;
+  padding: 0 10px;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dt-tb--fixed .dt-tb-tab {
+  min-height: 36px;
+  padding: 0 7px;
+  font-size: 12px;
+}
+
+.dt-tb--fixed .dt-tb-bar-right {
+  padding: 0;
+  flex-wrap: nowrap;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.dt-tb--fixed .dt-tb-table {
+  font-size: 11.5px;
+}
+
+.dt-tb--fixed .dt-tb-table th,
+.dt-tb--fixed .dt-tb-table td {
+  padding: 5px 8px;
+}
+
+.dt-tb-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dt-tb--fixed .dt-tb-content {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.dt-tb--fixed .dt-tb-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.dt-tb--fixed .dt-tb-hold-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.dt-tb--fixed .dt-tb-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.dt-tb--fixed .dt-tb-table th,
+.dt-tb--fixed .dt-tb-table td {
+  padding: 6px 10px;
+}
+
+.dt-tb--fixed .dt-tb-pager {
+  padding: 6px 12px;
+  flex-shrink: 0;
+}
+
+.dt-tb-dca-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 247, 237, 0.95);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  color: #c2410c;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.dt-tb-sig-pill--top {
+  color: #dc2626 !important;
+  border-color: rgba(239, 68, 68, 0.35) !important;
+  background: #fef2f2 !important;
+}
+
+.dt-tb-sig-pill--bot {
+  color: #15803d !important;
+  border-color: rgba(22, 163, 74, 0.35) !important;
+  background: #f0fdf4 !important;
+}
+
+/* 手动放大明细：铺满整个工作台内容区（不遮盖顶部准则、左侧全局导航与底部 AI 副驾） */
+.dt-tb.is-expanded {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  z-index: 40;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  border-color: var(--gray-300);
+}

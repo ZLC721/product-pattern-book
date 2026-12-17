@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>03 历史波段统计摘要条 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    .page { max-width: 1180px; margin: 0 auto; padding: 20px 20px 72px; display: flex; flex-direction: column; gap: 16px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .crumb strong { color: var(--text-primary); }
+    .intro h1 { margin: 0; font-size: 19px; font-weight: 600; }
+    .intro p { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); max-width: 900px; }
+    .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a><span>/</span>
+        <a href="../demo.html">04 对象详情总装</a><span>/</span>
+        <strong>03 历史波段统计摘要条</strong>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a class="btn" href="./spec.md">查看规范</a>
+        <a class="btn" href="../demo.html">进入 04 总装 ↗</a>
+      </div>
+    </div>
+
+    <div class="intro">
+      <h1>03 历史波段统计摘要条（Wave Summary Strip）</h1>
+      <p>一行提炼当前标的的完整周期坐标；并演示较新上市 ETF（如机器人 ETF 562500）切换到后复权净值口径时自动触发的「样本偏短温和提示与一键切回跟踪指数」。</p>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" class="btn btn--primary" id="b-semi">半导体 ETF（常规 5 年）</button>
+      <button type="button" class="btn" id="b-robot-nav">机器人 ETF · 净值口径（触发样本偏短提示）</button>
+      <button type="button" class="btn" id="b-abs">切换普适视角</button>
+    </div>
+
+    <div id="mount"></div>
+  </main>
+
+  <script src="../trend-engine.js"></script>
+  <script src="./module.js"></script>
+  <script>
+    (function () {
+      const store = window.PPBModules.detailTrendEngine.createStore();
+      let isAbs = false;
+      const inst = window.PPBModules.detailWaveSummary.mount(document.getElementById("mount"), {
+        data: store.compute("512480"),
+        onSwitchToIndex() {
+          inst.setData(store.setSource("562500", "index"));
+        }
+      });
+
+      document.getElementById("b-semi").addEventListener("click", () => {
+        inst.setData(store.compute("512480"));
+      });
+      document.getElementById("b-robot-nav").addEventListener("click", () => {
+        inst.setData(store.setSource("562500", "nav"));
+      });
+      document.getElementById("b-abs").addEventListener("click", () => {
+        isAbs = !isAbs;
+        inst.setViewMode(isAbs ? "abstract" : "example");
+      });
+    })();
+  </script>
+</body>
+</html>

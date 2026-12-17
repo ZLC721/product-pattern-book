@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>05 决策工作总装（批量配额执行单）· Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../tokens.css" />
+  <!-- 单一事实源：零拷贝加载 00 左侧导航 + 05 决策工作 3 个分模块 + 06 全局 AI 副驾 -->
+  <link rel="stylesheet" href="../navigation/01-sidebar-nav/module.css" />
+  <link rel="stylesheet" href="./01-budget-bar/module.css" />
+  <link rel="stylesheet" href="./02-stop-strip/module.css" />
+  <link rel="stylesheet" href="./03-allocation-sheet/module.css" />
+  <link rel="stylesheet" href="../workbench/06-ai-copilot/module.css" />
+  <style>
+    .page { max-width: 1480px; margin: 0 auto; padding: var(--space-5) var(--space-5) 80px; display: flex; flex-direction: column; gap: var(--space-4); }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); }
+    .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .crumb strong { color: var(--text-primary); font-weight: 600; }
+    .intro h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+    .intro p { margin: 6px 0 0; color: var(--text-secondary); font-size: 13px; max-width: 1080px; line-height: 1.6; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; }
+    .toolbar__group { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .toolbar__label { font-size: 12px; color: var(--text-muted); margin-right: 2px; }
+
+    .cockpit-shell { border-radius: 16px; background: #eff1f5; border: 1px solid var(--border); padding: 14px 18px 20px; }
+    .cockpit-canvas { max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .cockpit-motto { text-align: center; padding: 2px 12px 1px; }
+    .cockpit-motto__meta { font-size: 11px; color: var(--text-muted); letter-spacing: 0.05em; }
+    .cockpit-motto__text { margin: 2px 0 0; font-size: 18px; font-weight: 600; color: var(--text-primary); }
+
+    .sys-window { border: 1px solid #d4d4d8; border-radius: 14px; background: var(--bg); box-shadow: 0 10px 32px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04); display: flex; min-height: 708px; }
+    .app-sidebar-host { display: flex; flex-shrink: 0; }
+    .app-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+    .app-header { position: relative; z-index: 10; height: 48px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--border); border-radius: 0 13px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
+    .app-header__left { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+    .app-header__left strong { color: var(--text-primary); font-weight: 600; }
+
+    .app-content { padding: 12px 16px 14px; height: 654px; min-width: 0; display: flex; flex-direction: column; }
+    .dc-view { position: relative; display: flex; flex-direction: column; gap: 8px; height: 628px; min-width: 0; overflow: hidden; }
+    .dc-sheet-slot { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+    .arch-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+    .arch-panel__head { padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--bg); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .arch-panel__head h2 { margin: 0; font-size: 13.5px; font-weight: 600; }
+    .arch-panel__head span { font-size: 12px; color: var(--text-muted); }
+    .arch-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .arch-table th, .arch-table td { padding: 8px 12px; text-align: left; border-top: 1px solid var(--border); vertical-align: top; }
+    .arch-table th { background: var(--bg); color: var(--text-muted); font-weight: 600; border-top: none; }
+    .arch-table td:first-child { font-weight: 600; white-space: nowrap; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="crumb">
+        <a href="../../index.html">product-pattern-book</a>
+        <span>/</span>
+        <strong>05 决策工作 · 批量配额执行单（全模块真合体 Demo）</strong>
+      </div>
+      <div class="toolbar__group">
+        <a class="btn" href="./README.md">设计模式总纲</a>
+        <a class="btn btn--primary" href="../../app.html#rot-decision">在全站驾驶舱中体验 ↗</a>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>05 决策工作（Decision · 批量配额执行单型）· 周期轮动演示</h1>
+      <p>
+        演示「预算核算 → 弹性风控预警 → 10 列配额执行单 → 原地成交价回填与可逆回写」完整交互模式；遵循 <strong>628px 固定高度、不自动折导航、工作台内放大、只开放极少数人工回填项</strong> 原则（权重与系数均为脱敏演示数据）。
+      </p>
+    </section>
+
+    <section class="toolbar" aria-label="视角、决策时刻与边界态控制栏">
+      <div class="toolbar__group">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn btn--primary" data-view="example" aria-pressed="true">业务示例（策略 A）</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑（05 决策）</button>
+      </div>
+
+      <div class="toolbar__group">
+        <span class="toolbar__label">决策场景</span>
+        <button type="button" class="btn btn--primary" data-sc="build">执行日 · 建仓与回填</button>
+        <button type="button" class="btn" data-sc="prep">备资窗口 · 资金就绪确认</button>
+        <button type="button" class="btn" data-sc="stop">风控触发 · 预警处置</button>
+        <button type="button" class="btn" data-sc="zero">N = 0 无信号空仓态</button>
+      </div>
+
+      <div class="toolbar__group">
+        <span class="toolbar__label">边界态</span>
+        <button type="button" class="btn btn--primary" data-mode="normal">常态</button>
+        <button type="button" class="btn" data-mode="stale">数据过期</button>
+        <button type="button" class="btn" data-mode="empty">冷启动空态</button>
+      </div>
+    </section>
+
+    <div class="cockpit-shell">
+      <div class="cockpit-canvas">
+        <header class="cockpit-motto">
+          <div class="cockpit-motto__meta">2026-12-17 · 执行纪律</div>
+          <div class="cockpit-motto__text">慢即是快，规则之外不伸手。</div>
+        </header>
+
+        <div class="sys-window">
+          <div id="sidebar-host" class="app-sidebar-host"></div>
+
+          <div class="app-main">
+            <header class="app-header">
+              <div class="app-header__left">
+                <strong id="hdr-title">策略 A · 月度决策</strong>
+                <span id="hdr-meta" style="color:var(--text-muted);">· 多赛道配额执行单与风控处置（脱敏演示）</span>
+              </div>
+              <span style="font-size:11.5px;color:var(--text-muted);">暖底格子支持原地回填数字，份额与实付金额实时联动重算</span>
+            </header>
+
+            <div class="app-content">
+              <div class="dc-view">
+                <div id="dc-slot-budget"></div>
+                <div id="dc-slot-stop"></div>
+                <div id="dc-slot-sheet" class="dc-sheet-slot"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="global-slot-ai"></div>
+      </div>
+    </div>
+
+    <section class="arch-panel">
+      <div class="arch-panel__head">
+        <h2>05 决策工作 · 三块独立积木（单一事实源）</h2>
+        <span>独立展厅链接均可直接打开验视</span>
+      </div>
+      <table class="arch-table">
+        <thead>
+          <tr><th>模块</th><th>职责定位</th><th>核心交互 / 沉淀设计点</th><th>独立 Demo / 规范</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>01 节奏与资金预算核算带</td>
+            <td>周期节奏、备资提醒与资金核算</td>
+            <td>唯一手填「本期新增资金」原地驱动全页重算；备资确认仅在窗口期出现；全局参数只读外链 06</td>
+            <td><a href="./01-budget-bar/demo.html">独立 Demo</a> · <a href="./01-budget-bar/spec.md">spec.md</a></td>
+          </tr>
+          <tr>
+            <td>02 弹性风控预警带</td>
+            <td>弹性收折风控处置区</td>
+            <td>无触线自动压成 32px 单行安心确认；触发时展开回填退出价、自动计入回流并标记冷静期</td>
+            <td><a href="./02-stop-strip/demo.html">独立 Demo</a> · <a href="./02-stop-strip/spec.md">spec.md</a></td>
+          </tr>
+          <tr>
+            <td>03 全宽配额执行单</td>
+            <td>10 列配额执行表、全池筛选总览与拍板回写</td>
+            <td>原地回填成交价（零丢焦点重算百股手数与实付）；支持工作台内放大、N=0 空仓态与可逆回写台账</td>
+            <td><a href="./03-allocation-sheet/demo.html">独立 Demo</a> · <a href="./03-allocation-sheet/spec.md">spec.md</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="../navigation/01-sidebar-nav/module.js"></script>
+  <script src="./decision-engine.js"></script>
+  <script src="./01-budget-bar/module.js"></script>
+  <script src="./02-stop-strip/module.js"></script>
+  <script src="./03-allocation-sheet/module.js"></script>
+  <script src="../workbench/06-ai-copilot/module.js"></script>
+  <script>
+    (function () {
+      const store = window.PPBModules.decisionEngine.createStore("build");
+      let currentView = "example";
+      let currentMode = "normal";
+
+      const ai = window.PPBModules.aiCopilot.mount(document.getElementById("global-slot-ai"), {
+        viewMode: currentView,
+        activePage: { key: "rot-decision", label: "策略 A · 月度决策", route: "/strategy-a/decision" }
+      });
+
+      const nav = window.PPBModules.shellNav.mount(document.getElementById("sidebar-host"), {
+        activeKey: "rot-decision",
+        expandedGroup: "rotation",
+        collapsed: false,
+        viewMode: currentView,
+        badges: { workbench: { count: 2 }, "rot-decision": { dot: true } },
+        onNavigate(item) {
+          ai.logEvent("在 05 专项展厅中点击了左侧「" + item.labelEx + "」——完整跨页闭环请进入全站驾驶舱 app.html。");
+        }
+      });
+
+      const budgetBar = window.PPBModules.decisionBudgetBar.mount(document.getElementById("dc-slot-budget"), {
+        data: store.compute(),
+        viewMode: currentView,
+        mode: currentMode,
+        onChangeCashflow(val) {
+          const d = store.setCashflow(val);
+          budgetBar.setData(d, true);
+          sheet.setData(d, true);
+        },
+        onToggleFundsReady() {
+          const d = store.toggleFundsReady();
+          budgetBar.setData(d, false);
+          ai.logEvent(d.fundsReady ? "已确认本期可用资金 ¥" + d.actualInvest.toLocaleString("zh-CN") + " 到位。" : "已取消备资到位确认。");
+        },
+        onJumpSettings() {
+          ai.logEvent("带参外链 → 跳转 06 系统设置（策略 A 参数配置）。");
+        }
+      });
+
+      const stopStrip = window.PPBModules.decisionStopStrip.mount(document.getElementById("dc-slot-stop"), {
+        data: store.compute(),
+        viewMode: currentView,
+        mode: currentMode,
+        onChangeFillPrice(lotId, p) {
+          const d = store.setStopFillPrice(lotId, p);
+          stopStrip.setData(d);
+        },
+        onConfirmStop(lotId) {
+          const d = store.confirmStopAlert(lotId);
+          syncAll(d, false);
+          ai.logEvent("已确认风控退出「" + lotId + "」：回流资金已更新，该标的已标记进入冷静期。");
+        },
+        onUndoStop(lotId) {
+          const d = store.undoStopAlert(lotId);
+          syncAll(d, false);
+          ai.logEvent("已撤销「" + lotId + "」的退出确认。");
+        },
+        onOpenTrend(id) {
+          ai.logEvent("带面包屑跳转 → 04 对象详情（核验标的 " + id + "）。");
+        }
+      });
+
+      const sheet = window.PPBModules.decisionAllocationSheet.mount(document.getElementById("dc-slot-sheet"), {
+        data: store.compute(),
+        fixedHeight: true,
+        viewMode: currentView,
+        mode: currentMode,
+        onChangeEntryPrice(id, p) {
+          const d = store.setEntryPrice(id, p);
+          sheet.setData(d, true);
+        },
+        onResetPrices() {
+          const d = store.resetEntryPrices();
+          sheet.setData(d, false);
+          ai.logEvent("已重置全部入场价为参考价。");
+        },
+        onOpenTrend(id) {
+          ai.logEvent("带面包屑跳转 → 04 对象详情（标的 " + id + "），返回时 100% 保活当前已填成交价。");
+        },
+        onChangeNote(t) { store.setNote(t); },
+        onCommit() {
+          const d = store.commitExecution();
+          syncAll(d, false);
+          nav.setBadges({ workbench: { count: 1 } });
+          ai.logEvent(d.rows.length
+            ? ("已确认本期 " + d.rows.length + " 只执行（实付 ¥" + d.totalPaid.toLocaleString("zh-CN") + "）并回写台账，工作台对应待办已自动核销。")
+            : "已归档本期空仓态（N=0），新增资金已滚入待配现金池。");
+        },
+        onUncommit() {
+          const d = store.uncommitExecution();
+          syncAll(d, false);
+          nav.setBadges({ workbench: { count: 2 }, "rot-decision": { dot: true } });
+          ai.logEvent("已撤销本期回写，恢复可编辑状态。");
+        },
+        onAskAi(d) {
+          ai.runAgent("risk-audit", { target: "策略 A " + d.execDate + "（" + d.signalCount + " 只 · ¥" + d.totalPaid.toLocaleString("zh-CN") + "）" });
+        }
+      });
+
+      function syncAll(d, inPlace) {
+        budgetBar.setData(d, inPlace);
+        stopStrip.setData(d);
+        sheet.setData(d, inPlace);
+      }
+
+      document.querySelectorAll("[data-sc]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const d = store.loadScenario(b.getAttribute("data-sc"));
+          syncAll(d, false);
+          document.querySelectorAll("[data-sc]").forEach((x) => { x.className = x === b ? "btn btn--primary" : "btn"; });
+        });
+      });
+
+      document.querySelectorAll("[data-mode]").forEach((b) => {
+        b.addEventListener("click", () => {
+          currentMode = b.getAttribute("data-mode");
+          budgetBar.setMode(currentMode);
+          stopStrip.setMode(currentMode);
+          sheet.setMode(currentMode);
+          document.querySelectorAll("[data-mode]").forEach((x) => { x.className = x === b ? "btn btn--primary" : "btn"; });
+        });
+      });
+
+      document.querySelectorAll("[data-view]").forEach((b) => {
+        b.addEventListener("click", () => {
+          currentView = b.getAttribute("data-view");
+          nav.setViewMode(currentView);
+          budgetBar.setViewMode(currentView);
+          stopStrip.setViewMode(currentView);
+          sheet.setViewMode(currentView);
+          ai.setViewMode(currentView);
+          document.getElementById("hdr-title").textContent = currentView === "abstract" ? "05 决策工作（批量配额执行单）" : "策略 A · 月度决策";
+          document.querySelectorAll("[data-view]").forEach((x) => {
+            x.className = x === b ? "btn btn--primary" : "btn";
+            x.setAttribute("aria-pressed", x === b ? "true" : "false");
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

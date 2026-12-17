@@ -22,16 +22,22 @@
 
 | 编号 | 页面范式 | 解决的任务 | 状态 |
 | :--- | :--- | :--- | :--- |
+| 00 | **全局壳层与导航** | 跨业务域菜单分区、手风琴单组展开、四通道归属与上下文记忆（与 `01～06` 正交） | 已落地 · 已接入总装 |
 | 01 | **工作台** | 今天先看什么、先处理什么、去哪儿 | 已齐备 · 可总装体验 |
 | 02 | **分析洞察** | 定位业务卡点，按四类方法缩小嫌疑至原始证据 | 已齐备 · 可总装体验 |
 | 03 | **集合列表** | 找、筛、对比、批量处理一组对象 | 已齐备 · 可总装体验 |
-| 04 | **对象详情** | 看清一个对象的全貌、历史和关联 | 待建 |
-| 05 | **决策工作** | 对着证据和规则做判断或拍板 | 待建 |
+| 04 | **对象详情** | 看清一个对象的全貌、历史演化、底层输入/输出与关联 | 已齐备 · 可总装体验 |
+| 05 | **决策工作** | 对着证据和规则做判断、计算配额并拍板回写 | 已齐备 · 可总装体验 |
 | 06 | **录入与配置** | 写入数据，或修改目标、阈值和偏好 | 待建 |
 
 冷启动、无数据、数据过期、操作结果是横切边界态，写进每一类页面，不单开菜单。
 
 > **视觉层规划**：先用灰阶白模定骨架，框架齐备后再按「底层语义变量 + 6 类组件角色」统一套固定视觉模板换肤，详见 [视觉主题与组件分类换肤规划](patterns/visual-theming.md)。
+
+### 00 全局壳层与导航（Navigation & Shell）
+
+- [全局壳层与导航设计模式总纲](patterns/navigation/README.md) — 页面范式与导航逻辑正交原则、三段式语义分区、手风琴单组展开、四通道归属、策略上下文记忆与微标克制律
+- **[三段式手风琴左侧主导航 Demo](https://zlc721.github.io/product-pattern-book/patterns/navigation/01-sidebar-nav/demo.html)** — 体验业务域/抽象逻辑双视角、单组手风琴自动收展、带参跨页上下文记忆与 `204px ↔ 58px` 一键收起（已作为唯一左栏装配进 `app.html`）
 
 ### 01 工作台（Workbench）
 
@@ -69,6 +75,29 @@
 | 01 | **预置视图与轻筛选栏** | 三层筛选标签（下划线预置页签 + 折叠筛选 + 动态胶囊）+ 自定义列 `列 ▾` + 4 视图切换 + 按权限适配主动作 | [spec.md](patterns/list/01-view-bar/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/list/01-view-bar/demo.html) | 已升级 v1.1 |
 | 02 | **多视图集合舞台** | 表格（默认含微走势 + 首列冻结宽表 + 底部汇总行）/ 看板 / 卡片 / 时间轴 4 同级视图 + 勾选批量栏（含软移出）+ 双空态 | [spec.md](patterns/list/02-collection-stage/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/list/02-collection-stage/demo.html) | 已升级 v1.1 |
 | 03 | **快速预览抽屉** | 窗口内右侧滑出、`↑/↓` 连翻、原地改阶段/买点线/笔记、策展型安全移出内联确认、派生只读型红冲留痕、直达 04/05 | [spec.md](patterns/list/03-quick-drawer/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/list/03-quick-drawer/demo.html) | 已升级 v1.1 |
+
+### 04 对象详情（Detail · 定高 Master-Detail 与纵深检视 · 趋势划分示例）
+
+- [对象详情设计模式总纲](patterns/detail/README.md) — 双形态选型（下钻档案 vs 同族定高 Master-Detail）、导航不侵占与工作台内放大协议、单一事实口径只读锁死、极简趋势画布四原则与跨模块零回流联动
+- **[完整对象详情总装 Demo（策略 A · 趋势划分）](https://zlc721.github.io/product-pattern-book/patterns/detail/demo.html)** — 并已直接接入全站驾驶舱 [app.html](https://zlc721.github.io/product-pattern-book/app.html#rot-trend)
+
+| 编号 | 模块 | 职责 | 规范文档 | 在线 Demo | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 00 | **左侧分组对象池栏** | `184px` 固定窄栏直出 10 分组 × 25 对象、搜索 + `全部 / 上行` 快筛、`[`/`]` 连翻，不自动收起全局导航 | [spec.md](patterns/detail/00-etf-rail/spec.md) | [在总装体验](https://zlc721.github.io/product-pattern-book/patterns/detail/demo.html) | 已定型 v1.1 |
+| 01 | **紧凑单行状态顶栏** | `40px` 单行展示返航面包屑 + 身份 + 阶段/较阶段低点/波段/最新 + 只读固定口径（跟踪指数 / ETF复权） | [spec.md](patterns/detail/01-object-header/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/detail/01-object-header/demo.html) | 已定型 v1.1 |
+| 02 | **无级缩放趋势主图** | 原生 SVG 蓝线、全量二维避让红顶/绿底数字标注、橙色月度节点、滚轮缩放/拖拽、`16px` 窄缩放滑块与工作台内放大 | [spec.md](patterns/detail/02-state-chart/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/detail/02-state-chart/demo.html) | 已定型 v1.1 |
+| 04 | **定高内滚明细页签** | `波段顶底`（6 列，原地高亮零回弹）与 `逐日明细`（单一口径基准价 + 筛选 + 分页 + CSV 导出）+ 工作台内放大 | [spec.md](patterns/detail/04-detail-tabs/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/detail/04-detail-tabs/demo.html) | 已定型 v1.1 |
+
+### 05 决策工作（Decision · 规则裁决与批量配额执行 · 月度配置示例）
+
+- [决策工作设计模式总纲](patterns/decision/README.md) — `01 工作台待办` 与 `05 决策页` 职责分界、单标裁决 vs 批量配额双子形态、后端算逻辑与前端收口人工输入、风控弹性收折与前置备资提示
+- **[完整决策工作总装 Demo（策略 A · 月度决策）](https://zlc721.github.io/product-pattern-book/patterns/decision/demo.html)** — 并已直接接入全站驾驶舱 [app.html](https://zlc721.github.io/product-pattern-book/app.html#rot-decision)
+
+| 编号 | 模块 | 职责 | 规范文档 | 在线 Demo | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 01 | **节奏与资金预算核算带** | 决策/执行日期、前置备资确认、唯一手填「本期新增资金」实时驱动预算与配额联动重算 | [spec.md](patterns/decision/01-budget-bar/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/decision/01-budget-bar/demo.html) | 已落地 v1.0 |
+| 02 | **弹性风控预警带** | 弹性收折：常态 `32px` 单行安心确认；触发时展开回填退出价、确认退出并标记冷静期 | [spec.md](patterns/decision/02-stop-strip/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/decision/02-stop-strip/demo.html) | 已落地 v1.0 |
+| 03 | **全宽配额执行单** | 10 列配额执行表（原地回填成交价重算百股手数与实付）+ 全池 25 只筛选总览 + 底部拍板回写与工作台内放大 | [spec.md](patterns/decision/03-allocation-sheet/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/decision/03-allocation-sheet/demo.html) | 已落地 v1.0 |
 
 ---
 

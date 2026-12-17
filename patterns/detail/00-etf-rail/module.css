@@ -1,0 +1,247 @@
+/* 00 左侧赛道 ETF 列表栏（ETF Track Rail）· 独立组件样式
+ * 命名空间：.dt-rail-*
+ */
+
+.dt-rail {
+  width: 184px;
+  height: 100%;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.dt-rail-head {
+  padding: 9px 9px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dt-rail-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dt-rail-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dt-rail-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-rail-search {
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+  outline: none;
+}
+
+.dt-rail-search:focus {
+  border-color: var(--gray-900);
+}
+
+.dt-rail-filters {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dt-rail-fbtn {
+  flex: 1 1 auto;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-rail-fbtn:hover {
+  border-color: var(--gray-400);
+  color: var(--text-primary);
+}
+
+.dt-rail-fbtn[aria-pressed="true"] {
+  background: var(--gray-900);
+  border-color: var(--gray-900);
+  color: #ffffff;
+}
+
+.dt-rail-fbtn--real[aria-pressed="true"] {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.dt-rail-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 5px 5px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dt-rail-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.dt-rail-list::-webkit-scrollbar-thumb {
+  background: var(--gray-300);
+  border-radius: 4px;
+}
+
+.dt-rail-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.dt-rail-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 6px 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.dt-rail-group-cnt {
+  font-weight: 500;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-rail-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s ease, border-color 0.1s ease;
+}
+
+.dt-rail-item:hover {
+  background: var(--gray-100);
+}
+
+.dt-rail-item[aria-selected="true"] {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  font-weight: 600;
+}
+
+.dt-rail-item-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.dt-rail-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dt-rail-dot--buy {
+  background: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.18);
+}
+
+.dt-rail-dot--top {
+  background: #d97706;
+}
+
+.dt-rail-dot--bot {
+  background: #cbd5e1;
+}
+
+.dt-rail-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-rail-tag {
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.dt-rail-tag--real {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.dt-rail-tag--hold {
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
+}
+
+.dt-rail-tag--cool {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.dt-rail-pct {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.dt-rail-pct--buy {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.dt-rail-empty {
+  padding: 24px 8px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}

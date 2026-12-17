@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>01 对象身份与同族切换器 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    .page { max-width: 1180px; margin: 0 auto; padding: 20px 20px 180px; display: flex; flex-direction: column; gap: 16px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .crumb strong { color: var(--text-primary); }
+    .intro h1 { margin: 0; font-size: 19px; font-weight: 600; }
+    .intro p { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); max-width: 900px; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .toolbar__group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .toolbar__label { font-size: 12px; color: var(--text-muted); }
+    .echo { padding: 10px 14px; border-radius: var(--radius-md); border: 1px dashed var(--gray-300); background: var(--surface); font-size: 12px; color: var(--text-secondary); font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a><span>/</span>
+        <a href="../demo.html">04 对象详情总装</a><span>/</span>
+        <strong>01 对象身份与同族切换器</strong>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a class="btn" href="./spec.md">查看规范</a>
+        <a class="btn" href="../demo.html">进入 04 总装 ↗</a>
+      </div>
+    </div>
+
+    <div class="intro">
+      <h1>01 对象身份与同族切换器（Object Header &amp; Switcher）</h1>
+      <p>演示双入场协议（独立直入 vs 下钻返航）、10 分组 × 25 只 ETF 切换浮层、`[`/`]` 键盘连续翻阅、单标的固定基准口径只读锁死（跟踪指数 或 ETF复权）与状态结论快照。</p>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar__group">
+        <span class="toolbar__label">展示视角</span>
+        <button type="button" class="btn btn--primary" data-view="example" aria-pressed="true">业务示例数据</button>
+        <button type="button" class="btn" data-view="abstract" aria-pressed="false">普适设计逻辑</button>
+      </div>
+      <div class="toolbar__group">
+        <span class="toolbar__label">入场态</span>
+        <button type="button" class="btn btn--primary" data-entry="standalone">独立直入（无返回）</button>
+        <button type="button" class="btn" data-entry="drill">从持仓下钻（带面包屑）</button>
+      </div>
+      <div class="toolbar__group">
+        <span class="toolbar__label">边界态</span>
+        <button type="button" class="btn btn--primary" data-mode="normal">常态</button>
+        <button type="button" class="btn" data-mode="stale">数据过期</button>
+        <button type="button" class="btn" data-mode="empty">冷启动空态</button>
+      </div>
+    </div>
+
+    <div id="mount"></div>
+    <div class="echo" id="echo">点击切换标的或按键盘 [ / ] 连续翻阅。</div>
+  </main>
+
+  <script src="../trend-engine.js"></script>
+  <script src="./module.js"></script>
+  <script>
+    (function () {
+      const store = window.PPBModules.detailTrendEngine.createStore();
+      let currentId = "512480";
+      const echo = document.getElementById("echo");
+
+      const inst = window.PPBModules.detailObjectHeader.mount(document.getElementById("mount"), {
+        data: store.compute(currentId),
+        summaries: store.getAllSummaries(),
+        onSelectEtf(id) {
+          currentId = id;
+          const d = store.compute(id);
+          inst.setData(d, store.getAllSummaries());
+          echo.textContent = "切换标的 → " + d.etf.nameEx + " (" + d.etf.code + ") · 当前独立口径：" + d.source;
+        },
+        onStep(delta) {
+          const list = store.CATALOG;
+          const idx = list.findIndex((x) => x.id === currentId);
+          const next = list[(idx + delta + list.length) % list.length];
+          currentId = next.id;
+          const d = store.compute(currentId);
+          inst.setData(d, store.getAllSummaries());
+          echo.textContent = "连续翻阅 (" + (delta > 0 ? "下一只" : "上一只") + ") → " + d.etf.nameEx + " (" + d.etf.code + ")";
+        },
+        onChangeSource(src) {
+          const d = store.setSource(currentId, src);
+          inst.setData(d, store.getAllSummaries());
+          echo.textContent = "已为 " + d.etf.nameEx + " 独立保存口径：" + (src === "nav" ? "基金后复权净值" : "跟踪指数");
+        },
+        onBack() { echo.textContent = "触发面包屑返航 ← 返回来源列表（保活原现场）"; },
+        onJumpSettings() { echo.textContent = "带参外链 → 跳转 06 系统设置（策略参数配置页签）"; },
+        onJumpHolding() { echo.textContent = "锚定跳转 → 展开底部「关联持仓与记录」页签"; },
+        onRetrySync() { inst.setMode("normal"); echo.textContent = "已重试同步，恢复常态。"; }
+      });
+
+      document.querySelectorAll("[data-view]").forEach((b) => {
+        b.addEventListener("click", () => {
+          inst.setViewMode(b.getAttribute("data-view"));
+          document.querySelectorAll("[data-view]").forEach((x) => {
+            x.className = x === b ? "btn btn--primary" : "btn";
+            x.setAttribute("aria-pressed", x === b ? "true" : "false");
+          });
+        });
+      });
+
+      document.querySelectorAll("[data-entry]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const isDrill = b.getAttribute("data-entry") === "drill";
+          inst.setBackContext(isDrill ? { labelExample: "← 返回当前持仓", labelAbstract: "← 返回 03 集合列表" } : null);
+          document.querySelectorAll("[data-entry]").forEach((x) => {
+            x.className = x === b ? "btn btn--primary" : "btn";
+          });
+        });
+      });
+
+      document.querySelectorAll("[data-mode]").forEach((b) => {
+        b.addEventListener("click", () => {
+          inst.setMode(b.getAttribute("data-mode"));
+          document.querySelectorAll("[data-mode]").forEach((x) => {
+            x.className = x === b ? "btn btn--primary" : "btn";
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

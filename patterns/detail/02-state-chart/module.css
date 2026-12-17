@@ -1,0 +1,530 @@
+/* 02 状态机趋势主图（State-Machine Chart）· 独立组件样式（单一事实源）
+ * 命名空间：.dt-ch-*
+ */
+
+.dt-ch {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dt-ch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.dt-ch-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.dt-ch-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.dt-ch-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dt-ch-range-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dt-ch-focus-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--gray-900);
+  background: var(--gray-900);
+  color: #ffffff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.dt-ch-focus-pill:hover {
+  background: var(--gray-700);
+}
+
+.dt-ch-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* 缩放控制组（− | 全景/重置 | +） */
+.dt-ch-zoom {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--gray-100);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+
+.dt-ch-zoom-btn,
+.dt-ch-zoom-reset {
+  height: 20px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.dt-ch-zoom-btn {
+  width: 22px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.dt-ch-zoom-reset {
+  padding: 0 8px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-ch-zoom-btn:hover:not(:disabled),
+.dt-ch-zoom-reset:hover {
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.dt-ch-zoom-reset.is-zoomed {
+  background: var(--surface);
+  color: #2563eb;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.dt-ch-zoom-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* 轻量图层开关 */
+.dt-ch-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+
+.dt-ch-toggle:hover:not(:disabled) {
+  border-color: var(--gray-400);
+  color: var(--text-primary);
+}
+
+.dt-ch-toggle[aria-pressed="true"] {
+  border-color: var(--gray-900);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.dt-ch-toggle--dca[aria-pressed="true"] {
+  border-color: rgba(249, 115, 22, 0.48);
+  background: rgba(255, 247, 237, 0.9);
+  color: #c2410c;
+}
+
+.dt-ch-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dt-ch-tog-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dt-ch-tog-dot--dca {
+  background: #f97316;
+}
+
+.dt-ch-tog-num {
+  font-size: 10.5px;
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 主画布区 */
+.dt-ch-stage {
+  position: relative;
+  padding: 8px 10px 6px;
+  min-width: 0;
+  user-select: none;
+  background: #ffffff;
+}
+
+.dt-ch-stage[data-stale="true"] {
+  opacity: 0.72;
+}
+
+.dt-ch-plot-wrap,
+.dt-ch-brush-wrap {
+  min-width: 0;
+}
+
+.dt-ch-brush-wrap {
+  margin-top: 2px;
+}
+
+.dt-ch-svg,
+.dt-ch-brush-svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+/* 顶底价签白描边防遮挡 */
+.dt-ch-val-halo {
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.dt-ch-empty {
+  height: 310px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  background: var(--bg);
+  border: 1px dashed var(--gray-300);
+  border-radius: var(--radius-sm);
+  margin: 6px 2px 10px;
+}
+
+.dt-ch-empty strong {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+/* Hover 随动浮泡（L3 浮泡层） */
+.dt-ch-tip {
+  position: absolute;
+  top: 16px;
+  z-index: 38;
+  width: 212px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(15, 23, 42, 0.94);
+  color: #f4f4f5;
+  font-size: 11.5px;
+  line-height: 1.5;
+  pointer-events: none;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.24);
+  backdrop-filter: blur(4px);
+}
+
+.dt-ch-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-ch-tip-date {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.dt-ch-tip-wave {
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.dt-ch-tip-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 5px;
+  margin-right: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dt-ch-tip-badge--top {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+
+.dt-ch-tip-badge--bot {
+  background: rgba(22, 163, 74, 0.24);
+  color: #86efac;
+}
+
+.dt-ch-tip-badge--dca {
+  background: rgba(249, 115, 22, 0.24);
+  color: #fdba74;
+}
+
+.dt-ch-tip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dt-ch-tip-k {
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.dt-ch-tip-v {
+  color: #ffffff;
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dt-ch-tip-v--up {
+  color: #4ade80;
+}
+
+.dt-ch-tip-v--warn {
+  color: #fbbf24;
+}
+
+.dt-ch-tip-sig {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.18);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* 底部图例与 AI 交棒行 */
+.dt-ch-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 0 0 calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.dt-ch-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.dt-ch-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.dt-ch-leg-line {
+  display: inline-block;
+  width: 15px;
+  height: 2px;
+  border-radius: 2px;
+  background: #3b82f6;
+}
+
+.dt-ch-leg-bar {
+  display: inline-block;
+  width: 14px;
+  height: 3.5px;
+  border-radius: 2px;
+}
+
+.dt-ch-leg-bar--top {
+  background: #ef4444;
+}
+
+.dt-ch-leg-bar--bot {
+  background: #16a34a;
+}
+
+.dt-ch-leg-dca {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f97316;
+  box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 2.2px rgba(249, 115, 22, 0.35);
+}
+
+.dt-ch-diamond {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border: 1.4px solid #475569;
+  background: #ffffff;
+  transform: rotate(45deg);
+}
+
+.dt-ch-dash {
+  display: inline-block;
+  width: 14px;
+  border-top: 1.5px dashed #94a3b8;
+}
+
+.dt-ch-foot-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dt-ch-hint {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dt-ch-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease;
+}
+
+.dt-ch-ai-btn:hover {
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+}
+
+/* 实盘日频标签 */
+.dt-ch-real-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* 紧凑模式（固定高度工作台） */
+.dt-ch--compact .dt-ch-head {
+  padding: 5px 10px;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.dt-ch--compact .dt-ch-head-left,
+.dt-ch--compact .dt-ch-controls {
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+
+.dt-ch--compact .dt-ch-stage {
+  padding: 4px 10px 3px;
+}
+
+.dt-ch--compact .dt-ch-foot {
+  padding: 5px 10px;
+}
+
+/* 手动放大趋势图：铺满整个工作台内容区（不遮盖顶部准则、左侧全局导航与底部 AI 副驾） */
+.dt-ch.is-expanded {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  height: 100%;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  border-color: var(--gray-300);
+}
+
+.dt-ch.is-expanded .dt-ch-stage {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
