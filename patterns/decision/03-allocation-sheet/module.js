@@ -1,5 +1,8 @@
 /* 03 全宽配额执行单（Allocation Sheet）· 单一事实源组件
  * 暴露：window.PPBModules.decisionAllocationSheet.mount(container, options)
+ * 职责：
+ * - 支持行首勾选参与执行、按余下权重一键重分、原地修改配置金额 / 入场价 / 买入手续费，
+ *   并实时联动买入份额(手)、实付含费、超预算校验与台账可逆回写。
  */
 (function () {
   window.PPBModules = window.PPBModules || {};
@@ -25,7 +28,7 @@
     let mode = opts.mode || "normal";
 
     function fmtMoney(v) { return ENG ? ENG.fmtMoney(v) : String(v); }
-    function fmtPrice(v) { return ENG ? ENG.fmtPrice(v) : String(v); }
+    function fmtFee(v) { return ENG ? ENG.fmtFee(v) : String(v); }
     function fmtPct(v, d) { return ENG ? ENG.fmtPct(v, d) : String(v); }
 
     function onDocKeydown(e) {
@@ -36,25 +39,51 @@
     }
     document.addEventListener("keydown", onDocKeydown);
 
-    /* 原地同步计算列（用户回填成交价或改本期新增资金时，不重建 input，零丢焦点、零滚动回弹） */
+    /* 原地同步计算列（用户改新增资金、配置金额、成交价或手续费时，绝不重建当前聚焦 input，零丢焦点、零滚动回弹） */
     function syncComputedDom() {
       if (!data || activeTab !== "plan") return;
       data.rows.forEach((r) => {
         const tr = container.querySelector('tr[data-etf-row="' + r.id + '"]');
         if (!tr) return;
-        const setCell = (role, txt) => {
+        tr.setAttribute("data-included", r.included ? "true" : "false");
+
+        const setCell = (role, txt, title) => {
           const el = tr.querySelector('[data-cell="' + role + '"]');
-          if (el) el.textContent = txt;
+          if (!el) return;
+          el.textContent = txt;
+          if (title !== undefined) el.title = title;
         };
         setCell("weight", fmtPct(r.weight, 1));
-        setCell("alloc", fmtMoney(r.allocAmt));
-        setCell("targetShares", r.targetShares.toLocaleString("zh-CN"));
-        setCell("lotShares", r.lotShares.toLocaleString("zh-CN"));
-        setCell("paid", fmtMoney(r.paidAmt));
+        setCell(
+          "lotShares",
+          r.included ? r.lotShares.toLocaleString("zh-CN") : "0",
+          r.included ? ("理论目标 " + r.targetShares.toLocaleString("zh-CN") + " 股 · 按 100 股/手向下取整") : "未勾选参与本期执行"
+        );
+        setCell("outlay", r.included ? fmtMoney(r.rowOutlay) : "0");
+
+        const amtInp = tr.querySelector('[data-amt-id]');
+        if (amtInp && document.activeElement !== amtInp) {
+          amtInp.value = String(Math.round(r.allocAmt));
+          amtInp.disabled = !r.included || data.committed;
+          amtInp.setAttribute("data-edited", r.amtEdited ? "true" : "false");
+        }
+
+        const priceInp = tr.querySelector('[data-price-id]');
+        if (priceInp) {
+          priceInp.disabled = !r.included || data.committed;
+          priceInp.setAttribute("data-edited", r.priceEdited ? "true" : "false");
+        }
+
+        const feeInp = tr.querySelector('[data-fee-id]');
+        if (feeInp && document.activeElement !== feeInp) {
+          feeInp.value = fmtFee(r.buyFee);
+          feeInp.disabled = !r.included || data.committed;
+          feeInp.setAttribute("data-edited", r.feeEdited ? "true" : "false");
+        }
 
         const diffEl = tr.querySelector('[data-cell="diff"]');
         if (diffEl) {
-          if (r.edited) {
+          if (r.included && r.priceEdited) {
             const sign = r.priceDiffPct >= 0 ? "+" : "−";
             diffEl.textContent = sign + (Math.abs(r.priceDiffPct) * 100).toFixed(1) + "%";
             diffEl.hidden = false;
@@ -63,21 +92,41 @@
             diffEl.hidden = true;
           }
         }
-        const inp = tr.querySelector(".dc-as-price-input");
-        if (inp) inp.setAttribute("data-edited", r.edited ? "true" : "false");
       });
 
       const setTot = (role, txt) => {
         const el = container.querySelector('[data-tot="' + role + '"]');
         if (el) el.textContent = txt;
       };
+      setTot("count", "合计（已选 " + data.includedCount + "/" + data.rows.length + " 只 · 按 100 股/手取整）");
       setTot("alloc", fmtMoney(data.totalTargetAmt));
-      setTot("paid", fmtMoney(data.totalPaid));
-      setTot("footPaid", "¥" + fmtMoney(data.totalPaid));
-      setTot("footRemain", "¥" + fmtMoney(data.remainCash));
+      setTot("fee", fmtFee(data.totalBuyFee));
+      setTot("outlay", fmtMoney(data.totalOutlay));
 
-      const resetBtn = container.querySelector('[data-role="reset-prices"]');
-      if (resetBtn) resetBtn.hidden = data.editedCount === 0 || data.committed;
+      const footSummary = container.querySelector('[data-role="foot-summary"]');
+      if (footSummary && data.rows.length) {
+        footSummary.innerHTML = buildFootSummaryHtml();
+      }
+
+      const redBtn = container.querySelector('[data-role="redistribute"]');
+      if (redBtn) redBtn.hidden = !(data.excludedCount > 0 && data.includedCount > 0 && !data.committed);
+
+      const resetBtn = container.querySelector('[data-role="reset-plan"]');
+      if (resetBtn) resetBtn.hidden = !(data.hasManualEdits && !data.committed);
+    }
+
+    function buildFootSummaryHtml() {
+      if (!data.rows.length) {
+        return '本期空仓（N = 0）· 新增资金 <strong>¥' + fmtMoney(data.cashflow) + "</strong> 滚入现金池";
+      }
+      const tail = data.overBudget
+        ? ' · <span class="dc-as-over">⚠ 超出预算 ¥' + fmtMoney(data.overBudgetAmt) + "</span>"
+        : " · 留存 <strong>¥" + fmtMoney(data.remainCash) + "</strong>";
+      return (
+        "实付含费 <strong>¥" + fmtMoney(data.totalOutlay) + "</strong>" +
+        "（成交 ¥" + fmtMoney(data.totalPaid) + " + 费 ¥" + fmtFee(data.totalBuyFee) + "）" +
+        tail
+      );
     }
 
     function renderPlanTab(isAbs) {
@@ -96,35 +145,46 @@
 
       const rowsHtml = data.rows
         .map((r) => {
-          const diffTxt = r.edited
+          const diffTxt = r.included && r.priceEdited
             ? ((r.priceDiffPct >= 0 ? "+" : "−") + (Math.abs(r.priceDiffPct) * 100).toFixed(1) + "%")
             : "";
+          const disRow = !r.included || data.committed;
           return (
-            '<tr data-etf-row="' + escapeHtml(r.id) + '">' +
+            '<tr data-etf-row="' + escapeHtml(r.id) + '" data-included="' + (r.included ? "true" : "false") + '">' +
+              '<td class="dc-as-chk-col">' +
+                '<input type="checkbox" class="dc-as-chk" data-chk-id="' + escapeHtml(r.id) + '" ' + (r.included ? "checked" : "") + ' ' + (data.committed ? "disabled" : "") + ' title="勾选参与本期买入；资金不足时可取消勾选个别标的" />' +
+              "</td>" +
               "<td>" + escapeHtml(r.track) + "</td>" +
               "<td>" +
-                '<button type="button" class="dc-as-etf-link" data-open-etf="' + escapeHtml(r.id) + '" title="前往 04 对象详情查看趋势图">' +
-                  "<span>" + escapeHtml(r.name) + '</span><span class="dc-as-etf-arrow">↗</span>' +
-                "</button>" +
-              "</td>" +
-              '<td class="dc-as-code">' + escapeHtml(r.code) + "</td>" +
-              '<td class="dc-as-num">' +
-                '<span class="dc-as-price-wrap">' +
-                  '<span class="dc-as-diff" data-cell="diff" ' + (r.edited ? "" : "hidden") + ">" + diffTxt + "</span>" +
-                  '<input type="number" step="0.001" min="0.001" class="dc-as-price-input" data-price-id="' + escapeHtml(r.id) + '" data-edited="' + (r.edited ? "true" : "false") + '" value="' + r.entryPrice.toFixed(3) + '" title="参考收盘价 ' + r.refPrice.toFixed(3) + '；成交后可直接回填实际成交价" ' + (data.committed ? "disabled" : "") + " />" +
+                '<span class="dc-as-etf-cell">' +
+                  '<button type="button" class="dc-as-etf-link" data-open-etf="' + escapeHtml(r.id) + '" title="前往 04 对象详情查看趋势图">' +
+                    "<span>" + escapeHtml(r.name) + '</span><span class="dc-as-etf-arrow">↗</span>' +
+                  "</button>" +
+                  '<span class="dc-as-code">' + escapeHtml(r.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
                 "</span>" +
               "</td>" +
-              '<td class="dc-as-num">' + fmtPct(r.volRef, 1) + "</td>" +
-              '<td class="dc-as-num">' +
+              '<td class="dc-as-num" title="波动参考 ' + fmtPct(r.volRef, 1) + '">' +
                 '<span class="dc-as-weight-bar">' +
                   '<span class="dc-as-wtrack"><span class="dc-as-wfill" style="width:' + Math.min(100, r.weight * 260).toFixed(0) + '%;"></span></span>' +
                   '<span data-cell="weight">' + fmtPct(r.weight, 1) + "</span>" +
                 "</span>" +
               "</td>" +
-              '<td class="dc-as-num" data-cell="alloc">' + fmtMoney(r.allocAmt) + "</td>" +
-              '<td class="dc-as-num dc-as-muted" data-cell="targetShares">' + r.targetShares.toLocaleString("zh-CN") + "</td>" +
-              '<td class="dc-as-num dc-as-lot" data-cell="lotShares">' + r.lotShares.toLocaleString("zh-CN") + "</td>" +
-              '<td class="dc-as-num" data-cell="paid">' + fmtMoney(r.paidAmt) + "</td>" +
+              '<td class="dc-as-num">' +
+                '<input type="number" step="100" min="0" class="dc-as-price-input dc-as-amt-input" data-amt-id="' + escapeHtml(r.id) + '" data-edited="' + (r.amtEdited ? "true" : "false") + '" value="' + Math.round(r.allocAmt) + '" title="系统建议 ¥' + fmtMoney(r.suggestedAmt) + '；资金紧张时可直接修改单只投入金额" ' + (disRow ? "disabled" : "") + " />" +
+              "</td>" +
+              '<td class="dc-as-num">' +
+                '<span class="dc-as-price-wrap">' +
+                  '<span class="dc-as-diff" data-cell="diff" ' + (r.included && r.priceEdited ? "" : "hidden") + ">" + diffTxt + "</span>" +
+                  '<input type="number" step="0.001" min="0.001" class="dc-as-price-input" data-price-id="' + escapeHtml(r.id) + '" data-edited="' + (r.priceEdited ? "true" : "false") + '" value="' + r.entryPrice.toFixed(3) + '" title="参考收盘价 ' + r.refPrice.toFixed(3) + '；成交后可直接回填实际成交价" ' + (disRow ? "disabled" : "") + " />" +
+                "</span>" +
+              "</td>" +
+              '<td class="dc-as-num dc-as-lot" data-cell="lotShares" title="' + (r.included ? ("理论目标 " + r.targetShares.toLocaleString("zh-CN") + " 股 · 按 100 股/手向下取整") : "未勾选参与本期执行") + '">' +
+                (r.included ? r.lotShares.toLocaleString("zh-CN") : "0") +
+              "</td>" +
+              '<td class="dc-as-num">' +
+                '<input type="number" step="0.1" min="0" class="dc-as-price-input dc-as-fee-input" data-fee-id="' + escapeHtml(r.id) + '" data-edited="' + (r.feeEdited ? "true" : "false") + '" value="' + fmtFee(r.buyFee) + '" title="买入手续费（默认按演示费率预估，可原地回填交割单实收费用）" ' + (disRow ? "disabled" : "") + " />" +
+              "</td>" +
+              '<td class="dc-as-num" data-cell="outlay">' + (r.included ? fmtMoney(r.rowOutlay) : "0") + "</td>" +
             "</tr>"
           );
         })
@@ -133,25 +193,25 @@
       return (
         '<table class="dc-as-table">' +
           "<thead><tr>" +
+            '<th class="dc-as-chk-col" title="勾选参与本期买入">✓</th>' +
             "<th>" + (isAbs ? "分组" : "赛道") + "</th>" +
-            "<th>" + (isAbs ? "入选对象" : "领域") + "</th>" +
-            "<th>" + (isAbs ? "代码" : "ETF代码") + "</th>" +
-            '<th class="dc-as-num" title="暖底支持原地回填实际成交价">入场价（回填）</th>' +
-            '<th class="dc-as-num">波动参考</th>' +
+            "<th>" + (isAbs ? "入选对象" : "标的") + "</th>" +
             '<th class="dc-as-num">目标权重</th>' +
-            '<th class="dc-as-num">配置金额</th>' +
-            '<th class="dc-as-num">目标份额</th>' +
-            '<th class="dc-as-num">取整份额(手)</th>' +
-            '<th class="dc-as-num">实付金额</th>' +
+            '<th class="dc-as-num" title="暖底支持原地修改单只配置金额">配置金额（可改）</th>' +
+            '<th class="dc-as-num" title="暖底支持原地回填实际成交价">入场价（回填）</th>' +
+            '<th class="dc-as-num" title="按 100 股/手向下取整">买入份额(手)</th>' +
+            '<th class="dc-as-num" title="暖底支持回填买入手续费">手续费</th>' +
+            '<th class="dc-as-num">实付含费</th>' +
           "</tr></thead>" +
           "<tbody>" + rowsHtml + "</tbody>" +
           "<tfoot><tr>" +
-            '<td colspan="5">合计（' + data.rows.length + " 只入场 · 按 100 股/手向下取整）</td>" +
+            '<td colspan="3" data-tot="count">合计（已选 ' + data.includedCount + "/" + data.rows.length + " 只 · 按 100 股/手取整）</td>" +
             '<td class="dc-as-num">100.0%</td>' +
             '<td class="dc-as-num" data-tot="alloc">' + fmtMoney(data.totalTargetAmt) + "</td>" +
             '<td class="dc-as-num dc-as-muted">—</td>' +
             '<td class="dc-as-num dc-as-muted">—</td>' +
-            '<td class="dc-as-num" data-tot="paid">' + fmtMoney(data.totalPaid) + "</td>" +
+            '<td class="dc-as-num" data-tot="fee">' + fmtFee(data.totalBuyFee) + "</td>" +
+            '<td class="dc-as-num" data-tot="outlay">' + fmtMoney(data.totalOutlay) + "</td>" +
           "</tr></tfoot>" +
         "</table>"
       );
@@ -228,12 +288,17 @@
       if (!isEmpty) {
         if (activeTab === "plan") {
           rightControls +=
-            '<button type="button" class="dc-as-btn" data-role="reset-prices" ' + (data.editedCount > 0 && !data.committed ? "" : "hidden") + ">重置参考价</button>";
+            '<button type="button" class="dc-as-btn dc-as-btn--accent" data-role="redistribute" ' +
+              (data.excludedCount > 0 && data.includedCount > 0 && !data.committed ? "" : "hidden") +
+              ' title="将本期计划投入按剩余已勾选标的权重比例重新分配">按余下权重重分</button>' +
+            '<button type="button" class="dc-as-btn" data-role="reset-plan" ' +
+              (data.hasManualEdits && !data.committed ? "" : "hidden") +
+              ' title="恢复全部勾选、建议金额、参考价与估算手续费">还原建议方案</button>';
         } else {
           rightControls +=
             '<div class="dc-as-seg" role="group" aria-label="信号筛选">' +
               '<button type="button" class="dc-as-seg-btn" data-sig-f="all" aria-pressed="' + (signalFilter === "all") + '">全部 ' + data.allSignals.length + "</button>" +
-              '<button type="button" class="dc-as-seg-btn" data-sig-f="selected" aria-pressed="' + (signalFilter === "selected") + '">入选 ' + data.signalCount + "</button>" +
+              '<button type="button" class="dc-as-seg-btn" data-sig-f="selected" aria-pressed="' + (signalFilter === "selected") + '">入选 ' + data.includedCount + "</button>" +
               '<button type="button" class="dc-as-seg-btn" data-sig-f="cooling" aria-pressed="' + (signalFilter === "cooling") + '">冷静 ' + cooledCount + "</button>" +
             "</div>";
         }
@@ -253,15 +318,15 @@
 
       const footSummaryHtml = isEmpty
         ? '<span class="dc-as-summary">待数据同步后生成执行单</span>'
-        : data.rows.length
-          ? '<span class="dc-as-summary">实付 <strong data-tot="footPaid">¥' + fmtMoney(data.totalPaid) + '</strong> · 零头留存 <strong data-tot="footRemain">¥' + fmtMoney(data.remainCash) + "</strong></span>"
-          : '<span class="dc-as-summary">本期空仓（N = 0）· 新增资金 <strong>¥' + fmtMoney(data.cashflow) + "</strong> 滚入现金池</span>";
+        : '<span class="dc-as-summary" data-role="foot-summary">' + buildFootSummaryHtml() + "</span>";
 
       const commitActionHtml = data.committed
         ? '<span class="dc-as-done-tag">✓ 已回写台账（' + (data.commitTime || "刚刚") + "）</span>" +
           '<button type="button" class="dc-as-btn" data-role="uncommit">撤销修改</button>'
         : '<button type="button" class="dc-as-commit-btn" data-role="commit" ' + (isEmpty ? "disabled" : "") + ">" +
-            (data.rows.length ? (isAbs ? "确认执行并回写" : "确认执行并回写台账") : "确认本期空仓归档") +
+            (data.rows.length
+              ? (data.includedCount > 0 ? (isAbs ? "确认执行并回写" : "确认买入并回写台账") : "确认本期暂不买入")
+              : "确认本期空仓归档") +
           "</button>";
 
       container.innerHTML =
@@ -270,7 +335,7 @@
             '<div class="dc-as-tabs" role="tablist">' +
               '<button type="button" class="dc-as-tab" role="tab" data-tab="plan" aria-selected="' + (activeTab === "plan") + '">' +
                 "<span>" + (isAbs ? "本期配额执行单" : "本期配置执行单") + "</span>" +
-                '<span class="dc-as-cnt">(' + (isEmpty ? 0 : data.signalCount) + ")</span>" +
+                '<span class="dc-as-cnt">(' + (isEmpty ? 0 : (data.excludedCount > 0 ? (data.includedCount + "/" + data.signalCount) : data.signalCount)) + ")</span>" +
               "</button>" +
               '<button type="button" class="dc-as-tab" role="tab" data-tab="signals" aria-selected="' + (activeTab === "signals") + '">' +
                 "<span>" + (isAbs ? "全对象池筛选总览" : "全池筛选总览") + "</span>" +
@@ -285,7 +350,7 @@
           '<div class="dc-as-foot">' +
             '<div class="dc-as-foot-left">' +
               footSummaryHtml +
-              '<input type="text" class="dc-as-note" data-role="note-input" placeholder="执行备注（选填，如滑点或备资说明）…" value="' + escapeHtml(data.note) + '" ' + (isEmpty || data.committed ? "disabled" : "") + " />" +
+              '<input type="text" class="dc-as-note" data-role="note-input" placeholder="执行备注（选填，如部分买入原因或滑点说明）…" value="' + escapeHtml(data.note) + '" ' + (isEmpty || data.committed ? "disabled" : "") + " />" +
             "</div>" +
             '<div class="dc-as-foot-right">' +
               '<button type="button" class="dc-as-btn" data-role="ask-ai" ' + (isEmpty ? "disabled" : "") + ">" + (isAbs ? "外环 AI 复核 ↓" : "AI 风险复核 ↓") + "</button>" +
@@ -320,6 +385,21 @@
         });
       });
 
+      container.querySelectorAll("[data-chk-id]").forEach((chk) => {
+        chk.addEventListener("change", () => {
+          if (opts.onToggleRow) opts.onToggleRow(chk.getAttribute("data-chk-id"));
+        });
+      });
+
+      container.querySelectorAll("[data-amt-id]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const val = Number(inp.value);
+          if (val >= 0 && Number.isFinite(val) && opts.onChangeAllocAmt) {
+            opts.onChangeAllocAmt(inp.getAttribute("data-amt-id"), val);
+          }
+        });
+      });
+
       container.querySelectorAll("[data-price-id]").forEach((inp) => {
         inp.addEventListener("input", () => {
           const val = Number(inp.value);
@@ -329,8 +409,25 @@
         });
       });
 
-      const resetBtn = container.querySelector('[data-role="reset-prices"]');
-      if (resetBtn) resetBtn.addEventListener("click", () => { if (opts.onResetPrices) opts.onResetPrices(); });
+      container.querySelectorAll("[data-fee-id]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const val = Number(inp.value);
+          if (val >= 0 && Number.isFinite(val) && opts.onChangeBuyFee) {
+            opts.onChangeBuyFee(inp.getAttribute("data-fee-id"), val);
+          }
+        });
+      });
+
+      const redBtn = container.querySelector('[data-role="redistribute"]');
+      if (redBtn) redBtn.addEventListener("click", () => { if (opts.onRedistribute) opts.onRedistribute(); });
+
+      const resetBtn = container.querySelector('[data-role="reset-plan"]');
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          if (opts.onResetPlan) opts.onResetPlan();
+          else if (opts.onResetPrices) opts.onResetPrices();
+        });
+      }
 
       const expBtn = container.querySelector('[data-role="toggle-expand"]');
       if (expBtn) expBtn.addEventListener("click", () => { expanded = !expanded; render(true); });

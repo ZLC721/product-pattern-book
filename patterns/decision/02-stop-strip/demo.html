@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>02 弹性风控预警带 · Demo — product-pattern-book</title>
+  <title>02 弹性风控与清仓带 · Demo — product-pattern-book</title>
   <link rel="stylesheet" href="../../../tokens.css" />
   <link rel="stylesheet" href="./module.css" />
   <style>
-    .page { max-width: 1180px; margin: 0 auto; padding: 20px 20px 72px; display: flex; flex-direction: column; gap: 16px; }
+    .page { max-width: 1180px; margin: 0 auto; padding: 20px 20px 140px; display: flex; flex-direction: column; gap: 16px; }
     .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
     .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
     .crumb strong { color: var(--text-primary); }
@@ -20,7 +20,7 @@
       <div class="crumb">
         <a href="../../../index.html">product-pattern-book</a><span>/</span>
         <a href="../demo.html">05 决策工作总装</a><span>/</span>
-        <strong>02 弹性风控预警带</strong>
+        <strong>02 弹性风控与清仓带</strong>
       </div>
       <div style="display:flex;gap:8px;">
         <a class="btn" href="./spec.md">查看规范</a>
@@ -29,8 +29,8 @@
     </div>
 
     <div class="toolbar">
-      <button type="button" class="btn btn--primary" id="b-calm">常态安全（32px 收折）</button>
-      <button type="button" class="btn" id="b-stop">触发风控预警（展开回填退出价）</button>
+      <button type="button" class="btn btn--primary" id="b-stop">触发风控清仓（默认可见 · 含卖出手续费）</button>
+      <button type="button" class="btn" id="b-calm">常态安全（32px 收折 + 手动清仓入口）</button>
     </div>
 
     <div id="mount"></div>
@@ -40,23 +40,26 @@
   <script src="./module.js"></script>
   <script>
     (function () {
-      const store = window.PPBModules.decisionEngine.createStore("build");
+      const store = window.PPBModules.decisionEngine.createStore("stop");
       const inst = window.PPBModules.decisionStopStrip.mount(document.getElementById("mount"), {
         data: store.compute(),
-        onChangeFillPrice(lotId, p) { inst.setData(store.setStopFillPrice(lotId, p)); },
-        onConfirmStop(lotId) { inst.setData(store.confirmStopAlert(lotId)); },
-        onUndoStop(lotId) { inst.setData(store.undoStopAlert(lotId)); }
+        onChangeFillPrice(lotId, p) { inst.setData(store.setStopFillPrice(lotId, p), true); },
+        onChangeSellFee(lotId, f) { inst.setData(store.setStopSellFee(lotId, f), true); },
+        onAddManualExit(lotId, sh) { inst.setData(store.addManualExit(lotId, sh), false); },
+        onRemoveManualExit(lotId) { inst.setData(store.removeManualExit(lotId), false); },
+        onConfirmStop(lotId) { inst.setData(store.confirmStopAlert(lotId), false); },
+        onUndoStop(lotId) { inst.setData(store.undoStopAlert(lotId), false); }
       });
 
-      document.getElementById("b-calm").addEventListener("click", (e) => {
-        inst.setData(store.loadScenario("build"));
-        e.target.className = "btn btn--primary";
-        document.getElementById("b-stop").className = "btn";
-      });
       document.getElementById("b-stop").addEventListener("click", (e) => {
-        inst.setData(store.loadScenario("stop"));
+        inst.setData(store.loadScenario("stop"), false);
         e.target.className = "btn btn--primary";
         document.getElementById("b-calm").className = "btn";
+      });
+      document.getElementById("b-calm").addEventListener("click", (e) => {
+        inst.setData(store.loadScenario("build"), false);
+        e.target.className = "btn btn--primary";
+        document.getElementById("b-stop").className = "btn";
       });
     })();
   </script>

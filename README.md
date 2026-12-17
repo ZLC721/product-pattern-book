@@ -95,9 +95,9 @@
 
 | 编号 | 模块 | 职责 | 规范文档 | 在线 Demo | 状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 01 | **节奏与资金预算核算带** | 决策/执行日期、前置备资确认、唯一手填「本期新增资金」实时驱动预算与配额联动重算 | [spec.md](patterns/decision/01-budget-bar/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/decision/01-budget-bar/demo.html) | 已落地 v1.0 |
-| 02 | **弹性风控预警带** | 弹性收折：常态 `32px` 单行安心确认；触发时展开回填退出价、确认退出并标记冷静期 | [spec.md](patterns/decision/02-stop-strip/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/decision/02-stop-strip/demo.html) | 已落地 v1.0 |
-| 03 | **全宽配额执行单** | 10 列配额执行表（原地回填成交价重算百股手数与实付）+ 全池 25 只筛选总览 + 底部拍板回写与工作台内放大 | [spec.md](patterns/decision/03-allocation-sheet/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/decision/03-allocation-sheet/demo.html) | 已落地 v1.0 |
+| 01 | **节奏与资金预算核算带** | 决策/执行日期、前置备资确认、手填「本期新增资金」与「退出/分红回流」（支持 `+分红` 悬浮补录）实时联动 | [spec.md](patterns/decision/01-budget-bar/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/decision/01-budget-bar/demo.html) | 已落地 v1.1 |
+| 02 | **弹性风控与清仓带** | 常态 `32px` 安心确认（右挂 `+ 手动清仓`）；展开时支持风控清仓与主动减仓，原地回填卖出价与手续费计算净回流 | [spec.md](patterns/decision/02-stop-strip/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/decision/02-stop-strip/demo.html) | 已落地 v1.1 |
+| 03 | **全宽配额执行单** | 9 列执行表（行首勾选 / 按余下权重重分 / 可改配置金额 / 入场价 / 买入手续费 / 超预算提示）+ 全池筛选总览与工作台内放大 | [spec.md](patterns/decision/03-allocation-sheet/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/decision/03-allocation-sheet/demo.html) | 已落地 v1.1 |
 
 ---
 

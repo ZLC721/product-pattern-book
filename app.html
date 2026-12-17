@@ -3070,7 +3070,7 @@
       });
 
       /* ========== 挂载 05 决策工作（策略 A · 月度决策 · 3 块单一事实源积木） ========== */
-      dcStore = window.PPBModules.decisionEngine.createStore("build");
+      dcStore = window.PPBModules.decisionEngine.createStore("stop");
 
       function syncDecisionAll(inPlace) {
         if (!dcStore || !dcBudget) return;
@@ -3079,7 +3079,7 @@
         dcBudget.setMode(m);
         dcBudget.setData(d, inPlace);
         dcStop.setMode(m);
-        dcStop.setData(d);
+        dcStop.setData(d, inPlace);
         dcSheet.setMode(m);
         dcSheet.setData(d, inPlace);
       }
@@ -3093,10 +3093,20 @@
           dcBudget.setData(d, true);
           dcSheet.setData(d, true);
         },
-        onToggleFundsReady() {
-          const d = dcStore.toggleFundsReady();
-          dcBudget.setData(d, false);
-          ai.logEvent(d.fundsReady ? "已确认本期可用资金到位。" : "已取消备资到位确认。");
+        onAddDividend(name, amt) {
+          dcStore.addDividend(name, amt);
+          syncDecisionAll(false);
+          ai.logEvent("已补录分红「" + name + "」实到 ¥" + amt + "，实时并入本期可用资金（明细归档至 03 股息台账）。");
+        },
+        onRedeemBond(name, amt, fee) {
+          const d = dcStore.redeemBond(name, amt, fee);
+          syncDecisionAll(false);
+          ai.logEvent("已记录债券变现「" + name + "」¥" + amt + "（手续费 ¥" + fee.toFixed(2) + "）→ 活期现金增至 ¥" + d.liquidCash.toLocaleString("zh-CN") + (d.cashGap === 0 ? "，已覆盖本期投入。" : "。"));
+        },
+        onParkToBond(name, amt, fee) {
+          const d = dcStore.parkToBond(name, amt, fee);
+          syncDecisionAll(false);
+          ai.logEvent("已记录活期转入「" + name + "」¥" + amt + "（手续费 ¥" + fee.toFixed(2) + "）→ 停泊债券增至 ¥" + d.bondCash.toLocaleString("zh-CN") + "。");
         },
         onBack() {
           dcBackContext = null;
@@ -3114,17 +3124,31 @@
         mode: sceneToDtMode(),
         onChangeFillPrice(lotId, p) {
           const d = dcStore.setStopFillPrice(lotId, p);
-          dcStop.setData(d);
+          dcStop.setData(d, true);
+        },
+        onChangeSellFee(lotId, f) {
+          const d = dcStore.setStopSellFee(lotId, f);
+          dcStop.setData(d, true);
+        },
+        onAddManualExit(lotId, shares) {
+          dcStore.addManualExit(lotId, shares);
+          syncDecisionAll(false);
+          ai.logEvent("已添加主动卖出「" + lotId + "」(" + shares.toLocaleString("zh-CN") + " 股)，请回填卖出价与手续费后确认。");
+        },
+        onRemoveManualExit(lotId) {
+          dcStore.removeManualExit(lotId);
+          syncDecisionAll(false);
+          ai.logEvent("已将「" + lotId + "」移出主动卖出队列。");
         },
         onConfirmStop(lotId) {
-          const d = dcStore.confirmStopAlert(lotId);
+          dcStore.confirmStopAlert(lotId);
           syncDecisionAll(false);
-          ai.logEvent("已确认风控退出「" + lotId + "」，回流资金已更新并标记进入冷静期。");
+          ai.logEvent("已确认卖出「" + lotId + "」，扣费净回流已更新至资金预算带。");
         },
         onUndoStop(lotId) {
-          const d = dcStore.undoStopAlert(lotId);
+          dcStore.undoStopAlert(lotId);
           syncDecisionAll(false);
-          ai.logEvent("已撤销「" + lotId + "」的止损平仓确认。");
+          ai.logEvent("已撤销「" + lotId + "」的卖出确认。");
         },
         onOpenTrend(etfId) {
           showDetail({
@@ -3139,14 +3163,35 @@
         fixedHeight: true,
         viewMode: currentView,
         mode: sceneToDtMode(),
-        onChangeEntryPrice(etfId, p) {
-          const d = dcStore.setEntryPrice(etfId, p);
+        onToggleRow(etfId) {
+          const d = dcStore.toggleRowIncluded(etfId);
+          dcBudget.setData(d, true);
+          dcSheet.setData(d, false);
+        },
+        onRedistribute() {
+          const d = dcStore.redistributeChecked();
+          syncDecisionAll(false);
+          ai.logEvent("已按剩余已勾选 " + d.includedCount + " 只标的权重重分本期计划投入。");
+        },
+        onChangeAllocAmt(etfId, amt) {
+          const d = dcStore.setRowAllocAmt(etfId, amt);
+          dcBudget.setData(d, true);
           dcSheet.setData(d, true);
         },
-        onResetPrices() {
-          const d = dcStore.resetEntryPrices();
-          dcSheet.setData(d, false);
-          ai.logEvent("月度决策已重置全部入场价为收盘参考价。");
+        onChangeEntryPrice(etfId, p) {
+          const d = dcStore.setEntryPrice(etfId, p);
+          dcBudget.setData(d, true);
+          dcSheet.setData(d, true);
+        },
+        onChangeBuyFee(etfId, f) {
+          const d = dcStore.setBuyFee(etfId, f);
+          dcBudget.setData(d, true);
+          dcSheet.setData(d, true);
+        },
+        onResetPlan() {
+          dcStore.resetPlanOverrides();
+          syncDecisionAll(false);
+          ai.logEvent("月度决策已还原全部勾选、建议金额、参考价与估算手续费。");
         },
         onOpenTrend(etfId) {
           showDetail({
@@ -3161,18 +3206,18 @@
           const d = dcStore.commitExecution();
           syncDecisionAll(false);
           if (shellNav) shellNav.setBadges(currentScene === "calm" || currentScene === "empty" ? {} : { workbench: { count: 1 } });
-          ai.logEvent(d.rows.length
-            ? ("月度决策已确认建仓 " + d.rows.length + " 只（实付 ¥" + d.totalPaid.toLocaleString("zh-CN") + "）并回写台账，对应触发微标已同步消解。")
-            : "已归档本期空仓月（N=0），当月现金流已滚入空仓现金池。");
+          ai.logEvent(d.includedCount
+            ? ("月度决策已确认买入 " + d.includedCount + " 只（含费实付 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "，其中手续费 ¥" + d.totalBuyFee.toFixed(2) + "）并回写台账。")
+            : "已归档本期空仓 / 暂不买入记录。");
         },
         onUncommit() {
-          const d = dcStore.uncommitExecution();
+          dcStore.uncommitExecution();
           syncDecisionAll(false);
           if (shellNav) shellNav.setBadges(currentScene === "calm" || currentScene === "empty" ? {} : { workbench: { count: 2 }, "rot-decision": { dot: true } });
           ai.logEvent("已撤销本期建仓回写，恢复可编辑状态。");
         },
         onAskAi(d) {
-          ai.runAgent("risk-audit", { target: "策略 A " + d.execDate + "（" + d.signalCount + " 只 · ¥" + d.totalPaid.toLocaleString("zh-CN") + "）" });
+          ai.runAgent("risk-audit", { target: "策略 A " + d.execDate + "（已选 " + d.includedCount + "/" + d.signalCount + " 只 · 含费 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "）" });
         }
       });
 
@@ -3394,9 +3439,9 @@
         { label: "前往 03 集合列表 · 今日触发信号", meta: "预置视图 · 2 只已入击球区", run: () => showList({ preset: "triggered", view: "table" }) },
         { label: "前往 03 集合列表 · 研究管线看板", meta: "同级视图 · 4 阶段看板", run: () => showList({ preset: "all", view: "board" }) },
         { label: "前往 04 策略 A · 趋势划分（银行 516310）", meta: "04 对象详情 · 趋势图", run: () => showDetail({ etfId: "516310", backContext: null }) },
-        { label: "前往 05 策略 A · 月度决策（批量配额执行单）", meta: "05 决策工作 · 10 列执行单", run: () => showDecision({ scenario: "build", backContext: null }) },
+        { label: "前往 05 策略 A · 月度决策（含清仓处置 + 建仓执行单）", meta: "05 决策工作 · 买卖同屏", run: () => showDecision({ scenario: "stop", backContext: null }) },
+        { label: "月度决策 · 仅建仓（风控常态 32px 收折）", meta: "05 决策工作 · 常规建仓态", run: () => showDecision({ scenario: "build", backContext: null }) },
         { label: "月度决策 · 前置备资确认窗口", meta: "05 决策工作 · 资金就绪提醒", run: () => showDecision({ scenario: "prep", backContext: null }) },
-        { label: "月度决策 · 风控预警处置与退出回填", meta: "05 决策工作 · 弹性风控带", run: () => showDecision({ scenario: "stop", backContext: null }) },
         { label: "月度决策 · N = 0 无信号空仓月", meta: "05 决策工作 · 现金流滚入现金池", run: () => showDecision({ scenario: "zero", backContext: null }) },
         { label: "运行 AI Agent：同日多信号择优选股报告", meta: "底层 AI 副驾 · 全宽报告", run: () => ai.runAgent("multi-signal") },
         { label: "运行 AI Agent：蓝筹样本 A 开仓风险审计", meta: "底层 AI 副驾 · 红黄绿灯风控", run: () => ai.runAgent("risk-audit", { target: "蓝筹样本 A" }) }

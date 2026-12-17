@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>05 决策工作总装（批量配额执行单）· Demo — product-pattern-book</title>
   <link rel="stylesheet" href="../../tokens.css" />
-  <!-- 单一事实源：零拷贝加载 00 左侧导航 + 05 决策工作 3 个分模块 + 06 全局 AI 副驾 -->
   <link rel="stylesheet" href="../navigation/01-sidebar-nav/module.css" />
   <link rel="stylesheet" href="./01-budget-bar/module.css" />
   <link rel="stylesheet" href="./02-stop-strip/module.css" />
@@ -67,11 +66,11 @@
     <section class="intro">
       <h1>05 决策工作（Decision · 批量配额执行单型）· 周期轮动演示</h1>
       <p>
-        演示「预算核算 → 弹性风控预警 → 10 列配额执行单 → 原地成交价回填与可逆回写」完整交互模式；遵循 <strong>628px 固定高度、不自动折导航、工作台内放大、只开放极少数人工回填项</strong> 原则（权重与系数均为脱敏演示数据）。
+        默认同屏呈现<strong>清仓处置（含卖出手续费 + 手动清仓/减仓）</strong>与<strong>批量配额执行单（勾选只买部分标的 / 按余下权重重分 / 原地改金额 / 买入手续费 / 超预算提示）</strong>，顶部预算带支持快速补录分红回流（全部使用脱敏演示数据）。
       </p>
     </section>
 
-    <section class="toolbar" aria-label="视角、决策时刻与边界态控制栏">
+    <section class="toolbar" aria-label="视角、决策场景与边界态控制栏">
       <div class="toolbar__group">
         <span class="toolbar__label">展示视角</span>
         <button type="button" class="btn btn--primary" data-view="example" aria-pressed="true">业务示例（策略 A）</button>
@@ -80,10 +79,10 @@
 
       <div class="toolbar__group">
         <span class="toolbar__label">决策场景</span>
-        <button type="button" class="btn btn--primary" data-sc="build">执行日 · 建仓与回填</button>
+        <button type="button" class="btn btn--primary" data-sc="stop">含清仓处置（默认）</button>
+        <button type="button" class="btn" data-sc="build">仅建仓（风控常态收折）</button>
         <button type="button" class="btn" data-sc="prep">备资窗口 · 资金就绪确认</button>
-        <button type="button" class="btn" data-sc="stop">风控触发 · 预警处置</button>
-        <button type="button" class="btn" data-sc="zero">N = 0 无信号空仓态</button>
+        <button type="button" class="btn" data-sc="zero">N = 0 空仓态</button>
       </div>
 
       <div class="toolbar__group">
@@ -108,9 +107,9 @@
             <header class="app-header">
               <div class="app-header__left">
                 <strong id="hdr-title">策略 A · 月度决策</strong>
-                <span id="hdr-meta" style="color:var(--text-muted);">· 多赛道配额执行单与风控处置（脱敏演示）</span>
+                <span id="hdr-meta" style="color:var(--text-muted);">· 买入勾选/调额/手续费 × 清仓处置与手动减仓（脱敏演示）</span>
               </div>
-              <span style="font-size:11.5px;color:var(--text-muted);">暖底格子支持原地回填数字，份额与实付金额实时联动重算</span>
+              <span style="font-size:11.5px;color:var(--text-muted);">支持取消勾选只买个别标的、原地改金额/入场价/手续费，以及「+ 手动清仓」与「+分红」</span>
             </header>
 
             <div class="app-content">
@@ -140,19 +139,19 @@
           <tr>
             <td>01 节奏与资金预算核算带</td>
             <td>周期节奏、备资提醒与资金核算</td>
-            <td>唯一手填「本期新增资金」原地驱动全页重算；备资确认仅在窗口期出现；全局参数只读外链 06</td>
+            <td>手填「本期新增资金」原地重算；「退出/分红回流」支持轻量 <code>+分红</code> 补录并实时并入预算；全局参数只读外链 06</td>
             <td><a href="./01-budget-bar/demo.html">独立 Demo</a> · <a href="./01-budget-bar/spec.md">spec.md</a></td>
           </tr>
           <tr>
-            <td>02 弹性风控预警带</td>
-            <td>弹性收折风控处置区</td>
-            <td>无触线自动压成 32px 单行安心确认；触发时展开回填退出价、自动计入回流并标记冷静期</td>
+            <td>02 弹性风控与清仓带</td>
+            <td>风控触发清仓 + 主动清仓/手动减仓</td>
+            <td>无触发压成 32px 单行安心确认（右挂 <code>+ 手动清仓</code>）；展开时原地回填卖出价与手续费、净回流自动滚入预算</td>
             <td><a href="./02-stop-strip/demo.html">独立 Demo</a> · <a href="./02-stop-strip/spec.md">spec.md</a></td>
           </tr>
           <tr>
             <td>03 全宽配额执行单</td>
-            <td>10 列配额执行表、全池筛选总览与拍板回写</td>
-            <td>原地回填成交价（零丢焦点重算百股手数与实付）；支持工作台内放大、N=0 空仓态与可逆回写台账</td>
+            <td>9 列配额执行表、全池总览与拍板回写</td>
+            <td>行首勾选只买部分标的 + 一键按余下权重重分 + 原地改金额/入场价/买入手续费 + 超预算预警 + 工作台内放大</td>
             <td><a href="./03-allocation-sheet/demo.html">独立 Demo</a> · <a href="./03-allocation-sheet/spec.md">spec.md</a></td>
           </tr>
         </tbody>
@@ -168,7 +167,7 @@
   <script src="../workbench/06-ai-copilot/module.js"></script>
   <script>
     (function () {
-      const store = window.PPBModules.decisionEngine.createStore("build");
+      const store = window.PPBModules.decisionEngine.createStore("stop");
       let currentView = "example";
       let currentMode = "normal";
 
@@ -197,10 +196,20 @@
           budgetBar.setData(d, true);
           sheet.setData(d, true);
         },
-        onToggleFundsReady() {
-          const d = store.toggleFundsReady();
-          budgetBar.setData(d, false);
-          ai.logEvent(d.fundsReady ? "已确认本期可用资金 ¥" + d.actualInvest.toLocaleString("zh-CN") + " 到位。" : "已取消备资到位确认。");
+        onAddDividend(name, amt) {
+          const d = store.addDividend(name, amt);
+          syncAll(d, false);
+          ai.logEvent("已补录分红「" + name + "」实到 ¥" + amt + "，并实时并入本期可用预算（完整明细同步归档至 03 股息台账）。");
+        },
+        onRedeemBond(name, amt, fee) {
+          const d = store.redeemBond(name, amt, fee);
+          syncAll(d, false);
+          ai.logEvent("已记录债券变现「" + name + "」¥" + amt + "（手续费 ¥" + fee.toFixed(2) + "）→ 活期现金增至 ¥" + d.liquidCash.toLocaleString("zh-CN") + (d.cashGap === 0 ? "，已覆盖本期投入。" : "。"));
+        },
+        onParkToBond(name, amt, fee) {
+          const d = store.parkToBond(name, amt, fee);
+          syncAll(d, false);
+          ai.logEvent("已记录活期转入「" + name + "」¥" + amt + "（手续费 ¥" + fee.toFixed(2) + "）→ 停泊债券增至 ¥" + d.bondCash.toLocaleString("zh-CN") + "。");
         },
         onJumpSettings() {
           ai.logEvent("带参外链 → 跳转 06 系统设置（策略 A 参数配置）。");
@@ -213,17 +222,31 @@
         mode: currentMode,
         onChangeFillPrice(lotId, p) {
           const d = store.setStopFillPrice(lotId, p);
-          stopStrip.setData(d);
+          stopStrip.setData(d, true);
+        },
+        onChangeSellFee(lotId, f) {
+          const d = store.setStopSellFee(lotId, f);
+          stopStrip.setData(d, true);
+        },
+        onAddManualExit(lotId, shares) {
+          const d = store.addManualExit(lotId, shares);
+          syncAll(d, false);
+          ai.logEvent("已添加主动卖出批次「" + lotId + "」(" + shares.toLocaleString("zh-CN") + " 股)，可回填卖出价与手续费后确认。");
+        },
+        onRemoveManualExit(lotId) {
+          const d = store.removeManualExit(lotId);
+          syncAll(d, false);
+          ai.logEvent("已将「" + lotId + "」移出主动卖出队列。");
         },
         onConfirmStop(lotId) {
           const d = store.confirmStopAlert(lotId);
           syncAll(d, false);
-          ai.logEvent("已确认风控退出「" + lotId + "」：回流资金已更新，该标的已标记进入冷静期。");
+          ai.logEvent("已确认卖出「" + lotId + "」：扣费后净回流已更新至资金预算带。");
         },
         onUndoStop(lotId) {
           const d = store.undoStopAlert(lotId);
           syncAll(d, false);
-          ai.logEvent("已撤销「" + lotId + "」的退出确认。");
+          ai.logEvent("已撤销「" + lotId + "」的卖出确认。");
         },
         onOpenTrend(id) {
           ai.logEvent("带面包屑跳转 → 04 对象详情（核验标的 " + id + "）。");
@@ -235,26 +258,47 @@
         fixedHeight: true,
         viewMode: currentView,
         mode: currentMode,
-        onChangeEntryPrice(id, p) {
-          const d = store.setEntryPrice(id, p);
+        onToggleRow(id) {
+          const d = store.toggleRowIncluded(id);
+          budgetBar.setData(d, true);
+          sheet.setData(d, false);
+        },
+        onRedistribute() {
+          const d = store.redistributeChecked();
+          syncAll(d, false);
+          ai.logEvent("已将本期计划投入按剩余已勾选 " + d.includedCount + " 只标的的权重比例重新分配。");
+        },
+        onChangeAllocAmt(id, amt) {
+          const d = store.setRowAllocAmt(id, amt);
+          budgetBar.setData(d, true);
           sheet.setData(d, true);
         },
-        onResetPrices() {
-          const d = store.resetEntryPrices();
-          sheet.setData(d, false);
-          ai.logEvent("已重置全部入场价为参考价。");
+        onChangeEntryPrice(id, p) {
+          const d = store.setEntryPrice(id, p);
+          budgetBar.setData(d, true);
+          sheet.setData(d, true);
+        },
+        onChangeBuyFee(id, f) {
+          const d = store.setBuyFee(id, f);
+          budgetBar.setData(d, true);
+          sheet.setData(d, true);
+        },
+        onResetPlan() {
+          const d = store.resetPlanOverrides();
+          syncAll(d, false);
+          ai.logEvent("已还原全部勾选、系统建议金额、参考价与估算手续费。");
         },
         onOpenTrend(id) {
-          ai.logEvent("带面包屑跳转 → 04 对象详情（标的 " + id + "），返回时 100% 保活当前已填成交价。");
+          ai.logEvent("带面包屑跳转 → 04 对象详情（标的 " + id + "），返回时 100% 保活当前已填金额、成交价与手续费。");
         },
         onChangeNote(t) { store.setNote(t); },
         onCommit() {
           const d = store.commitExecution();
           syncAll(d, false);
           nav.setBadges({ workbench: { count: 1 } });
-          ai.logEvent(d.rows.length
-            ? ("已确认本期 " + d.rows.length + " 只执行（实付 ¥" + d.totalPaid.toLocaleString("zh-CN") + "）并回写台账，工作台对应待办已自动核销。")
-            : "已归档本期空仓态（N=0），新增资金已滚入待配现金池。");
+          ai.logEvent(d.includedCount
+            ? ("已确认本期买入 " + d.includedCount + " 只（含费实付 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "，其中手续费 ¥" + d.totalBuyFee.toFixed(2) + "）并回写台账。")
+            : "已归档本期暂不买入 / 空仓记录。");
         },
         onUncommit() {
           const d = store.uncommitExecution();
@@ -263,13 +307,13 @@
           ai.logEvent("已撤销本期回写，恢复可编辑状态。");
         },
         onAskAi(d) {
-          ai.runAgent("risk-audit", { target: "策略 A " + d.execDate + "（" + d.signalCount + " 只 · ¥" + d.totalPaid.toLocaleString("zh-CN") + "）" });
+          ai.runAgent("risk-audit", { target: "策略 A " + d.execDate + "（已选 " + d.includedCount + "/" + d.signalCount + " 只 · 含费 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "）" });
         }
       });
 
       function syncAll(d, inPlace) {
         budgetBar.setData(d, inPlace);
-        stopStrip.setData(d);
+        stopStrip.setData(d, inPlace);
         sheet.setData(d, inPlace);
       }
 

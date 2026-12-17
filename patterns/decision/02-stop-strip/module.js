@@ -1,5 +1,8 @@
-/* 02 弹性风控预警带（Risk Alert Strip）· 单一事实源组件
+/* 02 弹性风控与清仓带（Risk & Exit Strip）· 单一事实源组件
  * 暴露：window.PPBModules.decisionStopStrip.mount(container, options)
+ * 职责：
+ * - 无触发常态压成 32px 单行安心确认，右侧保留极轻「+ 手动清仓」入口（0 额外占高）；
+ * - 有风控触发或主动清仓/减仓时，展开紧凑退出处置条，支持原地回填「卖出价」与「手续费」，实时联动净回流与扣费盈亏。
  */
 (function () {
   window.PPBModules = window.PPBModules || {};
@@ -19,9 +22,123 @@
     let data = opts.data || null;
     let viewMode = opts.viewMode || "example";
     let mode = opts.mode || "normal";
+    let manualPopOpen = false;
+    let pickedLotId = "";
+    let pickedMode = "all"; // all | partial
 
     function fmtMoney(v) { return ENG ? ENG.fmtMoney(v) : String(v); }
+    function fmtFee(v) { return ENG ? ENG.fmtFee(v) : String(v); }
     function fmtPrice(v) { return ENG ? ENG.fmtPrice(v) : String(v); }
+
+    /* 原地同步单条清仓行的净回流、手续费估算与盈亏（不重建 input，避免丢焦点） */
+    function syncRowValues() {
+      if (!data) return;
+      (data.riskAlerts || []).forEach((a) => {
+        const row = container.querySelector('[data-exit-row="' + a.lotId + '"]');
+        if (!row) return;
+        const netEl = row.querySelector('[data-exit-val="net"]');
+        const pnlEl = row.querySelector('[data-exit-val="pnl"]');
+        const feeInp = row.querySelector('[data-fee-lot]');
+        if (netEl) netEl.textContent = "¥" + fmtMoney(a.netProceeds);
+        if (pnlEl) {
+          const pnlTxt = (a.pnlPct >= 0 ? "+" : "−") + (Math.abs(a.pnlPct) * 100).toFixed(1) + "%";
+          pnlEl.textContent = pnlTxt;
+        }
+        if (feeInp && !a.feeEdited && document.activeElement !== feeInp) {
+          feeInp.value = fmtFee(a.sellFee);
+        }
+      });
+    }
+
+    function renderManualPop() {
+      if (!manualPopOpen || !data || mode === "empty") return "";
+      const lots = data.availableHoldingLots || [];
+      if (!lots.length) {
+        return (
+          '<div class="dc-st-manual-pop">' +
+            '<span class="dc-st-muted">当前全部在途批次均已在卖出队列中</span>' +
+            '<button type="button" class="dc-st-pop-cancel" data-role="pop-cancel">关闭</button>' +
+          "</div>"
+        );
+      }
+      const curLot = lots.find((l) => l.lotId === pickedLotId) || lots[0];
+      pickedLotId = curLot.lotId;
+
+      const optionsHtml = lots
+        .map((l) =>
+          '<option value="' + escapeHtml(l.lotId) + '" ' + (l.lotId === curLot.lotId ? "selected" : "") + ">" +
+            escapeHtml(l.lotId) + " · 持 " + l.totalShares.toLocaleString("zh-CN") + " 股（现价 " + fmtPrice(l.refPrice) + "）" +
+          "</option>"
+        )
+        .join("");
+
+      const partialVal = Math.max(100, Math.floor((curLot.totalShares / 2) / 100) * 100);
+
+      return (
+        '<div class="dc-st-manual-pop">' +
+          '<span style="font-weight:600;color:var(--text-primary);">主动清仓 / 减仓</span>' +
+          '<select data-role="pop-lot">' + optionsHtml + "</select>" +
+          '<select data-role="pop-mode">' +
+            '<option value="all" ' + (pickedMode === "all" ? "selected" : "") + '>全部清仓（' + curLot.totalShares.toLocaleString("zh-CN") + " 股）</option>" +
+            '<option value="partial" ' + (pickedMode === "partial" ? "selected" : "") + ">手动减仓（填股数）</option>" +
+          "</select>" +
+          (pickedMode === "partial"
+            ? '<label style="display:inline-flex;align-items:center;gap:4px;color:var(--text-secondary);">卖出' +
+                '<input type="number" step="100" min="100" max="' + curLot.totalShares + '" value="' + partialVal + '" data-role="pop-shares" />股' +
+              "</label>"
+            : "") +
+          '<button type="button" class="dc-st-pop-confirm" data-role="pop-add">加入卖出队列</button>' +
+          '<button type="button" class="dc-st-pop-cancel" data-role="pop-cancel">取消</button>' +
+        "</div>"
+      );
+    }
+
+    function bindPopEvents() {
+      const addBtn = container.querySelector('[data-role="open-manual-exit"]');
+      if (addBtn) {
+        addBtn.addEventListener("click", () => {
+          manualPopOpen = !manualPopOpen;
+          render();
+        });
+      }
+      const lotSel = container.querySelector('[data-role="pop-lot"]');
+      if (lotSel) {
+        lotSel.addEventListener("change", () => {
+          pickedLotId = lotSel.value;
+          render();
+        });
+      }
+      const modeSel = container.querySelector('[data-role="pop-mode"]');
+      if (modeSel) {
+        modeSel.addEventListener("change", () => {
+          pickedMode = modeSel.value;
+          render();
+        });
+      }
+      const confirmPop = container.querySelector('[data-role="pop-add"]');
+      if (confirmPop) {
+        confirmPop.addEventListener("click", () => {
+          const lots = (data && data.availableHoldingLots) || [];
+          const lot = lots.find((l) => l.lotId === pickedLotId) || lots[0];
+          if (!lot) return;
+          let shares = lot.totalShares;
+          if (pickedMode === "partial") {
+            const shInp = container.querySelector('[data-role="pop-shares"]');
+            shares = Number(shInp && shInp.value) || shares;
+          }
+          manualPopOpen = false;
+          pickedMode = "all";
+          if (opts.onAddManualExit) opts.onAddManualExit(lot.lotId, shares);
+        });
+      }
+      const cancelPop = container.querySelector('[data-role="pop-cancel"]');
+      if (cancelPop) {
+        cancelPop.addEventListener("click", () => {
+          manualPopOpen = false;
+          render();
+        });
+      }
+    }
 
     function render() {
       if (!data) {
@@ -31,6 +148,7 @@
       const isAbs = viewMode === "abstract";
       const isEmpty = mode === "empty";
       const alerts = isEmpty ? [] : (data.riskAlerts || []);
+      const canAddManual = !isEmpty && !data.committed && (data.availableHoldingLots || []).length > 0;
 
       if (!alerts.length) {
         const sf = data.safeSummary || { holdingCount: 0, minMarginPct: 0, closestLot: "" };
@@ -42,43 +160,65 @@
                 (isEmpty
                   ? "<span>风控状态待同步 · 每日收盘后自动巡检移动风控线</span>"
                   : isAbs
-                    ? ("<span>在途 " + sf.holdingCount + " 个执行批次均在风控安全区内（最近余量 " + (sf.minMarginPct * 100).toFixed(1) + "%）· 无次日强制退出信号</span>")
+                    ? ("<span>在途 " + sf.holdingCount + " 个执行批次均在风控安全区内（最近余量 " + (sf.minMarginPct * 100).toFixed(1) + "%）· 无强制退出信号</span>")
                     : ("<span>在途 <strong>" + sf.holdingCount + "</strong> 批持仓均在安全区内（最近距预警线 " + (sf.minMarginPct * 100).toFixed(1) + "% · " + escapeHtml(sf.closestLot) + "）· 无待处置风控信号</span>")) +
               "</div>" +
-              '<span class="dc-st-muted">' + (isAbs ? "示例风控线 −10%" : "移动风控线（演示 −10%）") + "</span>" +
+              '<div class="dc-st-calm-right">' +
+                '<span class="dc-st-muted">' + (isAbs ? "示例风控线 −10%" : "移动风控线 −10%") + "</span>" +
+                '<button type="button" class="dc-st-add-btn" data-role="open-manual-exit" ' + (canAddManual ? "" : "disabled") + ">+ 手动清仓</button>" +
+              "</div>" +
             "</div>" +
+            renderManualPop() +
           "</div>";
+        bindPopEvents();
         return;
       }
 
       const allDone = alerts.every((a) => a.confirmed);
+      const pendingCnt = alerts.filter((a) => !a.confirmed).length;
       const rowsHtml = alerts
         .map((a) => {
           const pnlTxt = (a.pnlPct >= 0 ? "+" : "−") + (Math.abs(a.pnlPct) * 100).toFixed(1) + "%";
+          const isManual = a.kind === "manual";
+          const badgeCls = a.confirmed
+            ? "dc-st-badge--done"
+            : isManual
+              ? "dc-st-badge--manual"
+              : "";
+          const badgeTxt = a.confirmed
+            ? (isManual ? "✓ 已确认卖出" : "✓ 已确认清仓 · 冷静期")
+            : isManual
+              ? (a.isPartial ? "主动减仓" : "主动清仓")
+              : (isAbs ? "触线强制退出" : "风控清仓");
+
+          const metaDetail = isManual
+            ? ("卖出 " + a.shares.toLocaleString("zh-CN") + "/" + a.totalShares.toLocaleString("zh-CN") + " 股 · 成本 " + fmtPrice(a.buyPrice))
+            : ("高点 " + fmtPrice(a.peakPrice) + " · 预警线 <strong>" + fmtPrice(a.riskLine) + "</strong> · " + a.shares.toLocaleString("zh-CN") + " 股");
+
           return (
-            '<div class="dc-st-row">' +
+            '<div class="dc-st-row" data-exit-row="' + escapeHtml(a.lotId) + '">' +
               '<div class="dc-st-info">' +
-                '<span class="dc-st-badge ' + (a.confirmed ? "dc-st-badge--done" : "") + '">' +
-                  (a.confirmed ? "✓ 已确认退出 · 进入冷静期" : (isAbs ? "触线强制退出" : "触发风控预警")) +
-                "</span>" +
+                '<span class="dc-st-badge ' + badgeCls + '">' + badgeTxt + "</span>" +
                 '<button type="button" class="dc-st-lot-btn" data-open-etf="' + escapeHtml(a.etfId) + '" title="点击查看对象详情">' +
                   escapeHtml(a.lotId) + " (" + escapeHtml(a.code) + ")" +
                 "</button>" +
                 '<span class="dc-st-meta">' +
-                  "阶段高点 " + fmtPrice(a.peakPrice) +
-                  " · 预警线 <strong>" + fmtPrice(a.riskLine) + "</strong>" +
-                  " · 收盘 " + fmtPrice(a.closePrice) +
-                  " · " + a.shares.toLocaleString("zh-CN") + " 股" +
-                  "（回流 ¥" + fmtMoney(a.estProceeds) + " / " + pnlTxt + "）" +
+                  metaDetail +
+                  ' · 净回流 <strong data-exit-val="net">¥' + fmtMoney(a.netProceeds) + "</strong>" +
+                  ' (<span data-exit-val="pnl">' + pnlTxt + "</span>)" +
                 "</span>" +
               "</div>" +
               '<div class="dc-st-actions">' +
-                '<label class="dc-st-fill-label">退出价 ' +
-                  '<input type="number" step="0.001" class="dc-st-input" data-stop-lot="' + escapeHtml(a.lotId) + '" value="' + a.fillPrice.toFixed(3) + '" ' + (a.confirmed ? "disabled" : "") + " />" +
+                '<label class="dc-st-fill-label">卖出价' +
+                  '<input type="number" step="0.001" min="0.001" class="dc-st-input" data-stop-lot="' + escapeHtml(a.lotId) + '" value="' + a.fillPrice.toFixed(3) + '" ' + (a.confirmed ? "disabled" : "") + " />" +
+                "</label>" +
+                '<label class="dc-st-fill-label">手续费' +
+                  '<input type="number" step="0.1" min="0" class="dc-st-input dc-st-input--fee" data-fee-lot="' + escapeHtml(a.lotId) + '" value="' + fmtFee(a.sellFee) + '" title="卖出手续费（默认按演示费率预估，可原地改填交割单实收费用）" ' + (a.confirmed ? "disabled" : "") + " />" +
                 "</label>" +
                 (a.confirmed
                   ? '<button type="button" class="dc-st-btn dc-st-btn--undo" data-undo-lot="' + escapeHtml(a.lotId) + '">撤销</button>'
-                  : '<button type="button" class="dc-st-btn" data-confirm-lot="' + escapeHtml(a.lotId) + '">确认退出</button>') +
+                  : '<button type="button" class="dc-st-btn" data-confirm-lot="' + escapeHtml(a.lotId) + '">确认卖出</button>' +
+                    (isManual ? '<button type="button" class="dc-st-btn--rm" data-rm-lot="' + escapeHtml(a.lotId) + '" title="移出手动卖出队列">×</button>' : "")) +
               "</div>" +
             "</div>"
           );
@@ -88,9 +228,16 @@
       container.innerHTML =
         '<div class="dc-st">' +
           '<div class="dc-st-alert" data-all-done="' + (allDone ? "true" : "false") + '">' +
+            '<div class="dc-st-head">' +
+              "<span><strong>清仓 / 减仓处置</strong>（" + (pendingCnt > 0 ? ("待确认 " + pendingCnt + " 笔") : ("全部 " + alerts.length + " 笔已确认")) + " · 含卖出手续费净回流）</span>" +
+              '<button type="button" class="dc-st-add-btn" data-role="open-manual-exit" ' + (canAddManual ? "" : "disabled") + ">+ 手动清仓</button>" +
+            "</div>" +
             rowsHtml +
           "</div>" +
+          renderManualPop() +
         "</div>";
+
+      bindPopEvents();
 
       container.querySelectorAll("[data-open-etf]").forEach((b) => {
         b.addEventListener("click", () => {
@@ -99,9 +246,20 @@
       });
 
       container.querySelectorAll("[data-stop-lot]").forEach((inp) => {
-        inp.addEventListener("change", () => {
+        inp.addEventListener("input", () => {
           const v = Number(inp.value);
-          if (v > 0 && opts.onChangeFillPrice) opts.onChangeFillPrice(inp.getAttribute("data-stop-lot"), v);
+          if (v > 0 && Number.isFinite(v) && opts.onChangeFillPrice) {
+            opts.onChangeFillPrice(inp.getAttribute("data-stop-lot"), v);
+          }
+        });
+      });
+
+      container.querySelectorAll("[data-fee-lot]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const v = Number(inp.value);
+          if (v >= 0 && Number.isFinite(v) && opts.onChangeSellFee) {
+            opts.onChangeSellFee(inp.getAttribute("data-fee-lot"), v);
+          }
         });
       });
 
@@ -116,14 +274,24 @@
           if (opts.onUndoStop) opts.onUndoStop(b.getAttribute("data-undo-lot"));
         });
       });
+
+      container.querySelectorAll("[data-rm-lot]").forEach((b) => {
+        b.addEventListener("click", () => {
+          if (opts.onRemoveManualExit) opts.onRemoveManualExit(b.getAttribute("data-rm-lot"));
+        });
+      });
     }
 
     render();
 
     return {
-      setData(nextData) {
+      setData(nextData, inPlace) {
         data = nextData;
-        render();
+        if (inPlace && container.querySelector('[data-exit-row]')) {
+          syncRowValues();
+        } else {
+          render();
+        }
       },
       setViewMode(m) {
         viewMode = m || "example";

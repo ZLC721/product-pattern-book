@@ -3,6 +3,7 @@
  */
 
 .dc-bd {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -237,6 +238,117 @@
   border-color: var(--border);
   color: var(--text-secondary);
   cursor: not-allowed;
+}
+
+.dc-bd-v-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.dc-bd-sub-tag {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dc-bd-mini-btn {
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dc-bd-mini-btn:hover:not(:disabled) {
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+  background: var(--surface);
+}
+
+.dc-bd-mini-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 轻量「+ 记分红」悬浮录入条（绝对定位，不撑高 628px 工作台） */
+.dc-bd-div-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 20%;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--gray-300);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+  font-size: 11.5px;
+}
+
+.dc-bd-div-pop select,
+.dc-bd-div-pop input {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.dc-bd-div-pop input[type="number"] {
+  width: 82px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-bd-div-submit {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 4px;
+  border: 1px solid var(--gray-900);
+  background: var(--gray-900);
+  color: #ffffff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dc-bd-div-cancel {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.dc-bd-div-pop--bond {
+  left: auto;
+  right: 10px;
+}
+
+.dc-bd-pop-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 960px) {

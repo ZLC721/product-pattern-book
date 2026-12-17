@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="../../../tokens.css" />
   <link rel="stylesheet" href="./module.css" />
   <style>
-    .page { max-width: 1180px; margin: 0 auto; padding: 20px 20px 72px; display: flex; flex-direction: column; gap: 16px; }
+    .page { max-width: 1180px; margin: 0 auto; padding: 20px 20px 140px; display: flex; flex-direction: column; gap: 16px; }
     .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
     .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
     .crumb strong { color: var(--text-primary); }
@@ -36,7 +36,7 @@
     </div>
 
     <div id="mount"></div>
-    <div class="echo" id="echo">修改「本期新增资金」可原地实时重算预算与计划投入。</div>
+    <div class="echo" id="echo">修改「本期新增资金」或点击「+分红」快速补录股息，可实时联动本期预算与计划投入。</div>
   </main>
 
   <script src="../decision-engine.js"></script>
@@ -52,8 +52,20 @@
           inst.setData(d, true);
           echo.textContent = "本期新增资金 → " + val + " · 本期预算 ¥" + d.budget + " · 计划投入 ¥" + d.actualInvest;
         },
-        onToggleFundsReady() {
-          inst.setData(store.toggleFundsReady(), false);
+        onAddDividend(name, amt) {
+          const d = store.addDividend(name, amt);
+          inst.setData(d, false);
+          echo.textContent = "补录分红 " + name + " +¥" + amt + " → 退出/分红回流 ¥" + d.prevReturn + " · 本期预算 ¥" + d.budget;
+        },
+        onRedeemBond(name, amt, fee) {
+          const d = store.redeemBond(name, amt, fee);
+          inst.setData(d, false);
+          echo.textContent = "债券变现 " + name + " ¥" + amt + "（费 ¥" + fee.toFixed(2) + "）→ 活期 ¥" + d.liquidCash + " / 债券 ¥" + d.bondCash + " · 缺口 ¥" + d.cashGap;
+        },
+        onParkToBond(name, amt, fee) {
+          const d = store.parkToBond(name, amt, fee);
+          inst.setData(d, false);
+          echo.textContent = "活期转入 " + name + " ¥" + amt + "（费 ¥" + fee.toFixed(2) + "）→ 活期 ¥" + d.liquidCash + " / 债券 ¥" + d.bondCash;
         },
         onJumpSettings() {
           echo.textContent = "外链 → 跳转 06 系统设置（策略参数配置）";

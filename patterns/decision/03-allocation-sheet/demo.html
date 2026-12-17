@@ -31,12 +31,12 @@
     </div>
 
     <div class="toolbar">
-      <button type="button" class="btn btn--primary" id="b-build">5 只入场（常规配置）</button>
+      <button type="button" class="btn btn--primary" id="b-build">5 只入场（支持勾选 / 改金额 / 填手续费）</button>
       <button type="button" class="btn" id="b-zero">N = 0 空仓态</button>
     </div>
 
     <div class="stage"><div id="mount" style="height:100%;"></div></div>
-    <div class="echo" id="echo">原地修改任意行的「入场价」，目标份额、取整份额(手)与实付金额毫秒级联动重算。</div>
+    <div class="echo" id="echo">尝试取消勾选部分标的、点击「按余下权重重分」、或原地修改配置金额 / 入场价 / 买入手续费。</div>
   </main>
 
   <script src="../decision-engine.js"></script>
@@ -48,20 +48,40 @@
       const inst = window.PPBModules.decisionAllocationSheet.mount(document.getElementById("mount"), {
         data: store.compute(),
         fixedHeight: true,
+        onToggleRow(id) {
+          const d = store.toggleRowIncluded(id);
+          inst.setData(d, false);
+          echo.textContent = "已切换勾选 " + id + " → 当前选中 " + d.includedCount + "/" + d.rows.length + " 只，含费实付 ¥" + Math.round(d.totalOutlay);
+        },
+        onRedistribute() {
+          const d = store.redistributeChecked();
+          inst.setData(d, false);
+          echo.textContent = "已按剩余已选 " + d.includedCount + " 只权重重新分配本期计划投入。";
+        },
+        onChangeAllocAmt(id, amt) {
+          const d = store.setRowAllocAmt(id, amt);
+          inst.setData(d, true);
+          echo.textContent = "修改 " + id + " 配置金额 → ¥" + amt + (d.overBudget ? ("（⚠ 超出预算 ¥" + Math.round(d.overBudgetAmt) + "）") : ("（留存 ¥" + Math.round(d.remainCash) + "）"));
+        },
         onChangeEntryPrice(id, p) {
           const d = store.setEntryPrice(id, p);
           inst.setData(d, true);
-          echo.textContent = "已回填 " + id + " 成交价 " + p.toFixed(3) + " → 实付合计 ¥" + d.totalPaid + "（留存 ¥" + d.remainCash + "）";
+          echo.textContent = "回填 " + id + " 成交价 " + p.toFixed(3) + " → 实付含费 ¥" + Math.round(d.totalOutlay);
         },
-        onResetPrices() {
-          inst.setData(store.resetEntryPrices(), false);
-          echo.textContent = "已重置全部入场价为参考价。";
+        onChangeBuyFee(id, f) {
+          const d = store.setBuyFee(id, f);
+          inst.setData(d, true);
+          echo.textContent = "回填 " + id + " 买入手续费 ¥" + f.toFixed(2) + " → 总手续费 ¥" + d.totalBuyFee.toFixed(2);
+        },
+        onResetPlan() {
+          inst.setData(store.resetPlanOverrides(), false);
+          echo.textContent = "已还原全部勾选、建议金额、参考价与估算手续费。";
         },
         onOpenTrend(id) { echo.textContent = "带面包屑跳转 → 04 对象详情（标的 " + id + "）"; },
         onChangeNote(t) { store.setNote(t); },
-        onCommit() { inst.setData(store.commitExecution(), false); echo.textContent = "已确认执行并回写台账，自动消解工作台待办。"; },
+        onCommit() { inst.setData(store.commitExecution(), false); echo.textContent = "已确认买入并回写台账，自动消解工作台待办。"; },
         onUncommit() { inst.setData(store.uncommitExecution(), false); echo.textContent = "已撤销归档，恢复可编辑状态。"; },
-        onAskAi(d) { echo.textContent = "已交棒底层 AI 副驾复核本期 " + d.signalCount + " 只执行风险。"; }
+        onAskAi(d) { echo.textContent = "已交棒底层 AI 副驾复核本期 " + d.includedCount + " 只执行风险。"; }
       });
 
       document.getElementById("b-build").addEventListener("click", (e) => {
