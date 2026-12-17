@@ -1772,9 +1772,13 @@
 
         if (pfLedger) {
           if (opts && opts.scope) pfLedger.setScope(opts.scope);
-          if (opts && opts.tab) pfLedger.setTab(opts.tab);
-          if (opts && opts.query !== undefined) pfLedger.setQuery(opts.query);
-          else pfLedger.refresh();
+          if (opts && opts.openEntry && pfLedger.openFundingEntry) {
+            pfLedger.openFundingEntry(opts.fundingMode || "ext_split");
+          } else {
+            if (opts && opts.tab) pfLedger.setTab(opts.tab);
+            if (opts && opts.query !== undefined) pfLedger.setQuery(opts.query);
+            else pfLedger.refresh();
+          }
         }
 
         const title = currentView === "abstract" ? "03 不可变交易台账" : "交易台账";
@@ -3206,8 +3210,29 @@
         }
       });
 
-      /* ========== 挂载 05 决策工作（策略 A · 月度决策 · 3 块单一事实源积木） ========== */
+      /* ========== 挂载 05 决策工作（策略 A · 月度决策 · 3 块单一事实源积木，与三账本资金总账双向同步） ========== */
       dcStore = window.PPBModules.decisionEngine.createStore("stop");
+
+      function pullStrategyACashFromLedger() {
+        if (!pfStore || !dcStore || !pfStore.getFundingOverview) return;
+        const ov = pfStore.getFundingOverview();
+        const bA = ov && ov.books && ov.books.rotation;
+        if (bA) {
+          dcStore.syncFromLedger({
+            periodInflow: bA.periodInflow,
+            liquidCash: bA.liquidCash,
+            bondCash: bA.parkingMv
+          });
+        }
+      }
+
+      pullStrategyACashFromLedger();
+      if (pfStore && pfStore.subscribe) {
+        pfStore.subscribe(() => {
+          pullStrategyACashFromLedger();
+          syncDecisionAll(false);
+        });
+      }
 
       function syncDecisionAll(inPlace) {
         if (!dcStore || !dcBudget) return;
@@ -3229,6 +3254,15 @@
           const d = dcStore.setCashflow(val);
           dcBudget.setData(d, true);
           dcSheet.setData(d, true);
+        },
+        onResetCashflow() {
+          const d = dcStore.resetCashflowToLedger();
+          syncDecisionAll(false);
+          ai.logEvent("已将策略 A「本期新增资金」还原为三账本资金总账实收 ¥" + Math.round(d.cashflow).toLocaleString("zh-CN") + "。");
+        },
+        onOpenFunding() {
+          showLedger({ scope: "all", tab: "transfers", openEntry: true, fundingMode: "ext_split" });
+          ai.logEvent("已从「策略 A · 月度决策」跳转至「交易台账 → 资金流向」，外部结余自动切分入账后将实时回传本期预算。");
         },
         onAddDividend(name, amt) {
           const d = dcStore.addDividend(name, amt);

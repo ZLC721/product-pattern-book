@@ -417,7 +417,7 @@
               '<div class="pf-hd-dw-kv"><span>资产类别 / 策略</span><strong>' + escapeHtml(item.assetType + " · " + item.strategyLabel) + "</strong></div>" +
               '<div class="pf-hd-dw-kv"><span>占总资产比例</span><strong>' + (item.weightPct * 100).toFixed(1) + "%</strong></div>" +
               '<div class="pf-hd-dw-kv"><span>加权均价 / 现价</span><strong>' + fmtPrice(item.avgCost) + " / " + fmtPrice(item.curPrice) + "</strong></div>" +
-              '<div class="pf-hd-dw-kv"><span>合计浮盈亏</span><strong class="' + pnlCls + '">¥' + fmtSigned(item.pnlAmt) + " (" + fmtPct(item.pnlPct, 1) + ")</strong></div>" +
+              '<div class="pf-hd-dw-kv"><span>浮动盈亏</span><strong class="' + pnlCls + '">¥' + fmtSigned(item.pnlAmt) + " (" + fmtPct(item.pnlPct, 1) + ")</strong></div>" +
               '<div class="pf-hd-dw-kv"><span>持仓总股数</span><strong>' + item.shares.toLocaleString("zh-CN") + " 股</strong></div>" +
               '<div class="pf-hd-dw-kv"><span>高点 / 当前回撤</span><strong>' + fmtPrice(item.peakPrice) + " · " + ddTxt + "</strong></div>" +
             "</div>" +
@@ -569,7 +569,7 @@
             '<th class="pf-hd-num">现价</th>' +
             thSort("drawdownPct", "当前回撤", true) +
             thSort("weightPct", "占总资产", true) +
-            thSort("pnlAmt", "合计浮盈亏", true) +
+            thSort("pnlAmt", "浮动盈亏", true) +
             thSort("marketVal", "当前市值", true) +
           "</tr></thead>" +
           "<tbody>" + rowsHtml + "</tbody>" +

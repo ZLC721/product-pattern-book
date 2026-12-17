@@ -349,6 +349,9 @@
         execDate: state.execDate,
         phase: state.phase,
         cashflow: state.cashflow,
+        ledgerSynced: Boolean(state.ledgerSynced),
+        ledgerCashflow: state.ledgerCashflow !== undefined ? state.ledgerCashflow : state.cashflow,
+        cashflowOverridden: Boolean(state.cashflowOverridden),
         exitReturnTotal,
         dividendTotal,
         prevReturn: combinedReturn,
@@ -401,6 +404,34 @@
       setCashflow(val) {
         const n = Math.max(0, Math.round(Number(val) || 0));
         state.cashflow = n;
+        if (state.ledgerSynced) {
+          state.cashflowOverridden = Math.abs(n - (state.ledgerCashflow || 0)) > 0.5;
+        }
+        return compute();
+      },
+      /* 从三账本资金总账同步本策略（策略 A）的周期流入、活期与停泊债余额 */
+      syncFromLedger(snap) {
+        if (!snap) return compute();
+        state.ledgerSynced = true;
+        if (snap.periodInflow !== undefined) {
+          state.ledgerCashflow = Math.max(0, Math.round(Number(snap.periodInflow) || 0));
+          if (!state.cashflowOverridden) {
+            state.cashflow = state.ledgerCashflow;
+          }
+        }
+        if (snap.liquidCash !== undefined) {
+          state.liquidCash = Math.max(0, Number(snap.liquidCash) || 0);
+        }
+        if (snap.bondCash !== undefined) {
+          state.bondCash = Math.max(0, Number(snap.bondCash) || 0);
+        }
+        return compute();
+      },
+      resetCashflowToLedger() {
+        if (state.ledgerSynced && state.ledgerCashflow !== undefined) {
+          state.cashflow = state.ledgerCashflow;
+          state.cashflowOverridden = false;
+        }
         return compute();
       },
       addDividend(etfName, amount, date) {

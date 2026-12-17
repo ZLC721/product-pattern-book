@@ -26,15 +26,37 @@
     return STRATEGIES.find((s) => s.id === id) || STRATEGIES[0];
   }
 
+  /* 可配置的三账本资金流转规则参数（默认对齐个人投资框架 v4，支持在设置/台账参数浮层动态调整） */
+  const DEFAULT_FUNDING_POLICY = {
+    externalA: 0.60,        // 外部结余注入：账本 A 占比（60%）
+    externalB: 0.25,        // 外部结余注入：账本 B 占比（25%）
+    externalC: 0.15,        // 外部结余注入：账本 C 直供占比（15%）
+    bCapOfOffense: 0.30,    // 账本 B 占进攻盘 (A+B) 上限（30%，达到则 B 份额改道 A）
+    bQuarterToC: 0.50,      // B 季末超前高水位利润 -> C 待投池（50%）
+    bQuarterToA: 0.20,      // B 季末超前高水位利润 -> A 反哺（20%，余 30% 留 B）
+    aYearToC: 0.20,         // A 年末超前高水位利润 -> C 待投池（20%，余 80% 留 A）
+    lockCNoOutflow: true,   // 单向阀一：C 仓只进不出，绝不回流 A/B
+    lockNoBailoutB: true    // 单向阀二：禁止从 A/C 向 B 补亏划转
+  };
+
+  const CURRENT_CYCLE_START = "2026-11-30";
+
   function createInitialState() {
     return {
+      fundingPolicy: Object.assign({}, DEFAULT_FUNDING_POLICY),
       cashByStrategy: {
         rotation: 2000,
-        breakout: 0,
-        dividend: 0
+        breakout: 11500,
+        dividend: 9200
+      },
+      /* 各账本历史最高水位线（High-Water Mark，仅突破 HWM 的新增净利润可分流） */
+      hwmByStrategy: {
+        rotation: 36500,
+        breakout: 10200,
+        dividend: 9200
       },
       lots: [
-        /* 策略 A · 周期轮动（独立批次 ETF + 1 笔现金停泊债券；策略 B/C 待后续按个股规则独立设计） */
+        /* 策略 A · 周期轮动（独立批次 ETF + 1 笔现金停泊债券；策略 B/C 持仓规则待后续独立设计，但其资金池已纳入三账本总账） */
         { lotId: "2026-11-银行", strategyId: "rotation", etfId: "516310", name: "银行", code: "516310.SH", track: "金融地产", buyDate: "2026-11-02", shares: 5000, buyPrice: 1.450, curPrice: 1.494, peakPrice: 1.520, riskLine: 1.368, isParking: false },
         { lotId: "2026-10-银行", strategyId: "rotation", etfId: "516310", name: "银行", code: "516310.SH", track: "金融地产", buyDate: "2026-10-09", shares: 3000, buyPrice: 1.412, curPrice: 1.494, peakPrice: 1.520, riskLine: 1.368, isParking: false },
         { lotId: "2026-10-芯片", strategyId: "rotation", etfId: "516350", name: "芯片", code: "516350.SH", track: "科技", buyDate: "2026-10-09", shares: 3000, buyPrice: 1.290, curPrice: 1.350, peakPrice: 1.410, riskLine: 1.269, isParking: false },
@@ -55,9 +77,14 @@
         { id: "DV-2001", date: "2026-09-25", strategyId: "rotation", name: "银行", code: "516310.SH", shares: 3000, dps: 0.045, grossAmt: 135.00, tax: 0.00, netAmt: 135.00, dest: "策略 A 现金池", note: "ETF 年度现金分红", reversed: false, reversalOf: null }
       ],
       transfers: [
-        { id: "CF-3003", date: "2026-11-30", type: "deposit", strategyId: "rotation", fromAccount: "外部银行卡", toAccount: "策略 A 现金池", amount: 10000.00, note: "12 月新增配置资金", reversed: false, reversalOf: null },
-        { id: "CF-3002", date: "2026-11-01", type: "deposit", strategyId: "rotation", fromAccount: "外部银行卡", toAccount: "策略 A 现金池", amount: 10000.00, note: "11 月新增配置资金", reversed: false, reversalOf: null },
-        { id: "CF-3001", date: "2026-10-08", type: "deposit", strategyId: "rotation", fromAccount: "外部银行卡", toAccount: "策略 A 现金池", amount: 25000.00, note: "策略 A 初始建仓本金", reversed: false, reversalOf: null }
+        { id: "CF-3008", date: "2026-11-30", type: "deposit", ruleTag: "ext_split", batchId: "IN-2611", strategyId: "dividend", fromStrategyId: null, toStrategyId: "dividend", fromAccount: "场外结余", toAccount: "账本 C · 红利待投池", amount: 3000.00, note: "12月场外注入 ¥20,000（按 60/25/15 切分 · C 15%）", reversed: false, reversalOf: null },
+        { id: "CF-3007", date: "2026-11-30", type: "deposit", ruleTag: "ext_split", batchId: "IN-2611", strategyId: "breakout", fromStrategyId: null, toStrategyId: "breakout", fromAccount: "场外结余", toAccount: "账本 B · 奇兵现金池", amount: 5000.00, note: "12月场外注入 ¥20,000（按 60/25/15 切分 · B 25%）", reversed: false, reversalOf: null },
+        { id: "CF-3006", date: "2026-11-30", type: "deposit", ruleTag: "ext_split", batchId: "IN-2611", strategyId: "rotation", fromStrategyId: null, toStrategyId: "rotation", fromAccount: "场外结余", toAccount: "账本 A · 轮动现金池", amount: 12000.00, note: "12月场外注入 ¥20,000（按 60/25/15 切分 · A 60%）", reversed: false, reversalOf: null },
+        { id: "CF-3005", date: "2026-09-30", type: "transfer", ruleTag: "b_quarter", batchId: "HWM-26Q3", strategyId: "breakout", fromStrategyId: "breakout", toStrategyId: "rotation", fromAccount: "账本 B · 奇兵现金池", toAccount: "账本 A · 轮动现金池", amount: 800.00, note: "Q3 账本 B 超高水位利润 ¥4,000 分流（20% 反哺 A）", reversed: false, reversalOf: null },
+        { id: "CF-3004", date: "2026-09-30", type: "transfer", ruleTag: "b_quarter", batchId: "HWM-26Q3", strategyId: "breakout", fromStrategyId: "breakout", toStrategyId: "dividend", fromAccount: "账本 B · 奇兵现金池", toAccount: "账本 C · 红利待投池", amount: 2000.00, note: "Q3 账本 B 超高水位利润 ¥4,000 分流（50% 单向进 C）", reversed: false, reversalOf: null },
+        { id: "CF-3003", date: "2026-09-01", type: "deposit", ruleTag: "ext_split", batchId: "IN-2609", strategyId: "dividend", fromStrategyId: null, toStrategyId: "dividend", fromAccount: "场外结余", toAccount: "账本 C · 红利待投池", amount: 4200.00, note: "初始三账本建仓注入 ¥28,000（C 15% 直供）", reversed: false, reversalOf: null },
+        { id: "CF-3002", date: "2026-09-01", type: "deposit", ruleTag: "ext_split", batchId: "IN-2609", strategyId: "breakout", fromStrategyId: null, toStrategyId: "breakout", fromAccount: "场外结余", toAccount: "账本 B · 奇兵现金池", amount: 7000.00, note: "初始三账本建仓注入 ¥28,000（B 25%）", reversed: false, reversalOf: null },
+        { id: "CF-3001", date: "2026-09-01", type: "deposit", ruleTag: "ext_split", batchId: "IN-2609", strategyId: "rotation", fromStrategyId: null, toStrategyId: "rotation", fromAccount: "场外结余", toAccount: "账本 A · 轮动现金池", amount: 16800.00, note: "初始三账本建仓注入 ¥28,000（A 60%）", reversed: false, reversalOf: null }
       ]
     };
   }
@@ -353,11 +380,284 @@
       const o = opts || {};
       const q = (o.query || "").trim().toLowerCase();
       const typeFilter = o.typeFilter || "all";
+      const bookFilter = o.bookFilter || null;
       return state.transfers
-        .filter((x) => matchScope(x.strategyId, scope))
-        .filter((x) => typeFilter === "all" || x.type === typeFilter)
-        .filter((x) => !q || (x.fromAccount + " " + x.toAccount + " " + x.note).toLowerCase().includes(q))
+        .filter((x) => {
+          if (!scope || scope === "all") return true;
+          return x.strategyId === scope || x.fromStrategyId === scope || x.toStrategyId === scope;
+        })
+        .filter((x) => {
+          if (!bookFilter) return true;
+          if (bookFilter === "external") return x.type === "deposit" || x.type === "withdraw";
+          return x.strategyId === bookFilter || x.fromStrategyId === bookFilter || x.toStrategyId === bookFilter;
+        })
+        .filter((x) => {
+          if (typeFilter === "all") return true;
+          if (typeFilter === "hwm") return x.ruleTag === "b_quarter" || x.ruleTag === "a_year" || x.ruleTag === "b_shave";
+          return x.type === typeFilter;
+        })
+        .filter((x) => !q || (x.fromAccount + " " + x.toAccount + " " + x.note + " " + (x.batchId || "")).toLowerCase().includes(q))
         .map((x) => Object.assign({}, x, { strategyLabel: STRATEGY_SHORT[x.strategyId] || x.strategyId }));
+    }
+
+    /* ===== 三账本资金总账与可配置规则引擎 ===== */
+    function getFundingPolicy() {
+      return Object.assign({}, state.fundingPolicy);
+    }
+
+    function setFundingPolicy(patch) {
+      const p = Object.assign({}, state.fundingPolicy, patch || {});
+      const a = Math.max(0, Number(p.externalA) || 0);
+      const b = Math.max(0, Number(p.externalB) || 0);
+      const c = Math.max(0, Number(p.externalC) || 0);
+      const sumExt = a + b + c;
+      if (sumExt > 0) {
+        p.externalA = Number((a / sumExt).toFixed(4));
+        p.externalB = Number((b / sumExt).toFixed(4));
+        p.externalC = Number((1 - p.externalA - p.externalB).toFixed(4));
+      }
+      p.bCapOfOffense = Math.max(0.05, Math.min(0.80, Number(p.bCapOfOffense) || 0.30));
+      p.bQuarterToC = Math.max(0, Math.min(1, Number(p.bQuarterToC) || 0.50));
+      p.bQuarterToA = Math.max(0, Math.min(1 - p.bQuarterToC, Number(p.bQuarterToA) || 0.20));
+      p.aYearToC = Math.max(0, Math.min(1, Number(p.aYearToC) || 0.20));
+      p.lockCNoOutflow = Boolean(p.lockCNoOutflow);
+      p.lockNoBailoutB = Boolean(p.lockNoBailoutB);
+      state.fundingPolicy = p;
+      emit();
+      return getFundingPolicy();
+    }
+
+    function resetFundingPolicy() {
+      state.fundingPolicy = Object.assign({}, DEFAULT_FUNDING_POLICY);
+      emit();
+      return getFundingPolicy();
+    }
+
+    function getBookAccountName(sid) {
+      if (sid === "rotation") return "账本 A · 轮动现金池";
+      if (sid === "breakout") return "账本 B · 奇兵现金池";
+      if (sid === "dividend") return "账本 C · 红利待投池";
+      return (STRATEGY_SHORT[sid] || sid) + " 现金池";
+    }
+
+    function getFundingOverview() {
+      const p = getFundingPolicy();
+      const sA = getSummary("rotation");
+      const sB = getSummary("breakout");
+      const sC = getSummary("dividend");
+      const offenseTotal = Number((sA.totalAssets + sB.totalAssets).toFixed(2));
+      const grandTotal = Number((sA.totalAssets + sB.totalAssets + sC.totalAssets).toFixed(2));
+      const bOffensePct = offenseTotal > 0 ? sB.totalAssets / offenseTotal : 0;
+      const bCapTriggered = bOffensePct >= p.bCapOfOffense - 0.0001;
+      const bExcessAmt = Math.max(0, Number((sB.totalAssets - offenseTotal * p.bCapOfOffense).toFixed(2)));
+
+      const hwmA = state.hwmByStrategy.rotation || sA.totalAssets;
+      const hwmB = state.hwmByStrategy.breakout || sB.totalAssets;
+      const hwmC = state.hwmByStrategy.dividend || sC.totalAssets;
+      const aboveHwmA = Math.max(0, Number((sA.totalAssets - hwmA).toFixed(2)));
+      const aboveHwmB = Math.max(0, Number((sB.totalAssets - hwmB).toFixed(2)));
+
+      const activeXfers = state.transfers.filter((x) => !x.reversed && !x.reversalOf);
+      const totalExternalNet = activeXfers
+        .filter((x) => x.type === "deposit" || x.type === "withdraw")
+        .reduce((s, x) => s + x.amount, 0);
+      const cFromExternal = activeXfers
+        .filter((x) => x.type === "deposit" && (x.toStrategyId === "dividend" || x.strategyId === "dividend"))
+        .reduce((s, x) => s + x.amount, 0);
+      const cFromShunt = activeXfers
+        .filter((x) => x.type === "transfer" && x.toStrategyId === "dividend")
+        .reduce((s, x) => s + Math.abs(x.amount), 0);
+
+      const periodInflowByStrategy = { rotation: 0, breakout: 0, dividend: 0 };
+      activeXfers.forEach((x) => {
+        if (x.date >= CURRENT_CYCLE_START) {
+          const toSid = x.toStrategyId || (x.type === "deposit" ? x.strategyId : null);
+          if (toSid && periodInflowByStrategy[toSid] !== undefined) {
+            periodInflowByStrategy[toSid] += Math.abs(x.amount);
+          }
+        }
+      });
+
+      return {
+        policy: p,
+        grandTotal,
+        offenseTotal,
+        bOffensePct,
+        bCapTriggered,
+        bExcessAmt,
+        totalExternalNet: Number(totalExternalNet.toFixed(2)),
+        cFromExternal: Number(cFromExternal.toFixed(2)),
+        cFromShunt: Number(cFromShunt.toFixed(2)),
+        periodInflowByStrategy,
+        books: {
+          rotation: {
+            id: "rotation", label: "账本 A · 轮动", short: "策略 A",
+            totalAssets: sA.totalAssets, strategyMv: sA.strategyMv,
+            liquidCash: sA.liquidCash, parkingMv: sA.parkingMv, idlePool: sA.idlePoolTotal,
+            dividends: sA.totalDividends, hwm: hwmA, aboveHwm: aboveHwmA,
+            periodInflow: Number(periodInflowByStrategy.rotation.toFixed(2))
+          },
+          breakout: {
+            id: "breakout", label: "账本 B · 奇兵", short: "策略 B",
+            totalAssets: sB.totalAssets, strategyMv: sB.strategyMv,
+            liquidCash: sB.liquidCash, parkingMv: sB.parkingMv, idlePool: sB.idlePoolTotal,
+            dividends: sB.totalDividends, hwm: hwmB, aboveHwm: aboveHwmB,
+            periodInflow: Number(periodInflowByStrategy.breakout.toFixed(2))
+          },
+          dividend: {
+            id: "dividend", label: "账本 C · 红利", short: "策略 C",
+            totalAssets: sC.totalAssets, strategyMv: sC.strategyMv,
+            liquidCash: sC.liquidCash, parkingMv: sC.parkingMv, idlePool: sC.idlePoolTotal,
+            dividends: sC.totalDividends, hwm: hwmC, aboveHwm: 0,
+            periodInflow: Number(periodInflowByStrategy.dividend.toFixed(2))
+          }
+        }
+      };
+    }
+
+    function previewExternalDeposit(amount) {
+      const amt = Math.max(0, Number(amount) || 0);
+      const ov = getFundingOverview();
+      const p = ov.policy;
+      const capTriggered = ov.bCapTriggered;
+      const pctC = p.externalC;
+      const pctA = capTriggered ? Number((p.externalA + p.externalB).toFixed(4)) : p.externalA;
+      const pctB = capTriggered ? 0 : p.externalB;
+      const toC = Math.round(amt * pctC);
+      const toB = Math.round(amt * pctB);
+      const toA = Number((amt - toC - toB).toFixed(2));
+      return { amount: amt, capTriggered, bOffensePct: ov.bOffensePct, bCap: p.bCapOfOffense, pctA, pctB, pctC, toA, toB, toC };
+    }
+
+    function recordExternalDeposit(amount, date, note) {
+      const prev = previewExternalDeposit(amount);
+      if (prev.amount <= 0) return null;
+      const d = date || "2026-12-01";
+      const batchId = nextId("IN");
+      const tag = prev.capTriggered ? "ext_cap_redirect" : "ext_split";
+      const ratioTxt = prev.capTriggered
+        ? ("B已达" + Math.round(prev.bCap * 100) + "%上限·改道 " + Math.round(prev.pctA * 100) + "/" + Math.round(prev.pctC * 100))
+        : ("按 " + Math.round(prev.pctA * 100) + "/" + Math.round(prev.pctB * 100) + "/" + Math.round(prev.pctC * 100) + " 切分");
+      const baseNote = (note ? note + " · " : "") + "场外注入 ¥" + fmtMoney(prev.amount) + "（" + ratioTxt + "）";
+
+      const legs = [
+        { sid: "rotation", amt: prev.toA, pct: prev.pctA },
+        { sid: "breakout", amt: prev.toB, pct: prev.pctB },
+        { sid: "dividend", amt: prev.toC, pct: prev.pctC }
+      ].filter((x) => x.amt > 0);
+
+      legs.forEach((leg) => {
+        state.cashByStrategy[leg.sid] = Number(((state.cashByStrategy[leg.sid] || 0) + leg.amt).toFixed(2));
+        state.hwmByStrategy[leg.sid] = Number(((state.hwmByStrategy[leg.sid] || 0) + leg.amt).toFixed(2));
+        state.transfers.unshift({
+          id: nextId("CF"),
+          date: d,
+          type: "deposit",
+          ruleTag: tag,
+          batchId,
+          strategyId: leg.sid,
+          fromStrategyId: null,
+          toStrategyId: leg.sid,
+          fromAccount: "场外结余",
+          toAccount: getBookAccountName(leg.sid),
+          amount: leg.amt,
+          note: baseNote + " · " + STRATEGY_SHORT[leg.sid] + " " + Math.round(leg.pct * 100) + "%",
+          reversed: false,
+          reversalOf: null
+        });
+      });
+      emit();
+      return Object.assign({ batchId }, prev);
+    }
+
+    function previewHwmShunt(kind) {
+      const ov = getFundingOverview();
+      const p = ov.policy;
+      if (kind === "b_quarter") {
+        const excess = ov.books.breakout.aboveHwm;
+        const toC = Math.round(excess * p.bQuarterToC);
+        const toA = Math.round(excess * p.bQuarterToA);
+        const keepB = Math.max(0, Number((excess - toC - toA).toFixed(2)));
+        const maxCash = ov.books.breakout.liquidCash;
+        const canRun = excess > 0 && (toC + toA) > 0 && (toC + toA) <= maxCash;
+        return {
+          kind, title: "账本 B 季末高水位分流",
+          sourceId: "breakout", equity: ov.books.breakout.totalAssets, hwm: ov.books.breakout.hwm,
+          excess, canRun,
+          blockReason: excess <= 0 ? "账本 B 未突破历史高水位（¥" + fmtMoney(ov.books.breakout.hwm) + "），按规则不抽血" : ((toC + toA) > maxCash ? "账本 B 可用活期不足，需先变现停泊债" : ""),
+          legs: [
+            { toId: "dividend", label: "→ 账本 C (" + Math.round(p.bQuarterToC * 100) + "%)", amt: toC },
+            { toId: "rotation", label: "→ 账本 A (" + Math.round(p.bQuarterToA * 100) + "%)", amt: toA }
+          ].filter((x) => x.amt > 0),
+          keepLabel: "留 B 复利 ¥" + fmtMoney(keepB) + " (" + Math.round((1 - p.bQuarterToC - p.bQuarterToA) * 100) + "%)"
+        };
+      }
+      if (kind === "a_year") {
+        const excess = ov.books.rotation.aboveHwm;
+        const toC = Math.round(excess * p.aYearToC);
+        const keepA = Math.max(0, Number((excess - toC).toFixed(2)));
+        const maxCash = ov.books.rotation.liquidCash;
+        const canRun = excess > 0 && toC > 0 && toC <= maxCash;
+        return {
+          kind, title: "账本 A 年末高水位分流",
+          sourceId: "rotation", equity: ov.books.rotation.totalAssets, hwm: ov.books.rotation.hwm,
+          excess, canRun,
+          blockReason: excess <= 0 ? "账本 A 未突破历史高水位（¥" + fmtMoney(ov.books.rotation.hwm) + "），按规则不抽血" : (toC > maxCash ? "账本 A 活期现金不足 ¥" + fmtMoney(toC) + "，请先变现停泊债" : ""),
+          legs: [{ toId: "dividend", label: "→ 账本 C (" + Math.round(p.aYearToC * 100) + "%)", amt: toC }].filter((x) => x.amt > 0),
+          keepLabel: "留 A 复利 ¥" + fmtMoney(keepA) + " (" + Math.round((1 - p.aYearToC) * 100) + "%)"
+        };
+      }
+      const excess = ov.bExcessAmt;
+      const toC = Math.round(excess * 0.5);
+      const toA = Math.max(0, Number((excess - toC).toFixed(2)));
+      const canRun = excess > 0 && excess <= ov.books.breakout.liquidCash;
+      return {
+        kind: "b_shave", title: "账本 B 年末超上限削峰",
+        sourceId: "breakout", equity: ov.books.breakout.totalAssets, hwm: ov.books.breakout.hwm,
+        excess, canRun,
+        blockReason: excess <= 0 ? "账本 B 当前占进攻盘 " + (ov.bOffensePct * 100).toFixed(1) + "%，未超过 " + Math.round(p.bCapOfOffense * 100) + "% 上限" : "账本 B 活期现金不足，需先变现停泊债",
+        legs: [
+          { toId: "dividend", label: "→ 账本 C (50%)", amt: toC },
+          { toId: "rotation", label: "→ 账本 A (50%)", amt: toA }
+        ].filter((x) => x.amt > 0),
+        keepLabel: "削峰后 B 回归 " + Math.round(p.bCapOfOffense * 100) + "% 上限"
+      };
+    }
+
+    function recordHwmShunt(kind, date, note) {
+      const prev = previewHwmShunt(kind);
+      if (!prev.canRun || !prev.legs.length) return { ok: false, reason: prev.blockReason };
+      const d = date || "2026-12-01";
+      const batchId = nextId("HWM");
+      const src = prev.sourceId;
+      let totalOut = 0;
+
+      prev.legs.forEach((leg) => {
+        totalOut += leg.amt;
+        state.cashByStrategy[src] = Math.max(0, Number(((state.cashByStrategy[src] || 0) - leg.amt).toFixed(2)));
+        state.cashByStrategy[leg.toId] = Number(((state.cashByStrategy[leg.toId] || 0) + leg.amt).toFixed(2));
+        state.hwmByStrategy[leg.toId] = Number(((state.hwmByStrategy[leg.toId] || 0) + leg.amt).toFixed(2));
+        state.transfers.unshift({
+          id: nextId("CF"),
+          date: d,
+          type: "transfer",
+          ruleTag: prev.kind,
+          batchId,
+          strategyId: src,
+          fromStrategyId: src,
+          toStrategyId: leg.toId,
+          fromAccount: getBookAccountName(src),
+          toAccount: getBookAccountName(leg.toId),
+          amount: leg.amt,
+          note: (note ? note + " · " : "") + prev.title + "（超前高 ¥" + fmtMoney(prev.excess) + "，" + leg.label + "）",
+          reversed: false,
+          reversalOf: null
+        });
+      });
+
+      state.hwmByStrategy[src] = Number(Math.max(0, prev.equity - totalOut).toFixed(2));
+      emit();
+      return { ok: true, batchId, totalOut, preview: prev };
     }
 
     /* ===== 业务回写与补录接口 ===== */
@@ -365,7 +665,9 @@
       const active = (rows || []).filter((r) => r.included && r.lotShares > 0);
       if (!active.length) return;
       const date = execDate || "2026-12-01";
+      let totalOutlay = 0;
       active.forEach((r) => {
+        totalOutlay += Number(r.rowOutlay || r.paidAmt || 0);
         const lotId = date.slice(0, 7) + "-" + r.name;
         const exist = state.lots.find((l) => l.lotId === lotId && l.strategyId === "rotation");
         if (exist) {
@@ -407,6 +709,9 @@
           reversalOf: null
         });
       });
+      if (totalOutlay > 0) {
+        state.cashByStrategy.rotation = Math.max(0, Number(((state.cashByStrategy.rotation || 0) - totalOutlay).toFixed(2)));
+      }
       emit();
     }
 
@@ -552,23 +857,40 @@
     function addTransfer(entry) {
       const type = entry.type || "deposit";
       const amt = Math.max(0, Number(entry.amount) || 0);
-      if (amt <= 0) return;
+      if (amt <= 0) return { ok: false, reason: "金额需大于 0" };
+      const p = state.fundingPolicy;
       const sid = entry.strategyId || "rotation";
+      const toSid = entry.toStrategyId && entry.toStrategyId !== sid ? entry.toStrategyId : (sid === "rotation" ? "dividend" : "rotation");
+
+      if (p.lockCNoOutflow && sid === "dividend" && (type === "withdraw" || type === "transfer")) {
+        return { ok: false, reason: "触发单向阀一：账本 C 只进不出，禁止转出或回流至 A/B" };
+      }
+      if (p.lockNoBailoutB && type === "transfer" && toSid === "breakout" && (sid === "rotation" || sid === "dividend")) {
+        return { ok: false, reason: "触发单向阀二：禁止从账本 A/C 向账本 B 划转补亏" };
+      }
+
       let signedAmt = amt;
-      let fromAcc = "外部银行卡";
-      let toAcc = (STRATEGY_SHORT[sid] || sid) + " 现金池";
+      let fromAcc = "场外结余";
+      let toAcc = getBookAccountName(sid);
+      let fromSid = null;
+      let targetSid = sid;
 
       if (type === "deposit") {
         state.cashByStrategy[sid] = Number(((state.cashByStrategy[sid] || 0) + amt).toFixed(2));
+        state.hwmByStrategy[sid] = Number(((state.hwmByStrategy[sid] || 0) + amt).toFixed(2));
       } else if (type === "withdraw") {
         signedAmt = -amt;
-        fromAcc = (STRATEGY_SHORT[sid] || sid) + " 现金池";
+        fromSid = sid;
+        targetSid = null;
+        fromAcc = getBookAccountName(sid);
         toAcc = "外部银行卡";
         state.cashByStrategy[sid] = Math.max(0, Number(((state.cashByStrategy[sid] || 0) - amt).toFixed(2)));
+        state.hwmByStrategy[sid] = Math.max(0, Number(((state.hwmByStrategy[sid] || 0) - amt).toFixed(2)));
       } else {
-        const toSid = entry.toStrategyId && entry.toStrategyId !== sid ? entry.toStrategyId : (sid === "rotation" ? "dividend" : "rotation");
-        fromAcc = (STRATEGY_SHORT[sid] || sid) + " 现金池";
-        toAcc = (STRATEGY_SHORT[toSid] || toSid) + " 现金池";
+        fromSid = sid;
+        targetSid = toSid;
+        fromAcc = getBookAccountName(sid);
+        toAcc = getBookAccountName(toSid);
         state.cashByStrategy[sid] = Math.max(0, Number(((state.cashByStrategy[sid] || 0) - amt).toFixed(2)));
         state.cashByStrategy[toSid] = Number(((state.cashByStrategy[toSid] || 0) + amt).toFixed(2));
       }
@@ -577,25 +899,30 @@
         id: nextId("CF"),
         date: entry.date || "2026-12-01",
         type,
+        ruleTag: type === "transfer" ? "manual_xfer" : type,
+        batchId: null,
         strategyId: sid,
+        fromStrategyId: fromSid,
+        toStrategyId: targetSid,
         fromAccount: fromAcc,
         toAccount: toAcc,
         amount: signedAmt,
-        note: entry.note || (type === "transfer" ? "跨策略资金划转" : type === "withdraw" ? "外部资金提取" : "外部新增本金"),
+        note: entry.note || (type === "transfer" ? "跨账本资金划转" : type === "withdraw" ? "外部资金提取" : "外部单账本转入"),
         reversed: false,
         reversalOf: null
       });
       emit();
+      return { ok: true };
     }
 
-    /* 不可变台账冲正（红冲留痕，绝不硬删原记录） */
+    /* 不可变台账冲正（红冲留痕，绝不硬删原记录；同批切分资金联动整批冲正防账不平） */
     function reverseEntry(kind, id) {
       const arr = kind === "dividends" ? state.dividends : kind === "transfers" ? state.transfers : state.trades;
       const orig = arr.find((x) => x.id === id);
       if (!orig || orig.reversed || orig.reversalOf) return false;
-      orig.reversed = true;
 
       if (kind === "dividends") {
+        orig.reversed = true;
         state.cashByStrategy[orig.strategyId] = Math.max(0, Number(((state.cashByStrategy[orig.strategyId] || 0) - orig.netAmt).toFixed(2)));
         arr.unshift(Object.assign({}, orig, {
           id: nextId("DV"),
@@ -607,19 +934,32 @@
           reversalOf: orig.id
         }));
       } else if (kind === "transfers") {
-        if (orig.type === "deposit") {
-          state.cashByStrategy[orig.strategyId] = Math.max(0, Number(((state.cashByStrategy[orig.strategyId] || 0) - orig.amount).toFixed(2)));
-        } else if (orig.type === "withdraw") {
-          state.cashByStrategy[orig.strategyId] = Number(((state.cashByStrategy[orig.strategyId] || 0) + Math.abs(orig.amount)).toFixed(2));
-        }
-        arr.unshift(Object.assign({}, orig, {
-          id: nextId("CF"),
-          amount: -orig.amount,
-          note: "[红冲] 冲正原单 " + orig.id,
-          reversed: false,
-          reversalOf: orig.id
-        }));
+        const targets = orig.batchId
+          ? arr.filter((x) => x.batchId === orig.batchId && !x.reversed && !x.reversalOf)
+          : [orig];
+        targets.forEach((item) => {
+          item.reversed = true;
+          if (item.type === "deposit") {
+            const toSid = item.toStrategyId || item.strategyId;
+            state.cashByStrategy[toSid] = Math.max(0, Number(((state.cashByStrategy[toSid] || 0) - Math.abs(item.amount)).toFixed(2)));
+            state.hwmByStrategy[toSid] = Math.max(0, Number(((state.hwmByStrategy[toSid] || 0) - Math.abs(item.amount)).toFixed(2)));
+          } else if (item.type === "withdraw") {
+            const fromSid = item.fromStrategyId || item.strategyId;
+            state.cashByStrategy[fromSid] = Number(((state.cashByStrategy[fromSid] || 0) + Math.abs(item.amount)).toFixed(2));
+          } else if (item.type === "transfer") {
+            if (item.fromStrategyId) state.cashByStrategy[item.fromStrategyId] = Number(((state.cashByStrategy[item.fromStrategyId] || 0) + Math.abs(item.amount)).toFixed(2));
+            if (item.toStrategyId) state.cashByStrategy[item.toStrategyId] = Math.max(0, Number(((state.cashByStrategy[item.toStrategyId] || 0) - Math.abs(item.amount)).toFixed(2)));
+          }
+          arr.unshift(Object.assign({}, item, {
+            id: nextId("CF"),
+            amount: -item.amount,
+            note: "[红冲] 冲正原单 " + item.id + (item.batchId ? ("（联动批次 " + item.batchId + "）") : ""),
+            reversed: false,
+            reversalOf: item.id
+          }));
+        });
       } else {
+        orig.reversed = true;
         arr.unshift(Object.assign({}, orig, {
           id: nextId("TR"),
           shares: -orig.shares,
@@ -638,6 +978,7 @@
     return {
       STRATEGIES,
       STRATEGY_SHORT,
+      DEFAULT_FUNDING_POLICY,
       getStrategyMeta,
       subscribe(fn) {
         if (typeof fn === "function") listeners.push(fn);
@@ -648,6 +989,14 @@
       },
       getSummary,
       getComposition,
+      getFundingPolicy,
+      setFundingPolicy,
+      resetFundingPolicy,
+      getFundingOverview,
+      previewExternalDeposit,
+      recordExternalDeposit,
+      previewHwmShunt,
+      recordHwmShunt,
       getHoldingsByLot,
       getHoldingsBySymbol,
       getTrades,

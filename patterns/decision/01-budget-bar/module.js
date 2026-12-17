@@ -73,6 +73,27 @@
         gapSlot.innerHTML = buildLiquidityPillHtml(isEmpty);
         bindGapPillBtn();
       }
+      /* 同步总账同步/试算标记（无需重建 input） */
+      const cfTag = container.querySelector('[data-role="cf-sync-slot"]');
+      if (cfTag) {
+        cfTag.innerHTML = buildCashflowSyncHtml(isEmpty);
+        bindCashflowSyncBtns();
+      }
+    }
+
+    function buildCashflowSyncHtml(isEmpty) {
+      if (isEmpty || !data || !data.ledgerSynced) return "";
+      if (data.cashflowOverridden) {
+        return '<button type="button" class="dc-bd-mini-btn dc-bd-mini-btn--warn" data-role="reset-cf" title="当前为临时试算值，点击还原为资金总账实收 ¥' + fmtMoney(data.ledgerCashflow) + '">试算·还原</button>';
+      }
+      return '<button type="button" class="dc-bd-mini-btn dc-bd-mini-btn--sync" data-role="open-funding" title="已自动同步「交易台账 → 资金流向」本周期切分进策略 A 的流入；点击可去资金总账记一笔外部结余注入">+入金</button>';
+    }
+
+    function bindCashflowSyncBtns() {
+      const rBtn = container.querySelector('[data-role="reset-cf"]');
+      if (rBtn) rBtn.addEventListener("click", () => { if (opts.onResetCashflow) opts.onResetCashflow(); });
+      const fBtn = container.querySelector('[data-role="open-funding"]');
+      if (fBtn) fBtn.addEventListener("click", () => { if (opts.onOpenFunding) opts.onOpenFunding(); });
     }
 
     function buildLiquidityPillHtml(isEmpty) {
@@ -208,8 +229,8 @@
           "</div>" +
 
           '<div class="dc-bd-grid">' +
-            '<div class="dc-bd-cell dc-bd-cell--input" title="手填项：本期新增投入资金，修改后全表实时重算">' +
-              '<span class="dc-bd-k">本期新增资金</span>' +
+            '<div class="dc-bd-cell dc-bd-cell--input" title="' + (data.ledgerSynced ? "已实时联动三账本资金总账（直接改数仅作预算试算，实际入金走「+入金↗」）" : "手填项：本期新增投入资金，修改后全表实时重算") + '">' +
+              '<span class="dc-bd-k-row"><span class="dc-bd-k">本期新增</span><span data-role="cf-sync-slot">' + buildCashflowSyncHtml(isEmpty) + "</span></span>" +
               '<input type="number" step="1000" min="0" class="dc-bd-input" data-role="cashflow-input" value="' + (isEmpty ? 0 : data.cashflow) + '" ' + (isEmpty || data.committed ? "disabled" : "") + " />" +
             "</div>" +
             '<div class="dc-bd-cell" title="' + escapeHtml(returnTip) + '">' +
@@ -268,6 +289,7 @@
       if (ruleBtn) ruleBtn.addEventListener("click", () => { if (opts.onJumpSettings) opts.onJumpSettings(); });
 
       bindGapPillBtn();
+      bindCashflowSyncBtns();
 
       const openDivBtn = container.querySelector('[data-role="open-div"]');
       if (openDivBtn) {

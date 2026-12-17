@@ -152,7 +152,7 @@
 /* 下半部分：紧凑 2 行 × 5 列资金核算矩阵 */
 .dc-bd-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.14fr) minmax(0, 1.06fr) minmax(0, 1.24fr) minmax(0, 0.78fr) minmax(0, 0.78fr);
   min-width: 0;
 }
 
@@ -160,8 +160,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: 4px;
+  padding: 6px 8px;
   min-width: 0;
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
@@ -214,9 +214,10 @@
 
 /* 唯一手填：当月现金流输入框 */
 .dc-bd-input {
-  width: 82px;
+  width: 72px;
+  flex-shrink: 0;
   height: 22px;
-  padding: 0 6px;
+  padding: 0 5px;
   border-radius: 4px;
   border: 1px solid #f5c6a5;
   background: #ffffff;
@@ -243,8 +244,9 @@
 .dc-bd-v-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
+  flex-shrink: 0;
 }
 
 .dc-bd-sub-tag {
@@ -364,4 +366,30 @@
   .dc-bd-cell:nth-child(n + 6) {
     border-bottom: 1px solid var(--border);
   }
+}
+
+/* 总账资金联动微签 */
+.dc-bd-k-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.dc-bd-mini-btn--sync {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.dc-bd-mini-btn--sync:hover {
+  border-color: #2563eb;
+  color: #1e40af;
+}
+
+.dc-bd-mini-btn--warn {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #b45309;
 }

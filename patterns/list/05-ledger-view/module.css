@@ -328,12 +328,369 @@
 .pf-lg-pill--buy { background: var(--gray-100); color: var(--text-primary); }
 .pf-lg-pill--sell { background: var(--warn-soft); color: var(--warn); }
 .pf-lg-pill--bond { background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary); }
-.pf-lg-pill--div { background: var(--highlight-soft); color: var(--highlight-text); }
+.pf-lg-pill--div { background: #fef2f2; color: #dc2626; }
+.pf-lg-pill--ext { background: #eff6ff; color: #1d4ed8; }
+.pf-lg-pill--hwm { background: #f5f3ff; color: #6d28d9; }
+.pf-lg-pill--neg { background: #f0fdf4; color: #15803d; }
 .pf-lg-pill--contra { background: #fee2e2; color: #b91c1c; }
 
-.pf-lg-pos { color: var(--highlight-text); font-weight: 600; }
-.pf-lg-neg { color: #b91c1c; font-weight: 600; }
+/* A 股红涨绿跌语义 */
+.pf-lg-pos,
+.pf-lg-top-right strong.pf-lg-pos { color: #dc2626; font-weight: 600; }
+.pf-lg-neg,
+.pf-lg-top-right strong.pf-lg-neg { color: #15803d; font-weight: 600; }
 .pf-lg-muted { color: var(--text-muted); }
+
+/* ========== 三账本资金流向拓扑条（仅资金流向页签展示） ========== */
+.pf-lg-flow {
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid var(--border);
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pf-lg-flow--collapsed {
+  padding: 5px 10px;
+}
+
+.pf-lg-flow-grid {
+  display: grid;
+  grid-template-columns: minmax(145px, 1fr) 46px minmax(230px, 1.55fr) 54px minmax(165px, 1.1fr);
+  align-items: center;
+  gap: 4px;
+}
+
+.pf-lg-offense {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pf-lg-node {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.pf-lg-node:hover {
+  border-color: var(--gray-400);
+}
+
+.pf-lg-node.is-active {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+}
+
+.pf-lg-node--c {
+  background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+  border-color: #bfdbfe;
+}
+
+.pf-lg-node-hd,
+.pf-lg-node-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.pf-lg-node-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.pf-lg-node-num {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pf-lg-node-num strong {
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.pf-lg-node-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.pf-lg-node-sub,
+.pf-lg-node-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pf-lg-node-tag {
+  padding: 0 5px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 3px;
+  background: var(--gray-100);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.pf-lg-lock-tag {
+  padding: 0 5px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 3px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pf-lg-hwm-chip {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #fef2f2;
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.pf-lg-cap-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pf-lg-cap-track {
+  display: inline-flex;
+  width: 34px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--gray-200);
+  overflow: hidden;
+}
+
+.pf-lg-cap-fill {
+  display: block;
+  height: 100%;
+  background: #3b82f6;
+  border-radius: 99px;
+}
+
+.pf-lg-cap-fill.is-full {
+  background: #d97706;
+}
+
+.pf-lg-warn-txt {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.pf-lg-arrow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 9.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.pf-lg-flow-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.pf-lg-flow-rules {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-lg-flow-rules strong {
+  color: var(--text-secondary);
+}
+
+.pf-lg-flow-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pf-lg-flow-hint {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.pf-lg-mini-btn {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pf-lg-mini-btn:hover,
+.pf-lg-mini-btn.is-open {
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+}
+
+.pf-lg-filter-chip {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+/* 可配置参数面板 */
+.pf-lg-policy-bar {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--gray-300);
+  background: #fffbeb;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.pf-lg-policy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pf-lg-policy-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pf-lg-policy-fields label,
+.pf-lg-policy-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-lg-policy-fields input {
+  width: 44px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: right;
+  font: inherit;
+  font-size: 11px;
+}
+
+.pf-lg-policy-checks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* 规则化入账区 */
+.pf-lg-entry-bar--funding {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.pf-lg-entry-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pf-lg-prev-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-lg-prev-pill--warn {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+  font-weight: 500;
+}
+
+.pf-lg-entry-err {
+  color: #dc2626;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pf-lg-batch-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--gray-100);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
 
 .pf-lg-rev-btn {
   height: 20px;
