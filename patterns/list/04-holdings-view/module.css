@@ -1,0 +1,540 @@
+/* 04 当前持仓视图（Holdings View · 派生只读双视角）· 单一事实源样式
+ * 命名空间：.pf-hd-*
+ */
+
+.pf-hd {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pf-hd--fixed {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pf-hd[data-stale="true"] .pf-hd-card {
+  opacity: 0.78;
+}
+
+/* 顶部：策略作用域切签 + 单行资产汇总条 */
+.pf-hd-top {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.pf-hd-scope-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 10px;
+  min-height: 36px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.pf-hd-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.pf-hd-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pf-hd-tab:hover { color: var(--text-primary); }
+
+.pf-hd-tab[aria-selected="true"] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.pf-hd-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--gray-900);
+}
+
+.pf-hd-tab-tag {
+  margin-left: 4px;
+  padding: 0 4px;
+  height: 15px;
+  line-height: 15px;
+  border-radius: 3px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.pf-hd-view-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pf-hd-view-cue span {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.pf-hd-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  min-width: 0;
+}
+
+.pf-hd-kpi {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  border-right: 1px solid var(--border);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.pf-hd-kpi:last-child { border-right: none; }
+
+.pf-hd-kpi-k {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.pf-hd-kpi-v {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.pf-hd-kpi-v--strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pf-hd-pos { color: var(--highlight-text); font-weight: 600; }
+.pf-hd-neg { color: #b91c1c; font-weight: 600; }
+.pf-hd-warn { color: var(--warn); font-weight: 600; }
+.pf-hd-muted { color: var(--text-muted); }
+
+/* 主持仓表格卡 */
+.pf-hd-card {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pf-hd-card.is-expanded {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  z-index: 40;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+.pf-hd-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  min-height: 36px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.pf-hd-bar-left,
+.pf-hd-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pf-hd-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--gray-100);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+
+.pf-hd-seg-btn {
+  height: 18px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pf-hd-seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.pf-hd-search {
+  width: 158px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.pf-hd-search:focus {
+  outline: none;
+  border-color: var(--gray-900);
+}
+
+.pf-hd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pf-hd-btn:hover {
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+}
+
+.pf-hd-btn[aria-pressed="true"] {
+  background: var(--bg);
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.pf-hd-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pf-hd-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-hd-table th,
+.pf-hd-table td {
+  padding: 7px 9px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.pf-hd-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.pf-hd-table th.pf-hd-num,
+.pf-hd-table td.pf-hd-num {
+  text-align: right;
+}
+
+.pf-hd-table tbody tr {
+  cursor: pointer;
+}
+
+.pf-hd-table tbody tr:hover {
+  background: var(--bg);
+}
+
+.pf-hd-table tbody tr[data-selected="true"] {
+  background: #f4f4f5;
+}
+
+.pf-hd-table tbody tr[data-parking="true"] {
+  background: #fafafa;
+  color: var(--text-secondary);
+}
+
+.pf-hd-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: #fafafa;
+  border-top: 1px solid var(--gray-300);
+  border-bottom: none;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pf-hd-name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pf-hd-code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+.pf-hd-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--gray-100);
+  color: var(--text-secondary);
+  margin-left: 4px;
+}
+
+.pf-hd-badge--park {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.pf-hd-badge--risk {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.pf-hd-bar-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.pf-hd-track {
+  width: 36px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--gray-200);
+  overflow: hidden;
+}
+
+.pf-hd-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--gray-700);
+}
+
+.pf-hd-fill--warn { background: var(--warn); }
+.pf-hd-fill--danger { background: #dc2626; }
+
+/* 右侧滑出只读详情抽屉（限定在 .pf-hd-card 内，不遮全局壳层） */
+.pf-hd-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 348px;
+  max-width: 92%;
+  z-index: 30;
+  background: var(--surface);
+  border-left: 1px solid var(--gray-300);
+  box-shadow: -8px 0 28px rgba(15, 23, 42, 0.1);
+  display: flex;
+  flex-direction: column;
+}
+
+.pf-hd-dw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.pf-hd-dw-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pf-hd-dw-body {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.pf-hd-dw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pf-hd-dw-kv {
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pf-hd-dw-kv span {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.pf-hd-dw-kv strong {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.pf-hd-dw-lots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pf-hd-dw-lot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-hd-dw-note {
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--gray-300);
+  background: var(--bg);
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.pf-hd-dw-foot {
+  padding: 9px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pf-hd-dw-primary {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-900);
+  background: var(--gray-900);
+  color: #ffffff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pf-hd-empty {
+  margin: 26px 16px;
+  padding: 28px 20px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--gray-300);
+  background: var(--bg);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.pf-hd-empty strong {
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+@media (max-width: 960px) {
+  .pf-hd-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

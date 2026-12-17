@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>05 交易台账视图（三联不可变流水）· Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    .page { max-width: 1260px; margin: 0 auto; padding: 20px 20px 72px; display: flex; flex-direction: column; gap: 14px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .crumb strong { color: var(--text-primary); }
+    .stage { height: 628px; position: relative; }
+    .echo { padding: 10px 14px; border-radius: var(--radius-md); border: 1px dashed var(--gray-300); background: var(--surface); font-size: 12px; color: var(--text-secondary); font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a><span>/</span>
+        <a href="../demo.html">03 集合列表</a><span>/</span>
+        <strong>05 交易台账视图（三联不可变流水与红冲）</strong>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a class="btn" href="./spec.md">查看规范</a>
+        <a class="btn btn--primary" href="../../../app.html#ledger">在全站驾驶舱中体验 ↗</a>
+      </div>
+    </div>
+
+    <div class="stage"><div id="mount" style="height:100%;"></div></div>
+    <div class="echo" id="echo">切换「成交台账 / 股息分红 / 出入金与划转」、补录新流水或点击「冲正」体验不可变红冲留痕。</div>
+  </main>
+
+  <script src="../portfolio-store.js"></script>
+  <script src="./module.js"></script>
+  <script>
+    (function () {
+      const store = window.PPBModules.portfolioStore.createStore();
+      const echo = document.getElementById("echo");
+      window.PPBModules.portfolioLedgerView.mount(document.getElementById("mount"), {
+        store,
+        scope: "all",
+        fixedHeight: true,
+        onScopeChange(s) { echo.textContent = "切换策略台账 → " + s; },
+        onOpenHoldings(s) { echo.textContent = "带参跳转 → 当前持仓（策略=" + s + "）"; },
+        onExportCsv(fn, cnt) { echo.textContent = "已导出 CSV：" + fn + "（" + cnt + " 条）"; },
+        onLedgerMutate(msg) { echo.textContent = msg; }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -151,13 +151,13 @@
       const stageCard = document.getElementById("stage-card");
       const echo = document.getElementById("echo");
 
-      const publicLastTab = { list: "all", analytics: "all", form: "rotation" };
+      const publicLastTab = { holdings: "all", ledger: "all", list: "all", analytics: "all", form: "rotation" };
       let currentKey = "workbench";
       let currentViewMode = "example";
 
       function renderStage(key, forcedTab, reason) {
         currentKey = key;
-        const isPublic = ["list", "analytics", "form"].includes(key);
+        const isPublic = ["holdings", "ledger", "list", "analytics", "form"].includes(key);
         if (isPublic && forcedTab) publicLastTab[key] = forcedTab;
 
         if (isPublic) {
@@ -191,10 +191,10 @@
               '<button type="button" class="btn" id="jump-settings">带参调整策略 A 参数 ↗</button>' +
             "</div>";
           document.getElementById("jump-holdings").addEventListener("click", () => {
-            nav.setActive("list");
+            nav.setActive("holdings");
             titleEl.textContent = "当前持仓";
             patEl.textContent = "对应范式：03 集合列表";
-            renderStage("list", "rotation", "✓ 由「月度决策」带参直达，已自动锁定「策略 A · 周期轮动」标签。");
+            renderStage("holdings", "rotation", "✓ 由「月度决策」带参直达，已自动锁定「策略 A · 周期轮动」标签。");
           });
           document.getElementById("jump-settings").addEventListener("click", () => {
             nav.setActive("form");

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>04 当前持仓视图（派生只读双视角）· Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    .page { max-width: 1260px; margin: 0 auto; padding: 20px 20px 72px; display: flex; flex-direction: column; gap: 14px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+    .crumb strong { color: var(--text-primary); }
+    .stage { height: 628px; position: relative; }
+    .echo { padding: 10px 14px; border-radius: var(--radius-md); border: 1px dashed var(--gray-300); background: var(--surface); font-size: 12px; color: var(--text-secondary); font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <div class="crumb">
+        <a href="../../../index.html">product-pattern-book</a><span>/</span>
+        <a href="../demo.html">03 集合列表</a><span>/</span>
+        <strong>04 当前持仓视图（派生只读双视角）</strong>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a class="btn" href="./spec.md">查看规范</a>
+        <a class="btn btn--primary" href="../../../app.html#holdings">在全站驾驶舱中体验 ↗</a>
+      </div>
+    </div>
+
+    <div class="stage"><div id="mount" style="height:100%;"></div></div>
+    <div class="echo" id="echo">切换顶栏策略、在「按独立批次 / 按标的汇总」间切换，或点击任意行打开右侧只读详情抽屉。</div>
+  </main>
+
+  <script src="../portfolio-store.js"></script>
+  <script src="./module.js"></script>
+  <script>
+    (function () {
+      const store = window.PPBModules.portfolioStore.createStore();
+      const echo = document.getElementById("echo");
+      window.PPBModules.portfolioHoldingsView.mount(document.getElementById("mount"), {
+        store,
+        scope: "rotation",
+        fixedHeight: true,
+        onScopeChange(s) { echo.textContent = "切换策略视角 → " + s; },
+        onOpenTrend(id) { echo.textContent = "带面包屑跳转 → 04 对象详情（标的 " + id + "）"; },
+        onOpenExit(lot) { echo.textContent = "带参跳转 → 05 月度决策（预载入卖出批次 " + lot.lotId + "）"; },
+        onOpenLedger(q, s) { echo.textContent = "带参跳转 → 交易台账（策略=" + s + "，筛选=" + (q || "全部") + "）"; }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -75,6 +75,8 @@
 | 01 | **预置视图与轻筛选栏** | 三层筛选标签（下划线预置页签 + 折叠筛选 + 动态胶囊）+ 自定义列 `列 ▾` + 4 视图切换 + 按权限适配主动作 | [spec.md](patterns/list/01-view-bar/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/list/01-view-bar/demo.html) | 已升级 v1.1 |
 | 02 | **多视图集合舞台** | 表格（默认含微走势 + 首列冻结宽表 + 底部汇总行）/ 看板 / 卡片 / 时间轴 4 同级视图 + 勾选批量栏（含软移出）+ 双空态 | [spec.md](patterns/list/02-collection-stage/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/list/02-collection-stage/demo.html) | 已升级 v1.1 |
 | 03 | **快速预览抽屉** | 窗口内右侧滑出、`↑/↓` 连翻、原地改阶段/买点线/笔记、策展型安全移出内联确认、派生只读型红冲留痕、直达 04/05 | [spec.md](patterns/list/03-quick-drawer/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/list/03-quick-drawer/demo.html) | 已升级 v1.1 |
+| 04 | **当前持仓视图** | 派生只读双粒度（`按独立批次` 风控视角 / `按标的汇总` 仓位视角）+ `[现金停泊]` 债券标贴 + 只读抽屉直通 04/05/台账 | [spec.md](patterns/list/04-holdings-view/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/list/04-holdings-view/demo.html) | 已落地 v1.0 |
+| 05 | **交易台账视图** | 三联不可变流水（`成交台账 / 股息分红 / 出入金与划转`）+ 手工补录 + UTF-8 CSV 导出 + 不可变红冲纠错 | [spec.md](patterns/list/05-ledger-view/spec.md) | [预览 Demo](https://zlc721.github.io/product-pattern-book/patterns/list/05-ledger-view/demo.html) | 已落地 v1.0 |
 
 ### 04 对象详情（Detail · 定高 Master-Detail 与纵深检视 · 趋势划分示例）
 
@@ -112,12 +114,15 @@ product-pattern-book/
     ├── page-types.md                           # 工作平台六类页面 + 横切边界态
     ├── module-architecture.md                  # 零构建单一事实源架构规范（PPBModules）
     ├── visual-theming.md                       # 视觉主题与 6 类组件分类换肤规划（待建）
-    ├── list/                                   # 03 集合列表
+    ├── list/                                   # 03 集合列表（观察池 / 当前持仓 / 交易台账）
     │   ├── README.md                           # 集合列表模式总纲（第一性原理、四大呈现原则、积木拆分与边界）
     │   ├── demo.html                           # 集合列表总装（观察池 01～03 联合装配 + 06 AI 副驾）
+    │   ├── portfolio-store.js                  # 持仓与三联台账共享数据存储（派生只读 + 不可变红冲）
     │   ├── 01-view-bar/                        # 预置视图与轻筛选栏（.ls-vb-*）
     │   ├── 02-collection-stage/                # 多视图集合舞台（.ls-cs-*）
-    │   └── 03-quick-drawer/                    # 快速预览抽屉（.ls-qd-*）
+    │   ├── 03-quick-drawer/                    # 快速预览抽屉（.ls-qd-*）
+    │   ├── 04-holdings-view/                   # 当前持仓视图（.pf-hd-* · 派生只读双视角）
+    │   └── 05-ledger-view/                     # 交易台账视图（.pf-lg-* · 三联不可变红冲）
     └── workbench/                              # 01 工作台
         ├── README.md                           # 工作台模式总纲
         ├── demo.html                           # 三层驾驶舱总装（顶层准则 + 中层系统窗口 + 底层 AI Agent）

@@ -532,8 +532,17 @@
         }
         return compute();
       },
-      addManualExit(lotId, sellShares) {
-        const lot = DEMO_HOLDING_LOTS.find((l) => l.lotId === lotId);
+      addManualExit(lotId, sellShares, fallbackLot) {
+        const lot = DEMO_HOLDING_LOTS.find((l) => l.lotId === lotId) || (fallbackLot ? {
+          lotId: fallbackLot.lotId,
+          etfId: fallbackLot.etfId,
+          name: fallbackLot.name,
+          code: fallbackLot.code,
+          totalShares: fallbackLot.shares || fallbackLot.totalShares || 1000,
+          buyPrice: fallbackLot.buyPrice || 1,
+          peakPrice: fallbackLot.peakPrice || fallbackLot.curPrice || 1,
+          refPrice: fallbackLot.curPrice || fallbackLot.refPrice || 1
+        } : null);
         if (!lot) return compute();
         if (state.riskAlerts.some((a) => a.lotId === lotId)) return compute();
         const rawShares = Number(sellShares) || lot.totalShares;

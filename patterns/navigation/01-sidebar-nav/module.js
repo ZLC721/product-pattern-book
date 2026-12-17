@@ -10,6 +10,7 @@
     breakout: '<svg class="sn-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5L6.5 7.5L9.2 9.5L13.5 4"/><path d="M10.5 4h3v3"/></svg>',
     dividend: '<svg class="sn-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5.2v5.6M5.8 7.6h4.4"/></svg>',
     holdings: '<svg class="sn-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3.2" cy="4.2" r="0.8" fill="currentColor"/><path d="M6 4.2h7.5"/><circle cx="3.2" cy="8" r="0.8" fill="currentColor"/><path d="M6 8h7.5"/><circle cx="3.2" cy="11.8" r="0.8" fill="currentColor"/><path d="M6 11.8h7.5"/></svg>',
+    ledger: '<svg class="sn-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="2.2" width="10" height="11.6" rx="1.5"/><path d="M5.6 5.6h4.8M5.6 8.2h4.8M5.6 10.8h3"/></svg>',
     analytics: '<svg class="sn-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12.5h11"/><path d="M3.5 10l3-3.2 2.5 2L13 4.2"/><path d="M10.5 4.2H13v2.5"/></svg>',
     settings: '<svg class="sn-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11"/><circle cx="5.5" cy="4.5" r="1.4" fill="var(--surface)"/><path d="M2.5 8.5h11"/><circle cx="10.5" cy="8.5" r="1.4" fill="var(--surface)"/><path d="M2.5 12.5h11"/><circle cx="6.5" cy="12.5" r="1.4" fill="var(--surface)"/></svg>',
     collapse: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.8"/><path d="M6 2.5v11"/></svg>'
@@ -66,7 +67,8 @@
       ],
       globalSecLabel: { example: "全局资产", abstract: "横向跨业务共用（页内切标签）" },
       globalItems: [
-        { key: "list", icon: "holdings", labelEx: "当前持仓", labelAbs: "跨线集合列表（03）", pattern: "03 集合列表" },
+        { key: "holdings", icon: "holdings", labelEx: "当前持仓", labelAbs: "派生持仓视图（03）", pattern: "03 集合列表" },
+        { key: "ledger", icon: "ledger", labelEx: "交易台账", labelAbs: "不可变流水台账（03）", pattern: "03 集合列表" },
         { key: "analytics", icon: "analytics", labelEx: "策略评估", labelAbs: "跨线分析洞察（02）", pattern: "02 分析洞察" }
       ],
       footerItem: {
