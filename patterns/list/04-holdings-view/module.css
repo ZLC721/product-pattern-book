@@ -143,10 +143,153 @@
   font-weight: 700;
 }
 
-.pf-hd-pos { color: var(--highlight-text); font-weight: 600; }
-.pf-hd-neg { color: #b91c1c; font-weight: 600; }
-.pf-hd-warn { color: var(--warn); font-weight: 600; }
+/* A 股红涨绿跌语义：涨/盈利=红，跌/亏损/回撤=绿（确保覆盖 tfoot 与抽屉 strong 颜色） */
+.pf-hd-pos,
+.pf-hd-table tfoot td.pf-hd-pos,
+.pf-hd-dw-kv strong.pf-hd-pos { color: #dc2626; font-weight: 600; }
+.pf-hd-neg,
+.pf-hd-table tfoot td.pf-hd-neg,
+.pf-hd-dw-kv strong.pf-hd-neg { color: #15803d; font-weight: 600; }
+.pf-hd-dd--deep { color: #15803d; font-weight: 700; }
+.pf-hd-warn,
+.pf-hd-dw-kv strong.pf-hd-warn { color: var(--warn); font-weight: 600; }
 .pf-hd-muted { color: var(--text-muted); }
+
+/* 顶部资产构成堆叠条（联动点击筛选） */
+.pf-hd-comp {
+  padding: 6px 10px 7px;
+  border-top: 1px solid var(--border);
+  background: #fcfcfd;
+  border-radius: 0 0 calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pf-hd-comp-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--gray-100);
+}
+
+.pf-hd-comp-seg {
+  height: 100%;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  min-width: 4px;
+}
+
+.pf-hd-comp-seg:disabled {
+  cursor: default;
+}
+
+.pf-hd-comp-seg:not(:disabled):hover {
+  opacity: 0.85;
+}
+
+.pf-hd-comp-seg.is-dim {
+  opacity: 0.28;
+}
+
+.pf-hd-comp-seg.is-active {
+  box-shadow: inset 0 0 0 1.5px rgba(15, 23, 42, 0.65);
+}
+
+.pf-hd-comp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pf-hd-comp-legs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.pf-hd-comp-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: all 0.12s ease;
+}
+
+.pf-hd-comp-leg:disabled {
+  cursor: default;
+  color: var(--text-muted);
+}
+
+.pf-hd-comp-leg:not(:disabled):hover {
+  background: var(--gray-100);
+  color: var(--text-primary);
+}
+
+.pf-hd-comp-leg.is-dim {
+  opacity: 0.42;
+}
+
+.pf-hd-comp-leg.is-active {
+  background: var(--surface);
+  border-color: var(--gray-900);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.pf-hd-comp-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.pf-hd-comp-pct {
+  color: var(--text-muted);
+}
+
+.pf-hd-comp-hint {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pf-hd-comp-clear {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--gray-900);
+  background: var(--gray-900);
+  color: #ffffff;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
 /* 主持仓表格卡 */
 .pf-hd-card {
@@ -219,6 +362,15 @@
   color: var(--text-primary);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.pf-hd-seg-btn--risk {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.pf-hd-seg-btn--risk[aria-pressed="true"] {
+  color: #dc2626;
 }
 
 .pf-hd-search {
@@ -304,6 +456,32 @@
   text-align: right;
 }
 
+.pf-hd-th-sort {
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.12s ease;
+}
+
+.pf-hd-th-sort:hover {
+  color: var(--text-primary) !important;
+}
+
+.pf-hd-th-sort[data-sort-active="true"] {
+  color: var(--text-primary) !important;
+}
+
+.pf-hd-sort-ic {
+  display: inline-block;
+  margin-left: 3px;
+  font-size: 10px;
+  opacity: 0.45;
+}
+
+.pf-hd-th-sort[data-sort-active="true"] .pf-hd-sort-ic {
+  opacity: 1;
+  color: #2563eb;
+}
+
 .pf-hd-table tbody tr {
   cursor: pointer;
 }
@@ -343,6 +521,21 @@
   margin-left: 4px;
 }
 
+.pf-hd-batch-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 5px;
+  margin-left: 4px;
+  border-radius: 4px;
+  background: var(--gray-100);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
 .pf-hd-badge {
   display: inline-flex;
   align-items: center;
@@ -376,14 +569,17 @@
 }
 
 .pf-hd-track {
+  display: inline-flex;
   width: 36px;
   height: 4px;
   border-radius: 99px;
   background: var(--gray-200);
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .pf-hd-fill {
+  display: block;
   height: 100%;
   border-radius: 99px;
   background: var(--gray-700);
@@ -427,11 +623,43 @@
 .pf-hd-dw-body {
   flex: 1 1 auto;
   overflow: auto;
-  padding: 12px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   font-size: 12px;
+}
+
+/* 抽屉内嵌迷你持仓轨迹图 */
+.pf-hd-spark-box {
+  padding: 7px 9px 5px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pf-hd-spark-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.pf-hd-spark-meta {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-hd-spark-svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
 }
 
 .pf-hd-dw-grid {

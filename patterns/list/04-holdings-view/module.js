@@ -1,8 +1,16 @@
 /* 04 当前持仓视图（Holdings View · 派生只读双视角）· 单一事实源组件
  * 暴露：window.PPBModules.portfolioHoldingsView.mount(container, options)
+ * 特性：
+ * - A 股红涨绿跌语义（红=盈利/上涨，绿=亏损/回撤）
+ * - 顶部资产构成堆叠条（点击联动筛选下方持仓）
+ * - 表头一键排序 + 盈利/亏损/风控预警快筛 + 当前回撤列
+ * - 全盘汇总去策略A化（资产类别 + 归属策略）；策略 A 去多余策略列并合并标的/批次去重
+ * - 右侧详情抽屉内嵌近 60 日迷你持仓轨迹图（含成本线与移动风控止损线）
  */
 (function () {
   window.PPBModules = window.PPBModules || {};
+
+  const SEG_COLORS = ["#3b82f6", "#6366f1", "#0d9488", "#f59e0b", "#ec4899", "#8b5cf6", "#0284c7"];
 
   function escapeHtml(s) {
     return String(s || "")
@@ -10,6 +18,139 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  /* 确定性哈希种子（用于抽屉迷你轨迹图稳定复现，不随重渲染抖动） */
+  function hashSeed(str) {
+    let h = 2166136261;
+    const s = String(str || "x");
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h) % 233280;
+  }
+
+  /* 生成从建仓成本 -> 阶段高点 -> 最新现价的确定性迷你价格轨迹（28 个采样点） */
+  function buildSparkSeries(seedKey, startP, peakP, curP) {
+    const n = 28;
+    const peakIdx = Math.max(8, Math.min(n - 5, 11 + (hashSeed(seedKey) % 10)));
+    let s = (hashSeed(seedKey + "p") * 9301 + 49297) % 233280;
+    const rng = () => {
+      s = (s * 9301 + 49297) % 233280;
+      return s / 233280;
+    };
+    const pts = [];
+    const span = Math.max(0.002, peakP - Math.min(startP, curP));
+    for (let i = 0; i < n; i++) {
+      let base;
+      if (i <= peakIdx) {
+        const t = i / peakIdx;
+        const ease = (1 - Math.cos(t * Math.PI)) / 2;
+        base = startP + (peakP - startP) * ease;
+      } else {
+        const t = (i - peakIdx) / (n - 1 - peakIdx);
+        const ease = (1 - Math.cos(t * Math.PI)) / 2;
+        base = peakP + (curP - peakP) * ease;
+      }
+      const edge = i === 0 || i === peakIdx || i === n - 1 ? 0 : Math.sin((i / (n - 1)) * Math.PI);
+      const jitter = (rng() - 0.5) * 0.24 * span * edge;
+      let val = base + jitter;
+      if (i !== peakIdx && val > peakP) val = peakP - span * 0.02;
+      if (i === 0) val = startP;
+      if (i === peakIdx) val = peakP;
+      if (i === n - 1) val = curP;
+      pts.push(val);
+    }
+    return { pts, peakIdx };
+  }
+
+  /* 抽屉内嵌迷你持仓轨迹图（SVG Sparkline + 成本虚线 + 移动止损线） */
+  function renderDrawerSparkline(opts) {
+    const { seedKey, costPrice, curPrice, peakPrice, riskLine, isParking, fmtPrice } = opts;
+    if (!curPrice || curPrice <= 0) return "";
+    const W = 286;
+    const H = 82;
+    const padL = 8;
+    const padR = 64;
+    const padT = 14;
+    const padB = 12;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const { pts, peakIdx } = buildSparkSeries(seedKey, costPrice || curPrice, peakPrice || curPrice, curPrice);
+    let minV = Math.min.apply(null, pts);
+    let maxV = Math.max.apply(null, pts);
+    if (costPrice) {
+      minV = Math.min(minV, costPrice);
+      maxV = Math.max(maxV, costPrice);
+    }
+    if (!isParking && riskLine) {
+      minV = Math.min(minV, riskLine);
+      maxV = Math.max(maxV, riskLine);
+    }
+    const span = Math.max(0.004, maxV - minV);
+    minV -= span * 0.14;
+    maxV += span * 0.16;
+
+    const xOf = (i) => padL + (i / (pts.length - 1)) * plotW;
+    const yOf = (v) => padT + ((maxV - v) / (maxV - minV)) * plotH;
+
+    const pathD = pts.map((v, i) => (i === 0 ? "M" : "L") + xOf(i).toFixed(1) + "," + yOf(v).toFixed(1)).join(" ");
+    const areaD = pathD + " L" + (padL + plotW).toFixed(1) + "," + (padT + plotH).toFixed(1) + " L" + padL + "," + (padT + plotH).toFixed(1) + " Z";
+    const isGain = curPrice >= (costPrice || curPrice);
+    const strokeCol = isParking ? "#64748b" : isGain ? "#dc2626" : "#15803d";
+    const fillCol = isParking ? "rgba(100,116,139,0.10)" : isGain ? "rgba(220,38,38,0.09)" : "rgba(21,128,61,0.09)";
+
+    const costY = yOf(costPrice);
+    const riskY = !isParking && riskLine ? yOf(riskLine) : null;
+    /* 若成本线与止损线文字靠太近，轻微分开避免重叠 */
+    let costLblY = costY + 3;
+    let riskLblY = riskY !== null ? riskY + 3 : null;
+    if (riskLblY !== null && Math.abs(costLblY - riskLblY) < 11) {
+      if (costLblY <= riskLblY) {
+        costLblY -= 5;
+        riskLblY += 5;
+      } else {
+        riskLblY -= 5;
+        costLblY += 5;
+      }
+    }
+
+    const peakX = xOf(peakIdx);
+    const peakY = yOf(pts[peakIdx]);
+    const endX = xOf(pts.length - 1);
+    const endY = yOf(curPrice);
+    const breached = !isParking && riskLine && curPrice < riskLine;
+
+    return (
+      '<div class="pf-hd-spark-box">' +
+        '<div class="pf-hd-spark-head">' +
+          "<span>建仓以来轨迹（示意）</span>" +
+          '<span class="pf-hd-spark-meta">高 ' + fmtPrice(peakPrice) + " · 现 " + fmtPrice(curPrice) + "</span>" +
+        "</div>" +
+        '<svg class="pf-hd-spark-svg" viewBox="0 0 ' + W + " " + H + '" width="100%" height="' + H + '" role="img" aria-label="持仓迷你走势与风控线">' +
+          '<path d="' + areaD + '" fill="' + fillCol + '" />' +
+          '<line x1="' + padL + '" y1="' + costY.toFixed(1) + '" x2="' + (padL + plotW) + '" y2="' + costY.toFixed(1) + '" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,2.5" />' +
+          '<text x="' + (padL + plotW + 4) + '" y="' + Math.max(10, Math.min(H - 3, costLblY)).toFixed(1) + '" font-size="9.5" fill="#64748b" font-variant-numeric="tabular-nums">成本 ' + fmtPrice(costPrice) + "</text>" +
+          (riskY !== null
+            ? '<line x1="' + padL + '" y1="' + riskY.toFixed(1) + '" x2="' + (padL + plotW) + '" y2="' + riskY.toFixed(1) + '" stroke="' + (breached ? "#dc2626" : "#d97706") + '" stroke-width="1.15" stroke-dasharray="2.5,2" />' +
+              '<text x="' + (padL + plotW + 4) + '" y="' + Math.max(10, Math.min(H - 3, riskLblY)).toFixed(1) + '" font-size="9.5" font-weight="600" fill="' + (breached ? "#dc2626" : "#b45309") + '" font-variant-numeric="tabular-nums">止损 ' + fmtPrice(riskLine) + "</text>"
+            : "") +
+          '<path d="' + pathD + '" fill="none" stroke="' + strokeCol + '" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" />' +
+          '<circle cx="' + peakX.toFixed(1) + '" cy="' + peakY.toFixed(1) + '" r="2.6" fill="#ffffff" stroke="#64748b" stroke-width="1.2" />' +
+          '<circle cx="' + endX.toFixed(1) + '" cy="' + endY.toFixed(1) + '" r="3.4" fill="' + strokeCol + '" stroke-width="1.4" stroke="#ffffff" />' +
+        "</svg>" +
+      "</div>"
+    );
+  }
+
+  /* 提取紧凑批次标签（如 "2026-11-银行" -> "26-11"，避免与标的列重复显示名称） */
+  function shortBatchTag(lot) {
+    if (lot.isParking) return "停泊";
+    const m = String(lot.lotId || "").match(/^(\d{4}-\d{2})/);
+    if (m) return m[1].slice(2);
+    return lot.buyDate ? lot.buyDate.slice(2, 7) : lot.lotId;
   }
 
   function mount(container, options) {
@@ -21,6 +162,10 @@
     let groupBy = opts.groupBy || (scope === "rotation" ? "lots" : "symbol"); // lots | symbol
     let showParking = opts.showParking !== false;
     let query = "";
+    let statusFilter = "all"; // all | profit | loss | risk
+    let compFilter = null; // { id, label, filterKind, filterVal } | null
+    let sortKey = "marketVal"; // marketVal | pnlAmt | pnlPct | drawdownPct | weightPct | distToRiskPct | buyDate
+    let sortDir = "desc"; // asc | desc
     let selectedKey = null;
     let expanded = false;
     let fixedHeight = Boolean(opts.fixedHeight);
@@ -47,6 +192,126 @@
     }
     document.addEventListener("keydown", onDocKeydown);
 
+    function applyCompAndStatusFilter(list) {
+      return list.filter((item) => {
+        if (compFilter) {
+          if (compFilter.filterKind === "parking") {
+            if (!item.isParking) return false;
+          } else if (compFilter.filterKind === "track") {
+            if (item.isParking || item.track !== compFilter.filterVal) return false;
+          } else if (compFilter.filterKind === "strategy") {
+            if (item.isParking || item.strategyLabel.indexOf(compFilter.filterVal) === -1) return false;
+          }
+        }
+        if (statusFilter === "profit") return !item.isParking && item.pnlAmt > 0;
+        if (statusFilter === "loss") return !item.isParking && item.pnlAmt < 0;
+        if (statusFilter === "risk") return !item.isParking && (item.nearRisk || item.breachedRisk);
+        return true;
+      });
+    }
+
+    function sortItems(list) {
+      const copy = list.slice();
+      const mult = sortDir === "asc" ? 1 : -1;
+      copy.sort((a, b) => {
+        /* 非停泊筛选下，现金停泊始终置底，不干扰进攻持仓排序 */
+        if (!compFilter || compFilter.filterKind !== "parking") {
+          if (a.isParking !== b.isParking) return a.isParking ? 1 : -1;
+        }
+        if (sortKey === "buyDate") {
+          return String(a.buyDate || "").localeCompare(String(b.buyDate || "")) * mult;
+        }
+        const getVal = (x) => {
+          if (sortKey === "drawdownPct") return x.drawdownPct === null || x.drawdownPct === undefined ? 999 : x.drawdownPct;
+          if (sortKey === "distToRiskPct") return x.distToRiskPct === null || x.distToRiskPct === undefined ? 999 : x.distToRiskPct;
+          return Number(x[sortKey] || 0);
+        };
+        const va = getVal(a);
+        const vb = getVal(b);
+        if (va === vb) return b.marketVal - a.marketVal;
+        return (va - vb) * mult;
+      });
+      return copy;
+    }
+
+    function thSort(key, label, isNum) {
+      const active = sortKey === key;
+      const arrow = active ? (sortDir === "asc" ? "↑" : "↓") : "⇅";
+      return (
+        '<th class="' + (isNum ? "pf-hd-num " : "") + 'pf-hd-th-sort" data-sort-key="' + key + '" data-sort-active="' + (active ? "true" : "false") + '" title="点击按「' + label + '」排序">' +
+          "<span>" + label + '</span><span class="pf-hd-sort-ic">' + arrow + "</span>" +
+        "</th>"
+      );
+    }
+
+    function renderDrawdownCell(dd, peakPrice, isParking) {
+      if (isParking || dd === null || dd === undefined) {
+        return '<span class="pf-hd-muted">—</span>';
+      }
+      const pctTxt = dd < -0.0005 ? ("−" + (Math.abs(dd) * 100).toFixed(1) + "%") : "0.0%";
+      const cls = dd <= -0.08 ? "pf-hd-dd--deep" : dd < -0.005 ? "pf-hd-neg" : "pf-hd-muted";
+      return '<span class="' + cls + '" title="较阶段高点 ' + fmtPrice(peakPrice) + ' 回撤">' + pctTxt + "</span>";
+    }
+
+    function renderCompositionBar(comp, hideNums) {
+      if (hideNums || !comp || !comp.segments || !comp.segments.length) return "";
+      let colorIdx = 0;
+      const segsWithColor = comp.segments.map((s) => {
+        let col;
+        if (s.kind === "cash") col = "#cbd5e1";
+        else if (s.kind === "parking") col = "#94a3b8";
+        else {
+          col = SEG_COLORS[colorIdx % SEG_COLORS.length];
+          colorIdx += 1;
+        }
+        return Object.assign({}, s, { color: col });
+      });
+
+      const barHtml = segsWithColor
+        .map((s) => {
+          const clickable = s.kind !== "cash";
+          const isSel = compFilter && compFilter.id === s.id;
+          const isDim = compFilter && !isSel;
+          const pctStr = (s.pct * 100).toFixed(1) + "%";
+          return (
+            '<button type="button" class="pf-hd-comp-seg' + (isSel ? " is-active" : "") + (isDim ? " is-dim" : "") + '" ' +
+              (clickable ? ('data-comp-id="' + escapeHtml(s.id) + '"') : "disabled") +
+              ' style="width:' + Math.max(1.2, s.pct * 100).toFixed(2) + "%;background:" + s.color + ';" ' +
+              'title="' + escapeHtml(s.label + " · ¥" + fmtMoney(s.amount) + " (" + pctStr + ")" + (clickable ? " · 点击筛选" : "")) + '">' +
+            "</button>"
+          );
+        })
+        .join("");
+
+      const legHtml = segsWithColor
+        .map((s) => {
+          const clickable = s.kind !== "cash";
+          const isSel = compFilter && compFilter.id === s.id;
+          const isDim = compFilter && !isSel;
+          return (
+            '<button type="button" class="pf-hd-comp-leg' + (isSel ? " is-active" : "") + (isDim ? " is-dim" : "") + '" ' +
+              (clickable ? ('data-comp-id="' + escapeHtml(s.id) + '"') : "disabled") + ">" +
+              '<span class="pf-hd-comp-dot" style="background:' + s.color + ';"></span>' +
+              "<span>" + escapeHtml(s.label) + "</span>" +
+              '<span class="pf-hd-comp-pct">' + (s.pct * 100).toFixed(0) + "%</span>" +
+            "</button>"
+          );
+        })
+        .join("");
+
+      return (
+        '<div class="pf-hd-comp">' +
+          '<div class="pf-hd-comp-bar" role="group" aria-label="资产构成占比条">' + barHtml + "</div>" +
+          '<div class="pf-hd-comp-row">' +
+            '<div class="pf-hd-comp-legs">' + legHtml + "</div>" +
+            (compFilter
+              ? '<button type="button" class="pf-hd-comp-clear" data-role="clear-comp">筛选：' + escapeHtml(compFilter.label) + " ×</button>"
+              : '<span class="pf-hd-comp-hint">点色块联动筛持仓</span>') +
+          "</div>" +
+        "</div>"
+      );
+    }
+
     function renderDrawer(lotsList, symList, activeGroupBy) {
       if (!selectedKey || mode === "empty") return "";
       let item = null;
@@ -62,28 +327,44 @@
         const riskTxt = item.isParking
           ? "现金停泊资产（不设风控止损线）"
           : item.riskLine
-            ? (fmtPrice(item.riskLine) + "（余 " + (item.distToRiskPct * 100).toFixed(1) + "%）")
+            ? (item.breachedRisk
+                ? (fmtPrice(item.riskLine) + "（已触线 −" + (Math.abs(item.distToRiskPct) * 100).toFixed(1) + "%）")
+                : (fmtPrice(item.riskLine) + "（余 " + (item.distToRiskPct * 100).toFixed(1) + "%）"))
             : "长期持有（无移动止损线）";
+        const ddTxt = item.drawdownPct !== null && item.drawdownPct !== undefined
+          ? ("−" + (Math.abs(item.drawdownPct) * 100).toFixed(1) + "%")
+          : "—";
+        const sparkHtml = renderDrawerSparkline({
+          seedKey: item.lotId,
+          costPrice: item.buyPrice,
+          curPrice: item.curPrice,
+          peakPrice: item.peakPrice,
+          riskLine: item.riskLine,
+          isParking: item.isParking,
+          fmtPrice
+        });
 
         return (
           '<aside class="pf-hd-drawer" aria-label="持仓批次详情">' +
             '<div class="pf-hd-dw-head">' +
-              '<div><span class="pf-hd-dw-title">' + escapeHtml(item.lotId) + '</span>' +
+              '<div><span class="pf-hd-dw-title">' + escapeHtml(item.name) + ' <span class="pf-hd-batch-pill">' + escapeHtml(shortBatchTag(item)) + "</span></span>" +
                 (item.isParking ? '<span class="pf-hd-badge pf-hd-badge--park">现金停泊</span>' : "") +
               "</div>" +
               '<button type="button" class="pf-hd-btn" data-role="close-drawer">✕</button>' +
             "</div>" +
             '<div class="pf-hd-dw-body">' +
+              sparkHtml +
               '<div class="pf-hd-dw-grid">' +
-                '<div class="pf-hd-dw-kv"><span>所属策略 / 赛道</span><strong>' + escapeHtml(item.strategyLabel + " · " + item.track) + "</strong></div>" +
+                '<div class="pf-hd-dw-kv"><span>批次号 / 赛道</span><strong>' + escapeHtml(item.lotId + " · " + item.track) + "</strong></div>" +
                 '<div class="pf-hd-dw-kv"><span>建仓日期</span><strong>' + escapeHtml(item.buyDate) + "</strong></div>" +
                 '<div class="pf-hd-dw-kv"><span>持仓股数</span><strong>' + item.shares.toLocaleString("zh-CN") + " 股</strong></div>" +
                 '<div class="pf-hd-dw-kv"><span>当前市值</span><strong>¥' + fmtMoney(item.marketVal) + "</strong></div>" +
-                '<div class="pf-hd-dw-kv"><span>建仓成本 / 现价</span><strong>' + fmtPrice(item.buyPrice) + " / " + fmtPrice(item.curPrice) + "</strong></div>" +
+                '<div class="pf-hd-dw-kv"><span>成本 / 现价</span><strong>' + fmtPrice(item.buyPrice) + " / " + fmtPrice(item.curPrice) + "</strong></div>" +
                 '<div class="pf-hd-dw-kv"><span>浮动盈亏</span><strong class="' + pnlCls + '">¥' + fmtSigned(item.pnlAmt) + " (" + fmtPct(item.pnlPct, 1) + ")</strong></div>" +
+                '<div class="pf-hd-dw-kv"><span>阶段高点 / 回撤</span><strong>' + fmtPrice(item.peakPrice) + " · " + ddTxt + "</strong></div>" +
+                '<div class="pf-hd-dw-kv"><span>移动风控线</span><strong>' + riskTxt + "</strong></div>" +
               "</div>" +
-              '<div class="pf-hd-dw-kv"><span>阶段高点 / 移动风控线</span><strong>' + fmtPrice(item.peakPrice) + " · " + riskTxt + "</strong></div>" +
-              '<div class="pf-hd-dw-note">派生只读原则：持仓由成交台账自动派生，严禁在此手动改股数或删除。如需卖出/减仓，请前往「05 决策工作」走标准退出与手续费回写流程。</div>' +
+              '<div class="pf-hd-dw-note">派生只读原则：持仓由成交台账自动派生，如需卖出/减仓请前往「05 月度决策」走标准退出与手续费回写流程。</div>' +
             "</div>" +
             '<div class="pf-hd-dw-foot">' +
               '<button type="button" class="pf-hd-btn" data-dw-ledger="' + escapeHtml(item.name) + '">看流水 ↗</button>' +
@@ -98,6 +379,18 @@
 
       /* 按标的汇总抽屉 */
       const pnlCls = item.pnlAmt >= 0 ? "pf-hd-pos" : "pf-hd-neg";
+      const ddTxt = item.drawdownPct !== null && item.drawdownPct !== undefined
+        ? ("−" + (Math.abs(item.drawdownPct) * 100).toFixed(1) + "%")
+        : "—";
+      const sparkHtml = renderDrawerSparkline({
+        seedKey: item.code,
+        costPrice: item.avgCost,
+        curPrice: item.curPrice,
+        peakPrice: item.peakPrice,
+        riskLine: item.riskLine,
+        isParking: item.isParking,
+        fmtPrice
+      });
       const subLotsHtml = item.lots
         .map((l) => {
           const c = l.pnlAmt >= 0 ? "pf-hd-pos" : "pf-hd-neg";
@@ -119,14 +412,19 @@
             '<button type="button" class="pf-hd-btn" data-role="close-drawer">✕</button>' +
           "</div>" +
           '<div class="pf-hd-dw-body">' +
+            sparkHtml +
             '<div class="pf-hd-dw-grid">' +
-              '<div class="pf-hd-dw-kv"><span>持仓总股数</span><strong>' + item.shares.toLocaleString("zh-CN") + " 股（" + item.lotCount + " 批）</strong></div>" +
+              '<div class="pf-hd-dw-kv"><span>资产类别 / 策略</span><strong>' + escapeHtml(item.assetType + " · " + item.strategyLabel) + "</strong></div>" +
               '<div class="pf-hd-dw-kv"><span>占总资产比例</span><strong>' + (item.weightPct * 100).toFixed(1) + "%</strong></div>" +
               '<div class="pf-hd-dw-kv"><span>加权均价 / 现价</span><strong>' + fmtPrice(item.avgCost) + " / " + fmtPrice(item.curPrice) + "</strong></div>" +
               '<div class="pf-hd-dw-kv"><span>合计浮盈亏</span><strong class="' + pnlCls + '">¥' + fmtSigned(item.pnlAmt) + " (" + fmtPct(item.pnlPct, 1) + ")</strong></div>" +
+              '<div class="pf-hd-dw-kv"><span>持仓总股数</span><strong>' + item.shares.toLocaleString("zh-CN") + " 股</strong></div>" +
+              '<div class="pf-hd-dw-kv"><span>高点 / 当前回撤</span><strong>' + fmtPrice(item.peakPrice) + " · " + ddTxt + "</strong></div>" +
             "</div>" +
-            '<div class="pf-hd-dw-lots"><span style="font-size:11px;color:var(--text-muted);font-weight:600;">包含独立持仓批次</span>' + subLotsHtml + "</div>" +
-            '<div class="pf-hd-dw-note">派生只读原则：汇总持仓由底层批次自动聚合，所有增减仓均需在执行页或成交台账留痕。</div>' +
+            (item.lots.length > 0
+              ? '<div class="pf-hd-dw-lots"><span style="font-size:11px;color:var(--text-muted);font-weight:600;">底层持仓批次（' + item.lotCount + " 批）</span>" + subLotsHtml + "</div>"
+              : "") +
+            '<div class="pf-hd-dw-note">派生只读原则：汇总持仓由底层成交记录自动聚合，增减仓均在执行页或成交台账留痕。</div>' +
           "</div>" +
           '<div class="pf-hd-dw-foot">' +
             '<button type="button" class="pf-hd-btn" data-dw-ledger="' + escapeHtml(item.name) + '">看流水 ↗</button>' +
@@ -136,9 +434,10 @@
       );
     }
 
-    function renderLotsTable(list, isAbs) {
+    /* 策略 A · 按独立批次（风控视角）：去掉多余「策略」列，合并「标的/批次」去重，新增「当前回撤」列 */
+    function renderLotsTable(list, isAbs, hasFilter) {
       if (!list.length) {
-        return '<div class="pf-hd-empty"><strong>当前筛选下暂无在途持仓</strong><span>可切换其他策略视图、开启「含现金停泊」或清空搜索条件</span></div>';
+        return '<div class="pf-hd-empty"><strong>当前筛选下暂无在途持仓</strong><span>可清空顶部色块筛选、状态快筛或搜索条件</span></div>';
       }
       const totMv = list.reduce((s, l) => s + l.marketVal, 0);
       const totPnl = list.reduce((s, l) => s + l.pnlAmt, 0);
@@ -152,10 +451,11 @@
             if (l.breachedRisk) {
               riskCell = '<span class="pf-hd-badge pf-hd-badge--risk">已触线 ' + (l.distToRiskPct * 100).toFixed(1) + "%</span>";
             } else {
-              const usedPct = Math.max(0, Math.min(100, (1 - l.distToRiskPct / 0.10) * 100));
+              const span = l.riskSpanPct || 0.10;
+              const usedPct = Math.max(0, Math.min(100, (1 - l.distToRiskPct / span) * 100));
               const fillCls = l.nearRisk ? "pf-hd-fill--warn" : "";
               riskCell =
-                '<span class="pf-hd-bar-cell">' +
+                '<span class="pf-hd-bar-cell" title="移动止损线 ' + fmtPrice(l.riskLine) + '">' +
                   '<span class="pf-hd-track"><span class="pf-hd-fill ' + fillCls + '" style="width:' + usedPct.toFixed(0) + '%;"></span></span>' +
                   '<span class="' + (l.nearRisk ? "pf-hd-warn" : "") + '">余 ' + (l.distToRiskPct * 100).toFixed(1) + "%</span>" +
                 "</span>";
@@ -163,15 +463,19 @@
           }
           return (
             '<tr data-row-key="' + escapeHtml(l.lotId) + '" data-selected="' + (selectedKey === l.lotId ? "true" : "false") + '" data-parking="' + (l.isParking ? "true" : "false") + '">' +
-              "<td><strong>" + escapeHtml(l.lotId) + "</strong></td>" +
-              "<td>" + escapeHtml(l.strategyLabel) + "</td>" +
-              '<td><span class="pf-hd-name">' + escapeHtml(l.name) + '</span><span class="pf-hd-code">' + escapeHtml(l.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
-                (l.isParking ? '<span class="pf-hd-badge pf-hd-badge--park">停泊</span>' : "") + "</td>" +
+              '<td>' +
+                '<span class="pf-hd-name">' + escapeHtml(l.name) + "</span>" +
+                '<span class="pf-hd-code">' + escapeHtml(l.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
+                (l.isParking
+                  ? '<span class="pf-hd-badge pf-hd-badge--park">停泊</span>'
+                  : '<span class="pf-hd-batch-pill" title="批次号 ' + escapeHtml(l.lotId) + '">' + escapeHtml(shortBatchTag(l)) + "</span>") +
+              "</td>" +
+              "<td>" + escapeHtml(l.track) + "</td>" +
               "<td>" + escapeHtml(l.buyDate) + "</td>" +
               '<td class="pf-hd-num">' + l.shares.toLocaleString("zh-CN") + "</td>" +
               '<td class="pf-hd-num">' + fmtPrice(l.buyPrice) + "</td>" +
               '<td class="pf-hd-num">' + fmtPrice(l.curPrice) + "</td>" +
-              '<td class="pf-hd-num">' + (l.isParking ? "—" : fmtPrice(l.peakPrice)) + "</td>" +
+              '<td class="pf-hd-num">' + renderDrawdownCell(l.drawdownPct, l.peakPrice, l.isParking) + "</td>" +
               '<td class="pf-hd-num">' + riskCell + "</td>" +
               '<td class="pf-hd-num ' + pnlCls + '">' + fmtSigned(l.pnlAmt) + " (" + fmtPct(l.pnlPct, 1) + ")</td>" +
               '<td class="pf-hd-num"><strong>¥' + fmtMoney(l.marketVal) + "</strong></td>" +
@@ -183,21 +487,20 @@
       return (
         '<table class="pf-hd-table">' +
           "<thead><tr>" +
-            "<th>" + (isAbs ? "执行批次" : "批次号") + "</th>" +
-            "<th>" + (isAbs ? "业务线" : "策略") + "</th>" +
-            "<th>标的</th>" +
-            "<th>建仓日</th>" +
-            '<th class="pf-hd-num">持仓股数</th>' +
+            "<th>" + (isAbs ? "标的 / 批次" : "标的 / 批次") + "</th>" +
+            "<th>赛道</th>" +
+            thSort("buyDate", "建仓日", false) +
+            '<th class="pf-hd-num">股数</th>' +
             '<th class="pf-hd-num">成本价</th>' +
             '<th class="pf-hd-num">现价</th>' +
-            '<th class="pf-hd-num">阶段高点</th>' +
-            '<th class="pf-hd-num">距风控余量</th>' +
-            '<th class="pf-hd-num">浮动盈亏</th>' +
-            '<th class="pf-hd-num">当前市值</th>' +
+            thSort("drawdownPct", "当前回撤", true) +
+            thSort("distToRiskPct", "距风控余量", true) +
+            thSort("pnlAmt", "浮动盈亏", true) +
+            thSort("marketVal", "当前市值", true) +
           "</tr></thead>" +
           "<tbody>" + rowsHtml + "</tbody>" +
           "<tfoot><tr>" +
-            '<td colspan="9">合计（' + list.length + " 个独立批次 · 点击任意行查看只读详情抽屉）</td>" +
+            '<td colspan="8">' + (hasFilter ? "当前筛选合计" : "合计") + "（" + list.length + " 个独立批次 · 点击任意行查看走势与详情抽屉）</td>" +
             '<td class="pf-hd-num ' + (totPnl >= 0 ? "pf-hd-pos" : "pf-hd-neg") + '">¥' + fmtSigned(totPnl) + "</td>" +
             '<td class="pf-hd-num">¥' + fmtMoney(totMv) + "</td>" +
           "</tr></tfoot>" +
@@ -205,30 +508,44 @@
       );
     }
 
-    function renderSymbolTable(list, isAbs) {
+    /* 按标的汇总（仓位视角）：全盘汇总用通用「资产类别 + 归属策略」且去掉策略A专属批次数列；单策略内去掉冗余归属策略列改显赛道 */
+    function renderSymbolTable(list, isAbs, hasFilter) {
       if (!list.length) {
-        return '<div class="pf-hd-empty"><strong>当前筛选下暂无在途持仓</strong><span>可切换其他策略视图、开启「含现金停泊」或清空搜索条件</span></div>';
+        return '<div class="pf-hd-empty"><strong>当前筛选下暂无在途持仓</strong><span>可清空顶部色块筛选、状态快筛或搜索条件</span></div>';
       }
+      const isAllScope = scope === "all";
       const totMv = list.reduce((s, x) => s + x.marketVal, 0);
       const totPnl = list.reduce((s, x) => s + x.pnlAmt, 0);
       const totW = list.reduce((s, x) => s + x.weightPct, 0);
+      const maxWeight = Math.max(0.32, Math.max.apply(null, list.map((x) => x.weightPct || 0)));
 
       const rowsHtml = list
         .map((x) => {
           const pnlCls = x.pnlAmt >= 0 ? "pf-hd-pos" : "pf-hd-neg";
+          const barW = Math.max(3, Math.min(100, (x.weightPct / maxWeight) * 100));
+          const multiLotPill = !x.isParking && x.lotCount > 1
+            ? '<span class="pf-hd-batch-pill" title="包含 ' + x.lotCount + ' 个独立批次">' + x.lotCount + "批</span>"
+            : "";
+          const catCells = isAllScope
+            ? "<td>" + escapeHtml(x.assetType) + "</td><td>" + escapeHtml(x.strategyLabel) + "</td>"
+            : "<td>" + escapeHtml(x.track) + "</td>";
+
           return (
             '<tr data-row-key="' + escapeHtml(x.key) + '" data-selected="' + (selectedKey === x.key ? "true" : "false") + '" data-parking="' + (x.isParking ? "true" : "false") + '">' +
-              '<td><span class="pf-hd-name">' + escapeHtml(x.name) + '</span><span class="pf-hd-code">' + escapeHtml(x.code) + "</span>" +
-                (x.isParking ? '<span class="pf-hd-badge pf-hd-badge--park">现金停泊</span>' : "") + "</td>" +
-              "<td>" + escapeHtml(x.track) + "</td>" +
-              "<td>" + escapeHtml(x.strategyLabel) + "</td>" +
-              '<td class="pf-hd-num">' + x.lotCount + " 批</td>" +
+              '<td>' +
+                '<span class="pf-hd-name">' + escapeHtml(x.name) + "</span>" +
+                '<span class="pf-hd-code">' + escapeHtml(x.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
+                multiLotPill +
+                (x.isParking ? '<span class="pf-hd-badge pf-hd-badge--park">现金停泊</span>' : "") +
+              "</td>" +
+              catCells +
               '<td class="pf-hd-num">' + x.shares.toLocaleString("zh-CN") + "</td>" +
               '<td class="pf-hd-num">' + fmtPrice(x.avgCost) + "</td>" +
               '<td class="pf-hd-num">' + fmtPrice(x.curPrice) + "</td>" +
+              '<td class="pf-hd-num">' + renderDrawdownCell(x.drawdownPct, x.peakPrice, x.isParking) + "</td>" +
               '<td class="pf-hd-num">' +
                 '<span class="pf-hd-bar-cell">' +
-                  '<span class="pf-hd-track"><span class="pf-hd-fill" style="width:' + Math.min(100, x.weightPct * 240).toFixed(0) + '%;"></span></span>' +
+                  '<span class="pf-hd-track"><span class="pf-hd-fill" style="width:' + barW.toFixed(0) + '%;"></span></span>' +
                   "<span>" + (x.weightPct * 100).toFixed(1) + "%</span>" +
                 "</span>" +
               "</td>" +
@@ -239,23 +556,25 @@
         })
         .join("");
 
+      const footSpan = isAllScope ? 7 : 6;
       return (
         '<table class="pf-hd-table">' +
           "<thead><tr>" +
             "<th>标的</th>" +
-            "<th>分组</th>" +
-            "<th>" + (isAbs ? "归属业务线" : "归属策略") + "</th>" +
-            '<th class="pf-hd-num">批次数</th>' +
+            (isAllScope
+              ? "<th>资产类别</th><th>" + (isAbs ? "归属业务线" : "归属策略") + "</th>"
+              : "<th>赛道</th>") +
             '<th class="pf-hd-num">总股数</th>' +
             '<th class="pf-hd-num">加权均价</th>' +
             '<th class="pf-hd-num">现价</th>' +
-            '<th class="pf-hd-num">占总资产</th>' +
-            '<th class="pf-hd-num">合计浮盈亏</th>' +
-            '<th class="pf-hd-num">当前市值</th>' +
+            thSort("drawdownPct", "当前回撤", true) +
+            thSort("weightPct", "占总资产", true) +
+            thSort("pnlAmt", "合计浮盈亏", true) +
+            thSort("marketVal", "当前市值", true) +
           "</tr></thead>" +
           "<tbody>" + rowsHtml + "</tbody>" +
           "<tfoot><tr>" +
-            '<td colspan="7">合计（' + list.length + " 只标的 · 含停泊与现金占比见顶部总览条）</td>" +
+            '<td colspan="' + footSpan + '">' + (hasFilter ? "当前筛选合计" : "合计") + "（" + list.length + " 只标的 · 含停泊与现金占比见顶部总览条）</td>" +
             '<td class="pf-hd-num">' + (totW * 100).toFixed(1) + "%</td>" +
             '<td class="pf-hd-num ' + (totPnl >= 0 ? "pf-hd-pos" : "pf-hd-neg") + '">¥' + fmtSigned(totPnl) + "</td>" +
             '<td class="pf-hd-num">¥' + fmtMoney(totMv) + "</td>" +
@@ -280,8 +599,25 @@
       const effectiveGroupBy = canToggleLots ? groupBy : "symbol";
 
       const sum = store.getSummary(scope);
-      const lotsList = (isEmpty || isPlanned) ? [] : store.getHoldingsByLot(scope, { query, showParking });
-      const symList = (isEmpty || isPlanned) ? [] : store.getHoldingsBySymbol(scope, { query, showParking });
+      const comp = store.getComposition ? store.getComposition(scope) : { segments: [] };
+      const rawLots = (isEmpty || isPlanned) ? [] : store.getHoldingsByLot(scope, { query, showParking });
+      const rawSyms = (isEmpty || isPlanned) ? [] : store.getHoldingsBySymbol(scope, { query, showParking });
+
+      const baseActive = effectiveGroupBy === "lots" ? rawLots : rawSyms;
+      const riskCount = baseActive.filter((x) => !x.isParking && (x.nearRisk || x.breachedRisk)).length;
+
+      const lotsList = sortItems(applyCompAndStatusFilter(rawLots));
+      const symList = sortItems(applyCompAndStatusFilter(rawSyms));
+
+      /* 若当前筛选隐藏了已展开抽屉的行，自动关闭抽屉防止信息错位 */
+      if (selectedKey) {
+        const curVisible = effectiveGroupBy === "lots"
+          ? lotsList.some((x) => x.lotId === selectedKey)
+          : symList.some((x) => x.key === selectedKey);
+        if (!curVisible) selectedKey = null;
+      }
+
+      const hasFilter = Boolean(compFilter || statusFilter !== "all" || query.trim());
 
       const scopeTabsHtml = store.STRATEGIES
         .map((st) =>
@@ -303,26 +639,33 @@
         : isEmpty
           ? '<div class="pf-hd-empty"><strong>尚无在途持仓数据</strong><span>在「05 决策工作」确认首笔买入或于「交易台账」补录历史成交后，此处自动派生实时持仓</span></div>'
           : effectiveGroupBy === "lots"
-            ? renderLotsTable(lotsList, isAbs)
-            : renderSymbolTable(symList, isAbs);
+            ? renderLotsTable(lotsList, isAbs, hasFilter)
+            : renderSymbolTable(symList, isAbs, hasFilter);
+
+      const statusFiltersHtml = (!isPlanned && !isEmpty)
+        ? '<div class="pf-hd-seg" role="group" aria-label="盈亏与风控快筛">' +
+            '<button type="button" class="pf-hd-seg-btn" data-status="all" aria-pressed="' + (statusFilter === "all") + '">全部</button>' +
+            '<button type="button" class="pf-hd-seg-btn" data-status="profit" aria-pressed="' + (statusFilter === "profit") + '">盈利</button>' +
+            '<button type="button" class="pf-hd-seg-btn" data-status="loss" aria-pressed="' + (statusFilter === "loss") + '">亏损</button>' +
+            '<button type="button" class="pf-hd-seg-btn' + (riskCount > 0 ? " pf-hd-seg-btn--risk" : "") + '" data-status="risk" aria-pressed="' + (statusFilter === "risk") + '">预警' + (riskCount > 0 ? " " + riskCount : "") + "</button>" +
+          "</div>"
+        : "";
 
       const leftBarHtml = isPlanned
         ? '<div class="pf-hd-view-cue">策略规划留白态 <span>待设计完成后挂载专属口径与出口</span></div>'
-        : canToggleLots
-          ? '<div class="pf-hd-seg" role="group" aria-label="持仓聚合粒度">' +
-              '<button type="button" class="pf-hd-seg-btn" data-group="lots" aria-pressed="' + (effectiveGroupBy === "lots") + '">按独立批次（风控视角）</button>' +
-              '<button type="button" class="pf-hd-seg-btn" data-group="symbol" aria-pressed="' + (effectiveGroupBy === "symbol") + '">按标的汇总（仓位视角）</button>' +
-            "</div>"
-          : '<div class="pf-hd-view-cue">按标的汇总（仓位视角） <span>仅支持独立批次风控的策略开放双粒度切换</span></div>';
+        : (canToggleLots
+            ? '<div class="pf-hd-seg" role="group" aria-label="持仓聚合粒度">' +
+                '<button type="button" class="pf-hd-seg-btn" data-group="lots" aria-pressed="' + (effectiveGroupBy === "lots") + '">按独立批次</button>' +
+                '<button type="button" class="pf-hd-seg-btn" data-group="symbol" aria-pressed="' + (effectiveGroupBy === "symbol") + '">按标的汇总</button>' +
+              "</div>"
+            : '<div class="pf-hd-view-cue">按标的汇总</div>') +
+          statusFiltersHtml;
 
       container.innerHTML =
         '<div class="pf-hd' + (fixedHeight ? " pf-hd--fixed" : "") + '" data-stale="' + (isStale ? "true" : "false") + '">' +
           '<div class="pf-hd-top">' +
             '<div class="pf-hd-scope-row">' +
               '<div class="pf-hd-tabs" role="tablist">' + scopeTabsHtml + "</div>" +
-              '<div style="display:flex;align-items:center;gap:6px;">' +
-                '<button type="button" class="pf-hd-btn" data-role="goto-ledger">查看交易台账 ↗</button>' +
-              "</div>" +
             "</div>" +
             '<div class="pf-hd-kpis">' +
               '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">总资产</span><span class="pf-hd-kpi-v pf-hd-kpi-v--strong">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalAssets))) + "</span></div>" +
@@ -331,6 +674,7 @@
               '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">浮动盈亏</span><span class="pf-hd-kpi-v ' + (hideNums ? "" : pnlCls) + '">' + (hideNums ? "—" : ("¥" + fmtSigned(sum.unrealizedPnl) + " (" + fmtPct(sum.unrealizedPct, 1) + ")")) + "</span></div>" +
               '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">累计分红</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalDividends))) + "</span></div>" +
             "</div>" +
+            renderCompositionBar(comp, hideNums) +
           "</div>" +
 
           '<div class="pf-hd-card' + (expanded ? " is-expanded" : "") + '">' +
@@ -338,9 +682,9 @@
               '<div class="pf-hd-bar-left">' + leftBarHtml + "</div>" +
               '<div class="pf-hd-bar-right">' +
                 (!isPlanned
-                  ? '<input type="search" class="pf-hd-search" data-role="search" placeholder="搜标的 / 代码 / 批次…" value="' + escapeHtml(query) + '" />' +
+                  ? '<input type="search" class="pf-hd-search" data-role="search" placeholder="搜标的 / 代码…" value="' + escapeHtml(query) + '" />' +
                     '<button type="button" class="pf-hd-btn" data-role="toggle-parking" aria-pressed="' + (showParking ? "true" : "false") + '" title="显示或隐藏现金停泊类债券">' +
-                      (showParking ? "✓ 含现金停泊 (" + sum.parkingCount + ")" : "已隐藏现金停泊") +
+                      (showParking ? "✓ 含停泊(" + sum.parkingCount + ")" : "不含停泊") +
                     "</button>"
                   : "") +
                 (fixedHeight
@@ -364,6 +708,10 @@
           const next = b.getAttribute("data-scope");
           scope = next;
           groupBy = next === "rotation" ? "lots" : "symbol";
+          compFilter = null;
+          statusFilter = "all";
+          sortKey = "marketVal";
+          sortDir = "desc";
           selectedKey = null;
           render(false);
           if (opts.onScopeChange) opts.onScopeChange(scope);
@@ -373,7 +721,49 @@
       container.querySelectorAll("[data-group]").forEach((b) => {
         b.addEventListener("click", () => {
           groupBy = b.getAttribute("data-group");
+          sortKey = "marketVal";
+          sortDir = "desc";
           selectedKey = null;
+          render(false);
+        });
+      });
+
+      container.querySelectorAll("[data-status]").forEach((b) => {
+        b.addEventListener("click", () => {
+          statusFilter = b.getAttribute("data-status");
+          render(false);
+        });
+      });
+
+      container.querySelectorAll("[data-comp-id]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const cid = b.getAttribute("data-comp-id");
+          if (compFilter && compFilter.id === cid) {
+            compFilter = null;
+          } else {
+            const seg = (comp.segments || []).find((s) => s.id === cid);
+            if (seg) {
+              compFilter = seg;
+              if (seg.filterKind === "parking" && !showParking) showParking = true;
+            }
+          }
+          render(false);
+        });
+      });
+
+      const clearCompBtn = container.querySelector('[data-role="clear-comp"]');
+      if (clearCompBtn) clearCompBtn.addEventListener("click", () => { compFilter = null; render(false); });
+
+      container.querySelectorAll("[data-sort-key]").forEach((th) => {
+        th.addEventListener("click", () => {
+          const k = th.getAttribute("data-sort-key");
+          if (sortKey === k) {
+            sortDir = sortDir === "desc" ? "asc" : "desc";
+          } else {
+            sortKey = k;
+            /* 回撤、风控余量默认升序（最危险/回撤最深排最前），其余默认降序 */
+            sortDir = (k === "drawdownPct" || k === "distToRiskPct") ? "asc" : "desc";
+          }
           render(false);
         });
       });
@@ -393,16 +783,29 @@
       }
 
       const parkBtn = container.querySelector('[data-role="toggle-parking"]');
-      if (parkBtn) parkBtn.addEventListener("click", () => { showParking = !showParking; selectedKey = null; render(false); });
+      if (parkBtn) {
+        parkBtn.addEventListener("click", () => {
+          showParking = !showParking;
+          if (!showParking && compFilter && compFilter.filterKind === "parking") compFilter = null;
+          selectedKey = null;
+          render(false);
+        });
+      }
 
       const expBtn = container.querySelector('[data-role="toggle-expand"]');
       if (expBtn) expBtn.addEventListener("click", () => { expanded = !expanded; render(true); });
 
-      const toLedger = container.querySelector('[data-role="goto-ledger"]');
-      if (toLedger) toLedger.addEventListener("click", () => { if (opts.onOpenLedger) opts.onOpenLedger("", scope); });
-
       const toRot = container.querySelector('[data-role="goto-rot"]');
-      if (toRot) toRot.addEventListener("click", () => { scope = "rotation"; groupBy = "lots"; selectedKey = null; render(false); });
+      if (toRot) {
+        toRot.addEventListener("click", () => {
+          scope = "rotation";
+          groupBy = "lots";
+          compFilter = null;
+          statusFilter = "all";
+          selectedKey = null;
+          render(false);
+        });
+      }
 
       container.querySelectorAll("tr[data-row-key]").forEach((tr) => {
         tr.addEventListener("click", () => {
@@ -438,6 +841,10 @@
       setScope(nextScope, autoGroup) {
         scope = nextScope || "all";
         if (autoGroup !== false) groupBy = scope === "rotation" ? "lots" : "symbol";
+        compFilter = null;
+        statusFilter = "all";
+        sortKey = "marketVal";
+        sortDir = "desc";
         selectedKey = null;
         render(false);
       },

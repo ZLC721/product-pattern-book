@@ -85,12 +85,19 @@
       const costVal = Number((l.shares * l.buyPrice).toFixed(2));
       const pnlAmt = Number((marketVal - costVal).toFixed(2));
       const pnlPct = costVal > 0 ? pnlAmt / costVal : 0;
+      const peakP = Math.max(l.peakPrice || l.curPrice, l.curPrice, l.buyPrice);
+      const drawdownPct = !l.isParking && peakP > 0 ? Math.min(0, (l.curPrice - peakP) / peakP) : null;
       const distToRiskPct = l.riskLine && l.curPrice > 0 ? (l.curPrice - l.riskLine) / l.curPrice : null;
+      const riskSpanPct = l.riskLine && peakP > 0 ? Math.max(0.01, (peakP - l.riskLine) / peakP) : 0.10;
       const nearRisk = distToRiskPct !== null && distToRiskPct <= 0.04;
       const breachedRisk = distToRiskPct !== null && distToRiskPct < 0;
       const meta = getStrategyMeta(l.strategyId);
+      const assetType = l.isParking ? "现金停泊" : (l.assetType || (meta && meta.id === "rotation" ? "ETF 基金" : "个股"));
       return Object.assign({}, l, {
         strategyLabel: STRATEGY_SHORT[l.strategyId] || l.strategyId,
+        assetType,
+        peakPrice: peakP,
+        drawdownPct,
         canOpenTrend: Boolean(!l.isParking && meta && meta.supportsTrend),
         canOpenExit: Boolean(!l.isParking && meta && meta.supportsExit),
         marketVal,
@@ -98,6 +105,7 @@
         pnlAmt,
         pnlPct,
         distToRiskPct,
+        riskSpanPct,
         nearRisk,
         breachedRisk
       });
@@ -186,8 +194,11 @@
             name: l.name,
             code: l.code,
             track: l.track,
+            assetType: l.assetType,
             isParking: l.isParking,
             curPrice: l.curPrice,
+            peakPrice: l.peakPrice,
+            riskLine: l.riskLine,
             shares: 0,
             costVal: 0,
             marketVal: 0,
@@ -200,6 +211,8 @@
         g.shares += l.shares;
         g.costVal += l.costVal;
         g.marketVal += l.marketVal;
+        if (l.peakPrice > g.peakPrice) g.peakPrice = l.peakPrice;
+        if (l.riskLine && (!g.riskLine || l.riskLine > g.riskLine)) g.riskLine = l.riskLine;
         g.strategies.add(l.strategyLabel);
         g.strategyIds.add(l.strategyId);
         g.lots.push(l);
@@ -209,6 +222,9 @@
         const avgCost = g.shares > 0 ? g.costVal / g.shares : 0;
         const pnlAmt = Number((g.marketVal - g.costVal).toFixed(2));
         const pnlPct = g.costVal > 0 ? pnlAmt / g.costVal : 0;
+        const drawdownPct = !g.isParking && g.peakPrice > 0 ? Math.min(0, (g.curPrice - g.peakPrice) / g.peakPrice) : null;
+        const nearRisk = g.lots.some((l) => l.nearRisk);
+        const breachedRisk = g.lots.some((l) => l.breachedRisk);
         const canOpenTrend = Boolean(!g.isParking && g.lots.some((l) => l.canOpenTrend));
         return {
           key: g.key,
@@ -216,6 +232,7 @@
           name: g.name,
           code: g.code,
           track: g.track,
+          assetType: g.assetType,
           isParking: g.isParking,
           canOpenTrend,
           strategyLabel: Array.from(g.strategies).join(" / "),
@@ -223,6 +240,11 @@
           shares: g.shares,
           avgCost,
           curPrice: g.curPrice,
+          peakPrice: g.peakPrice,
+          riskLine: g.riskLine,
+          drawdownPct,
+          nearRisk,
+          breachedRisk,
           marketVal: Number(g.marketVal.toFixed(2)),
           costVal: Number(g.costVal.toFixed(2)),
           pnlAmt,
@@ -237,6 +259,69 @@
         return b.marketVal - a.marketVal;
       });
       return out;
+    }
+
+    /* 资产构成堆叠条数据（进攻持仓分组 + 现金停泊 + 活期现金） */
+    function getComposition(scope) {
+      const summary = getSummary(scope);
+      const total = summary.totalAssets > 0 ? summary.totalAssets : 1;
+      const activeLots = state.lots
+        .filter((l) => l.shares > 0 && !l.isParking && matchScope(l.strategyId, scope))
+        .map(enrichLot);
+      const distinctStrategies = new Set(activeLots.map((l) => l.strategyId));
+      const groupByStrategy = (!scope || scope === "all") && distinctStrategies.size > 1;
+
+      const buckets = new Map();
+      activeLots.forEach((l) => {
+        const key = groupByStrategy ? l.strategyLabel : (l.track || l.assetType);
+        if (!buckets.has(key)) {
+          buckets.set(key, {
+            id: (groupByStrategy ? "strat:" : "track:") + key,
+            label: key,
+            filterKind: groupByStrategy ? "strategy" : "track",
+            filterVal: key,
+            kind: "holding",
+            amount: 0
+          });
+        }
+        buckets.get(key).amount += l.marketVal;
+      });
+
+      const segs = Array.from(buckets.values())
+        .sort((a, b) => b.amount - a.amount)
+        .map((b) => ({
+          id: b.id,
+          label: b.label,
+          filterKind: b.filterKind,
+          filterVal: b.filterVal,
+          kind: "holding",
+          amount: Number(b.amount.toFixed(2)),
+          pct: b.amount / total
+        }));
+
+      if (summary.parkingMv > 0) {
+        segs.push({
+          id: "parking",
+          label: "现金停泊",
+          filterKind: "parking",
+          filterVal: "parking",
+          kind: "parking",
+          amount: summary.parkingMv,
+          pct: summary.parkingMv / total
+        });
+      }
+      if (summary.liquidCash > 0) {
+        segs.push({
+          id: "cash",
+          label: "活期现金",
+          filterKind: "cash",
+          filterVal: "cash",
+          kind: "cash",
+          amount: summary.liquidCash,
+          pct: summary.liquidCash / total
+        });
+      }
+      return { totalAssets: summary.totalAssets, segments: segs };
     }
 
     function getTrades(scope, opts) {
@@ -562,6 +647,7 @@
         };
       },
       getSummary,
+      getComposition,
       getHoldingsByLot,
       getHoldingsBySymbol,
       getTrades,
