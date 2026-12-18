@@ -8,111 +8,111 @@
 
   const BASE_ITEMS = [
     {
-      id: "analytics-strategy-a",
-      parentLabel: "分析洞察",
-      targetLabel: "策略 A 归因",
-      abstractParent: "一级模块页",
-      abstractTarget: "二级指定页签",
-      group: "一级模块 → 二级指定页签",
-      desc: "跳过分析总览，直接落到「策略 A」收益归因页签",
+      id: "strategy-a-decision",
+      parentLabel: "策略 A",
+      targetLabel: "月度决策",
+      abstractParent: "决策工作页",
+      abstractTarget: "批量配额执行单",
+      group: "策略作业 · 高频执行",
+      desc: "直达月度预算、配额买入回填与底部风控清仓坞",
       kind: "page",
-      usage30d: 42,
+      usage30d: 46,
+      route: "/strategy-a/decision"
+    },
+    {
+      id: "strategy-a-trend",
+      parentLabel: "策略 A",
+      targetLabel: "趋势划分",
+      abstractParent: "对象详情页",
+      abstractTarget: "波段顶底视图",
+      group: "策略作业 · 高频执行",
+      desc: "直达 25 只 ETF 波段顶底趋势图与逐日明细",
+      kind: "page",
+      usage30d: 41,
+      route: "/strategy-a/trend"
+    },
+    {
+      id: "ledger-inject",
+      parentLabel: "资金台账",
+      targetLabel: "外部注入切分",
+      abstractParent: "资金总账页",
+      abstractTarget: "三账本资金切分",
+      group: "资金与持仓 · 全局资产",
+      desc: "直达三账本调度台并展开外部结余 60/25/15 切分浮框",
+      kind: "page",
+      usage30d: 34,
+      route: "/ledger?action=inject"
+    },
+    {
+      id: "ledger-dividend",
+      parentLabel: "资金台账",
+      targetLabel: "录入股息分红",
+      abstractParent: "资金总账页",
+      abstractTarget: "统一分红入账",
+      group: "资金与持仓 · 全局资产",
+      desc: "直达全站统一股息分红录入浮框，按归属策略入账",
+      kind: "page",
+      usage30d: 28,
+      route: "/ledger?action=dividend"
+    },
+    {
+      id: "holdings-batches",
+      parentLabel: "当前持仓",
+      targetLabel: "独立批次明细",
+      abstractParent: "集合列表页",
+      abstractTarget: "派生持仓视图",
+      group: "资金与持仓 · 全局资产",
+      desc: "按策略独立批次查看持仓成本、盈亏与风控线",
+      kind: "page",
+      usage30d: 26,
+      route: "/holdings?scope=all"
+    },
+    {
+      id: "analytics-strategy-a",
+      parentLabel: "策略评估",
+      targetLabel: "策略 A 归因",
+      abstractParent: "分析洞察页",
+      abstractTarget: "单策略归因视角",
+      group: "分析复盘 · 策略评估",
+      desc: "跳过评估总览，直接落到策略 A 收益归因与偏离分析",
+      kind: "page",
+      usage30d: 22,
       route: "/analytics/strategy-a"
     },
     {
-      id: "watchlist-followup",
-      parentLabel: "观察池",
-      targetLabel: "待跟进视图",
-      abstractParent: "集合列表页",
-      abstractTarget: "预筛选视图",
-      group: "集合列表 → 预筛选视图",
-      desc: "预置 filter=待跟进 条件，直达高关注候选列表",
-      kind: "page",
-      usage30d: 36,
-      route: "/lists/watchlist?filter=followup"
-    },
-    {
-      id: "detail-sample-b",
-      parentLabel: "对象详情",
-      targetLabel: "样本 B 档案",
-      abstractParent: "对象详情页",
-      abstractTarget: "高频单个对象",
-      group: "对象详情 → 重点单对象书签",
-      desc: "当前阶段持续跟踪的单个核心对象全貌页",
-      kind: "page",
-      usage30d: 29,
-      route: "/detail/sample-b"
-    },
-    {
-      id: "form-log-trade",
-      parentLabel: "录入配置",
-      targetLabel: "录一笔成交",
+      id: "settings-strategy",
+      parentLabel: "系统设置",
+      targetLabel: "策略与标的池",
       abstractParent: "录入配置页",
-      abstractTarget: "深层高频表单",
-      group: "录入配置 → 深层高频表单页",
-      desc: "直达台账深处的新增记录表单，省去多级展开",
+      abstractTarget: "策略参数配置",
+      group: "系统维护 · 参数配置",
+      desc: "直达策略参数与 25 只 ETF 标的池固定口径维护",
       kind: "page",
-      usage30d: 24,
-      route: "/forms/trade-log/new"
+      usage30d: 14,
+      route: "/settings/strategy"
     },
     {
-      id: "records-unmatched",
-      parentLabel: "流水台账",
-      targetLabel: "待核对记录",
-      abstractParent: "集合列表页",
-      abstractTarget: "异常筛选视图",
-      group: "集合列表 → 预筛选视图",
-      desc: "直接筛出未核对流水条目",
-      kind: "page",
-      usage30d: 18,
-      route: "/lists/records?status=pending"
-    },
-    {
-      id: "analytics-weekly-review",
-      parentLabel: "分析洞察",
-      targetLabel: "周度复盘视图",
-      abstractParent: "一级模块页",
-      abstractTarget: "周期汇总页签",
-      group: "一级模块 → 二级指定页签",
-      desc: "按周维度汇总偏离度与纪律完成率",
-      kind: "page",
-      usage30d: 15,
-      route: "/analytics/weekly-review"
-    },
-    {
-      id: "decision-checklist",
-      parentLabel: "决策工作",
-      targetLabel: "买入前核对单",
-      abstractParent: "决策工作页",
-      abstractTarget: "指定规则模板",
-      group: "决策工作 → 常用裁决模板",
-      desc: "打开预填好的核心决策规则清单",
+      id: "settings-funding",
+      parentLabel: "系统设置",
+      targetLabel: "三账本资金规则",
+      abstractParent: "录入配置页",
+      abstractTarget: "资金规则配置",
+      group: "系统维护 · 参数配置",
+      desc: "直达外部切分比例、高水位分流与防手滑开关",
       kind: "page",
       usage30d: 12,
-      route: "/decision/buy-checklist"
-    },
-    {
-      id: "quick-watch",
-      parentLabel: "轻动作",
-      targetLabel: "加观察",
-      abstractParent: "原地轻弹窗",
-      abstractTarget: "15 秒轻捕获",
-      group: "可选混编轻动作（0～2 枚，按需置顶）",
-      desc: "15 秒原地存入新观察对象，关闭留在工作台",
-      kind: "action",
-      usage30d: 14,
-      route: "modal://add-watch"
+      route: "/settings/funding"
     }
   ];
 
   const DEFAULT_LAST_VISITED = {
-    id: "detail-sample-a",
-    parentLabel: "对象详情",
-    targetLabel: "样本 A · 持仓笔记",
+    id: "strategy-a-trend",
+    parentLabel: "策略 A",
+    targetLabel: "趋势划分",
     abstractParent: "对象详情页",
     abstractTarget: "上次离开的具体落点",
     relativeTime: "3 分钟前",
-    route: "/detail/sample-a?tab=notes"
+    route: "/strategy-a/trend"
   };
 
   const PIN_SVG =
@@ -127,7 +127,7 @@
       viewMode: opts.viewMode || "example",
       preset: opts.preset || "normal",
       lastVisited: Object.assign({}, DEFAULT_LAST_VISITED),
-      pinnedIds: ["analytics-strategy-a", "watchlist-followup"]
+      pinnedIds: ["strategy-a-decision", "strategy-a-trend"]
     };
 
     container.innerHTML =
@@ -158,11 +158,11 @@
     allMask.className = "qa-modal-backdrop";
     allMask.hidden = true;
     allMask.innerHTML =
-      '<div class="qa-modal" role="dialog" aria-modal="true" aria-label="全部穿层直达与置顶管理">' +
+      '<div class="qa-modal" role="dialog" aria-modal="true" aria-label="全部快捷入口">' +
         '<div class="qa-modal__head">' +
           "<div>" +
-            "<h2>全部穿层直达与置顶管理</h2>" +
-            '<p class="qa-modal__sub">点击名称直接前往或执行；手动置顶锁死在底栏前段，剩余槽位按 30 天频次自动补齐（封顶 4 项）</p>' +
+            "<h2>全部快捷入口</h2>" +
+            '<p class="qa-modal__sub">最多置顶 4 项在底栏，剩余槽位按近 30 天使用频次自动补齐</p>' +
           "</div>" +
           '<button type="button" data-role="all-close" class="btn">关闭</button>' +
         "</div>" +
@@ -170,7 +170,7 @@
         '<div class="qa-modal__foot">' +
           '<span data-role="all-stat" class="qa-modal__foot-note num"></span>' +
           '<div style="display:flex;align-items:center;gap:6px;">' +
-            '<button type="button" data-role="all-reset" class="btn">恢复默认置顶</button>' +
+            '<button type="button" data-role="all-reset" class="btn">恢复默认</button>' +
             '<button type="button" data-role="all-done" class="btn btn--primary">完成</button>' +
           "</div>" +
         "</div>" +
@@ -340,7 +340,9 @@
 
           const desc = document.createElement("span");
           desc.className = "qa-map-desc";
-          desc.textContent = item.desc + " · 抽象层级：" + item.abstractParent + " → " + item.abstractTarget;
+          desc.textContent = state.viewMode === "abstract"
+            ? (item.abstractParent + " → " + item.abstractTarget)
+            : item.desc;
 
           main.appendChild(link);
           main.appendChild(desc);
@@ -411,7 +413,7 @@
       });
 
       const remain = MAX_VISIBLE - state.pinnedIds.length;
-      amq("all-stat").textContent = "已手动置顶 " + state.pinnedIds.length + " / " + MAX_VISIBLE + " · 剩余 " + remain + " 槽由慢频次自动补位";
+      amq("all-stat").textContent = "已置顶 " + state.pinnedIds.length + " / " + MAX_VISIBLE + " · 剩余 " + remain + " 槽按频次补位";
     }
 
     function openAllModal() {
@@ -427,7 +429,7 @@
     amq("all-done").addEventListener("click", () => { allMask.hidden = true; });
     allMask.addEventListener("click", (e) => { if (e.target === allMask) allMask.hidden = true; });
     amq("all-reset").addEventListener("click", () => {
-      state.pinnedIds = ["analytics-strategy-a", "watchlist-followup"];
+      state.pinnedIds = ["strategy-a-decision", "strategy-a-trend"];
       renderRail();
       renderAllModal();
       notifyState("reset");
@@ -458,10 +460,10 @@
         state.pinnedIds = [];
       } else if (preset === "withAction") {
         state.lastVisited = Object.assign({}, DEFAULT_LAST_VISITED);
-        state.pinnedIds = ["analytics-strategy-a", "watchlist-followup", "quick-watch"];
+        state.pinnedIds = ["strategy-a-decision", "strategy-a-trend", "ledger-inject"];
       } else {
         state.lastVisited = Object.assign({}, DEFAULT_LAST_VISITED);
-        state.pinnedIds = ["analytics-strategy-a", "watchlist-followup"];
+        state.pinnedIds = ["strategy-a-decision", "strategy-a-trend"];
       }
       renderRail();
       notifyState("preset:" + preset);

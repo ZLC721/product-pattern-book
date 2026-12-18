@@ -402,14 +402,12 @@
         </div>
       </div>
       <p class="hero__subtitle">
-        非专业人士的产品设计模式库 v1.0。覆盖工作台全站 6 类页面范式 + 全局壳层 + 4 套主题一键换肤，沉淀「普适设计逻辑 + 最小数据契约 + 零构建单一事实源 Demo」。
+        非专业人士的产品设计模式库 v1.0。覆盖工作台全站 6 类页面范式 + 全局壳层 + 白板/暖瓷色彩模式，沉淀「普适设计逻辑 + 组件着色规范 + 零构建单一事实源 Demo」。
       </p>
-      <div class="switcher" role="group" aria-label="全站一键换肤体验" style="align-items:center;">
-        <span style="font-size:12px;color:var(--text-muted);margin-right:4px;">一键换肤体验</span>
-        <button type="button" class="btn" data-theme-btn="wireframe" aria-pressed="true">灰阶白模</button>
-        <button type="button" class="btn" data-theme-btn="slate" aria-pressed="false">冷静石板蓝</button>
-        <button type="button" class="btn" data-theme-btn="paper" aria-pressed="false">温润纸感</button>
-        <button type="button" class="btn" data-theme-btn="dark" aria-pressed="false">深邃暗夜</button>
+      <div class="switcher" role="group" aria-label="双模式视觉切换" style="align-items:center;">
+        <span style="font-size:12px;color:var(--text-muted);margin-right:4px;">视觉模式</span>
+        <button type="button" class="btn" data-theme-btn="wireframe" aria-pressed="false">白板模式</button>
+        <button type="button" class="btn" data-theme-btn="editorial" aria-pressed="true">暖瓷酒红模式（深栏 × 勃艮第）</button>
       </div>
     </header>
 
@@ -896,7 +894,7 @@
       applyState('active', false);
 
       function applyHomeTheme(key) {
-        const valid = ['wireframe', 'slate', 'paper', 'dark'].includes(key) ? key : 'wireframe';
+        const valid = ['wireframe', 'editorial'].includes(key) ? key : 'editorial';
         document.documentElement.setAttribute('data-theme', valid);
         try { window.localStorage.setItem('ppb_theme', valid); } catch (e) {}
         document.querySelectorAll('button[data-theme-btn]').forEach((b) => {
@@ -908,8 +906,10 @@
       });
       try {
         const saved = window.localStorage.getItem('ppb_theme');
-        if (saved) applyHomeTheme(saved);
-      } catch (e) {}
+        applyHomeTheme(['wireframe', 'editorial'].includes(saved) ? saved : 'editorial');
+      } catch (e) {
+        applyHomeTheme('editorial');
+      }
     })();
   </script>
 </body>

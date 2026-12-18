@@ -4,15 +4,17 @@
 (function () {
   window.PPBModules = window.PPBModules || {};
 
+  const AVATAR_STORAGE_KEY = "ppb_avatar_text";
+
   const TIERS = [
-    { lv: "Lv.1", name: "初次启程", rule: "完成首次关键记录并建立基准" },
-    { lv: "Lv.2", name: "节奏建立者", rule: "坚持满 4 周 · 累计正向成果 > 0" },
-    { lv: "Lv.3", name: "稳健执舵者", rule: "累计成果 ≥ 15% 且干预胜率 ≥ 70%" },
-    { lv: "Lv.4", name: "纪律定型者", rule: "跨过 66 天且连续正向 ≥ 16 周" },
-    { lv: "Lv.5", name: "逆风守纪者", rule: "经历波动周期仍守住最大回撤线" },
-    { lv: "Lv.6", name: "复利长期者", rule: "达成 66 周且干预胜率 ≥ 80%" },
-    { lv: "Lv.7", name: "跨周期行者", rule: "连续 2 年实现年度正结果" },
-    { lv: "Lv.8", name: "系统大师", rule: "规则体系稳定运行超 100 周" }
+    { lv: "Lv.1", name: "建账启程", rule: "完成期初资金建账与首笔纪律成交" },
+    { lv: "Lv.2", name: "节拍养成", rule: "连续完成 3 期月度执行 · 账实核对零漏记" },
+    { lv: "Lv.3", name: "稳健执舵者", rule: "年度收益为正且近 3 月规则执行率 ≥ 90%" },
+    { lv: "Lv.4", name: "纪律守门人", rule: "跨过 66 天习惯线 · 触线风控零拖延" },
+    { lv: "Lv.5", name: "复利筑堤者", rule: "首次高水位向稳健账本分流 · 守住回撤底线" },
+    { lv: "Lv.6", name: "现金流耕耘者", rule: "年度股息达成 ≥ 80% · 长期坚持满 66 周" },
+    { lv: "Lv.7", name: "穿越周期者", rule: "连续 2 年实现正收益且严守单向资金阀" },
+    { lv: "Lv.8", name: "长期主义大师", rule: "体系稳定运行超 100 周 · 复利与收息双轮驱动" }
   ];
 
   const BASE_OPS = [
@@ -23,24 +25,24 @@
 
   const ABSTRACT_OUTCOME_LABELS = [
     "核心结果指标（非打卡数）",
-    "连续正向周期",
-    "关键决策/干预胜率"
+    "连续守纪周期",
+    "规则执行率"
   ];
 
   function buildMedals(flags) {
     return [
-      { type: "active", short: "✓", title: "月度执行零偏离", rule: "主动目标：当月计划动作 100% 按纪律完成", earned: flags[0], progress: flags[0] ? "已达成 · 11-18" : "进行中" },
-      { type: "active", short: "66", title: "66 天习惯冲刺", rule: "主动目标：连续完成 66 天关键习惯动作", earned: flags[1], progress: flags[1] ? "已达成" : flags.dayText },
-      { type: "passive", short: "★", title: "连续 12 周正结果", rule: "被动解锁：系统监测连续 12 周保持正向成果", earned: flags[2], progress: flags[2] ? "已解锁" : "待触发" },
-      { type: "passive", short: "70", title: "干预胜率破 70%", rule: "被动解锁：主动干预样本 ≥ 20 次且胜率 ≥ 70%", earned: flags[3], progress: flags[3] ? "已解锁" : "待触发" },
-      { type: "active", short: "W", title: "66 周长期里程碑", rule: "主动目标：累计坚持达标满 66 周", earned: flags[4], progress: flags[4] ? "已达成" : flags.weekText },
-      { type: "passive", short: "0", title: "零警报静默周", rule: "被动解锁：整周所有指标保持在安全线内", earned: flags[5], progress: flags[5] ? "已解锁" : "待触发" },
-      { type: "passive", short: "R", title: "回撤守纪者", rule: "被动解锁：极端波动期未发生情绪化偏离", earned: flags[6], progress: flags[6] ? "已解锁" : "待触发" },
-      { type: "passive", short: "C", title: "百次复盘沉淀", rule: "被动解锁：累计完成 100 次结构化轻复盘", earned: flags[7], progress: flags[7] ? "已解锁" : "待触发" },
-      { type: "active", short: "Q", title: "季度规则体检", rule: "主动目标：连续 4 个季度完成系统参数复核", earned: flags[8], progress: flags[8] ? "已达成" : "2 / 4 季" },
-      { type: "passive", short: "S", title: "冷静止损决策", rule: "被动解锁：首次按预设底线果断执行止损", earned: flags[9], progress: flags[9] ? "已解锁" : "待触发" },
-      { type: "active", short: "N", title: "年度观察单清零", rule: "主动目标：年底前完成所有重点观察项归档", earned: flags[10], progress: flags[10] ? "已达成" : "9 / 12 项" },
-      { type: "passive", short: "Y", title: "跨年稳定输出", rule: "被动解锁：连续 52 周每周保持有效记录", earned: flags[11], progress: flags[11] ? "已解锁" : "待触发" }
+      { type: "active", short: "✓", title: "月度执行零偏离", rule: "主动目标：当月定投配置、资金切分与分红录入 100% 按时完成", earned: flags[0], progress: flags[0] ? "已达成 · 11-18" : "进行中" },
+      { type: "active", short: "66", title: "66 天习惯冲刺", rule: "主动目标：连续 66 天保持收盘巡检与守纪记录", earned: flags[1], progress: flags[1] ? "已达成" : flags.dayText },
+      { type: "passive", short: "盾", title: "触线必清零拖延", rule: "被动解锁：累计 5 次按风控底线果断清仓，零情绪化死扛", earned: flags[2], progress: flags[2] ? "已解锁" : "待触发" },
+      { type: "passive", short: "阀", title: "单向阀铁律", rule: "被动解锁：连续 6 个月严守三账本单向资金流，无逆向挪用", earned: flags[3], progress: flags[3] ? "已解锁" : "待触发" },
+      { type: "active", short: "备", title: "T-2 提前备资", rule: "主动目标：连续 3 个月在月末倒数第 2 交易日提前变现停泊债", earned: flags[4], progress: flags[4] ? "已达成" : "2 / 3 月" },
+      { type: "active", short: "账", title: "账实一致无差错", rule: "主动目标：连续 12 周成交台账与券商对账单零遗漏、零错账", earned: flags[5], progress: flags[5] ? "已达成" : "9 / 12 周" },
+      { type: "active", short: "W", title: "66 周长期坚持", rule: "主动目标：累计按周完成趋势巡检与复盘满 66 周", earned: flags[6], progress: flags[6] ? "已达成" : flags.weekText },
+      { type: "active", short: "季", title: "季度规则体检", rule: "主动目标：连续 4 个季度在系统设置完成参数与目标复核", earned: flags[7], progress: flags[7] ? "已达成" : "2 / 4 季" },
+      { type: "passive", short: "峰", title: "首次高水位分流", rule: "被动解锁：账本收益创新高并完成利润向稳健账本锁定", earned: flags[8], progress: flags[8] ? "已解锁" : "待触发" },
+      { type: "passive", short: "息", title: "股息破万里程碑", rule: "被动解锁：年度到账股息分红累计突破 ¥10,000", earned: flags[9], progress: flags[9] ? "已解锁" : "待触发" },
+      { type: "passive", short: "韧", title: "回撤守纪韧性", rule: "被动解锁：极端波动期全程未超最大回撤警戒线", earned: flags[10], progress: flags[10] ? "已解锁" : "待触发" },
+      { type: "passive", short: "年", title: "跨年稳健复利", rule: "被动解锁：完整自然年录得正收益并完成年度系统复盘", earned: flags[11], progress: flags[11] ? "已解锁" : "待触发" }
     ];
   }
 
@@ -50,8 +52,8 @@
         tierIdx: 2,
         title: "稳健执舵者",
         tierLabel: "Lv.3 / 8",
-        rule: "判定：累计正向成果 ≥ 15% 且主动干预胜率 ≥ 70%",
-        next: "下档「纪律定型者」：跨过 66 天且连续正向 ≥ 16 周",
+        rule: "判定：年度收益为正且近 3 月规则执行率 ≥ 90%",
+        next: "下档「纪律守门人」：跨过 66 天习惯线 · 触线风控零拖延",
         days: 42,
         weeks: 18,
         d66: false,
@@ -63,21 +65,21 @@
         weekVal: 18,
         matText: "42 / 66",
         outcomes: [
-          { label: "累计正向成果", value: "+18.6%" },
-          { label: "连续正向周期", value: "12 周" },
-          { label: "主动干预胜率", value: "72%（18/25）" }
+          { label: "年度累计收益", value: "+12.1%" },
+          { label: "连续守纪周期", value: "18 周" },
+          { label: "规则执行率", value: "96%（24/25）" }
         ],
         medals: buildMedals(Object.assign(
-          [true, false, true, true, false, true, false, true, false, true, false, false],
+          [true, false, true, true, false, true, false, false, true, true, false, false],
           { dayText: "42/66 天", weekText: "18/66 周" }
         ))
       },
       day66: {
         tierIdx: 3,
-        title: "纪律定型者",
+        title: "纪律守门人",
         tierLabel: "Lv.4 / 8",
-        rule: "判定：已跨过 66 天习惯线且连续正向 ≥ 16 周",
-        next: "下档「逆风守纪者」：完整经历波动周期仍守住底线",
+        rule: "判定：已跨过 66 天习惯线且触线风控零拖延",
+        next: "下档「复利筑堤者」：完成首次高水位分流并守住回撤底线",
         days: 66,
         weeks: 24,
         d66: true,
@@ -89,21 +91,21 @@
         weekVal: 24,
         matText: "66 / 66 ✓",
         outcomes: [
-          { label: "累计正向成果", value: "+26.4%" },
-          { label: "连续正向周期", value: "16 周" },
-          { label: "主动干预胜率", value: "76%（22/29）" }
+          { label: "年度累计收益", value: "+18.4%" },
+          { label: "连续守纪周期", value: "24 周" },
+          { label: "规则执行率", value: "97%（31/32）" }
         ],
         medals: buildMedals(Object.assign(
-          [true, true, true, true, false, true, true, true, false, true, false, false],
+          [true, true, true, true, true, true, false, false, true, true, true, false],
           { dayText: "已达成", weekText: "24/66 周" }
         ))
       },
       week66: {
         tierIdx: 5,
-        title: "复利长期者",
+        title: "现金流耕耘者",
         tierLabel: "Lv.6 / 8",
-        rule: "判定：达成 66 天与 66 周双节点且干预胜率 ≥ 80%",
-        next: "下档「跨周期行者」：连续 2 年实现年度正结果",
+        rule: "判定：达成 66 天与 66 周双节点 · 年度股息达成 ≥ 80%",
+        next: "下档「穿越周期者」：连续 2 年实现正收益且严守单向资金阀",
         days: 84,
         weeks: 66,
         d66: true,
@@ -115,9 +117,9 @@
         weekVal: 66,
         matText: "66 / 66 ✓",
         outcomes: [
-          { label: "累计正向成果", value: "+64.2%" },
-          { label: "连续正向周期", value: "38 周" },
-          { label: "主动干预胜率", value: "81%（42/52）" }
+          { label: "累计复合收益", value: "+46.2%" },
+          { label: "连续守纪周期", value: "66 周" },
+          { label: "规则执行率", value: "98%（51/52）" }
         ],
         medals: buildMedals(Object.assign(
           [true, true, true, true, true, true, true, true, true, true, true, true],
@@ -129,7 +131,7 @@
         title: "稳健执舵者",
         tierLabel: "Lv.3 / 8",
         rule: "单日中断不降档，真实成果与周节奏完整保留",
-        next: "今日完成 1 次关键动作即可重续连续天数",
+        next: "今日完成 1 次巡检或记录即可重续连续天数",
         days: 0,
         weeks: 18,
         d66: false,
@@ -141,21 +143,21 @@
         weekVal: 18,
         matText: "待重续（最佳 51）",
         outcomes: [
-          { label: "累计正向成果", value: "+18.6%" },
-          { label: "连续正向周期", value: "12 周（未断）" },
-          { label: "主动干预胜率", value: "72%（18/25）" }
+          { label: "年度累计收益", value: "+12.1%" },
+          { label: "连续守纪周期", value: "18 周（未断）" },
+          { label: "规则执行率", value: "96%（24/25）" }
         ],
         medals: buildMedals(Object.assign(
-          [true, false, true, true, false, true, false, true, false, true, false, false],
+          [true, false, true, true, false, true, false, false, true, true, false, false],
           { dayText: "重续中", weekText: "18/66 周" }
         ))
       },
       cold: {
         tierIdx: 0,
-        title: "初次启程",
+        title: "建账启程",
         tierLabel: "Lv.1 / 8",
-        rule: "完成首次关键记录后，系统开始统计你的长期结果",
-        next: "下档「节奏建立者」：坚持满 4 周且成果为正",
+        rule: "完成期初建账与首次记录后，系统自动统计长期结果",
+        next: "下档「节拍养成」：连续完成 3 期月度执行",
         days: 0,
         weeks: 0,
         d66: false,
@@ -167,9 +169,9 @@
         weekVal: 0,
         matText: "0 / 66（点亮第1格）",
         outcomes: [
-          { label: "累计正向成果", value: "待首次记录" },
-          { label: "连续正向周期", value: "第 1 周起步" },
-          { label: "主动干预胜率", value: "样本积累中" }
+          { label: "年度累计收益", value: "待首次建账" },
+          { label: "连续守纪周期", value: "第 1 周起步" },
+          { label: "规则执行率", value: "样本积累中" }
         ],
         medals: buildMedals(Object.assign(
           [false, false, false, false, false, false, false, false, false, false, false, false],
@@ -179,6 +181,22 @@
     };
   }
 
+  function normalizeAvatarText(raw) {
+    const s = String(raw || "").trim();
+    if (/^[\u4e00-\u9fa5]{1,2}$/.test(s)) return s;
+    if (/^[A-Za-z]{1,3}$/.test(s)) return s.toUpperCase();
+    return null;
+  }
+
+  function loadAvatarText(fallback) {
+    try {
+      const saved = window.localStorage.getItem(AVATAR_STORAGE_KEY);
+      const valid = normalizeAvatarText(saved);
+      if (valid) return valid;
+    } catch (_) {}
+    return normalizeAvatarText(fallback) || "ZL";
+  }
+
   function mount(container, options) {
     const opts = options || {};
     const STATES = createStates();
@@ -186,10 +204,22 @@
     let currentViewMode = opts.viewMode || "example";
     let currentMedalFilter = "all";
     let dayBonus = 0;
+    let avatarText = loadAvatarText(opts.avatarText);
 
     container.innerHTML =
       '<div class="ps-shell" role="region" aria-label="01 个人状态">' +
-        '<div class="ps-avatar" aria-hidden="true">ZL</div>' +
+        '<button type="button" data-role="avatar-btn" class="ps-avatar" title="点击自定义头像文字（2 个汉字或 3 个字母）" aria-label="自定义头像文字"></button>' +
+        '<div data-role="avatar-pop" class="ps-avatar-pop" hidden>' +
+          '<div class="ps-avatar-pop__head">' +
+            '<span>自定义头像文字</span>' +
+            '<span class="ps-avatar-pop__hint">2 汉字 / 3 字母</span>' +
+          '</div>' +
+          '<div class="ps-avatar-pop__row">' +
+            '<input type="text" data-role="avatar-input" class="ps-avatar-pop__input" maxlength="3" placeholder="如：知行 / ZLC" />' +
+            '<button type="button" data-role="avatar-save" class="btn btn--primary" style="height:30px;padding:0 11px;">保存</button>' +
+          '</div>' +
+          '<span data-role="avatar-err" class="ps-avatar-pop__err" hidden></span>' +
+        '</div>' +
         '<div class="ps-xs-row">' +
           '<div class="ps-xs-main">' +
             '<div class="ps-tip-anchor">' +
@@ -264,14 +294,14 @@
       '<div class="ps-modal" role="dialog" aria-modal="true" aria-label="个人荣誉墙">' +
         '<div class="ps-modal__head">' +
           "<div>" +
-            "<h2>个人荣誉墙（称谓阶梯 &amp; 目标勋章）</h2>" +
-            '<p class="ps-modal__sub">称谓与勋章同屏展示：上方横向滑动浏览任意多档称谓，下方独立上下滚动浏览全部勋章</p>' +
+            "<h2>个人荣誉墙</h2>" +
+            '<p class="ps-modal__sub">结果称谓阶梯与长期纪律勋章</p>' +
           "</div>" +
           '<button type="button" data-role="modal-close" class="btn">关闭</button>' +
         "</div>" +
         '<div class="ps-modal__sec">' +
           '<div class="ps-modal__sec-bar">' +
-            '<h3 class="ps-modal__sec-title">结果型成就称谓阶梯（共 8 档 · 可左右滑动）</h3>' +
+            '<h3 class="ps-modal__sec-title">成就称谓阶梯（8 档）</h3>' +
             '<div class="ps-modal__nav-btns" aria-label="左右滑动称谓阶梯">' +
               '<button type="button" data-role="tier-prev" class="btn ps-modal__icon-btn" aria-label="向左滑动称谓">‹</button>' +
               '<button type="button" data-role="tier-next" class="btn ps-modal__icon-btn" aria-label="向右滑动称谓">›</button>' +
@@ -281,7 +311,7 @@
         "</div>" +
         '<div class="ps-modal__sec ps-modal__sec--medals">' +
           '<div class="ps-modal__sec-bar">' +
-            '<h3 data-role="modal-medal-heading" class="ps-modal__sec-title">全部目标勋章（共 12 枚 · 可上下滚动）</h3>' +
+            '<h3 data-role="modal-medal-heading" class="ps-modal__sec-title">荣誉勋章（12 枚）</h3>' +
             '<div class="ps-medal-filters" role="group" aria-label="筛选勋章类型">' +
               '<button type="button" class="btn" data-mfilter="all" aria-pressed="true">全部</button>' +
               '<button type="button" class="btn" data-mfilter="active" aria-pressed="false">○ 主动</button>' +
@@ -487,17 +517,67 @@
       });
 
       renderModalMedals();
-      if (currentCard) {
-        requestAnimationFrame(() => {
-          modalTiers.scrollLeft = Math.max(0, currentCard.offsetLeft - 80);
-        });
-      }
     }
 
     function openModal() {
       renderModal();
       modalBackdrop.hidden = false;
+      modalTiers.scrollLeft = 0;
     }
+
+    const avatarBtn = q("avatar-btn");
+    const avatarPop = q("avatar-pop");
+    const avatarInput = q("avatar-input");
+    const avatarSave = q("avatar-save");
+    const avatarErr = q("avatar-err");
+
+    function renderAvatar() {
+      avatarBtn.textContent = avatarText;
+      avatarBtn.setAttribute("data-len", String(avatarText.length));
+    }
+
+    function closeAvatarPop() {
+      avatarPop.hidden = true;
+      avatarErr.hidden = true;
+    }
+
+    function commitAvatar() {
+      const valid = normalizeAvatarText(avatarInput.value);
+      if (!valid) {
+        avatarErr.textContent = "请输入 1～2 个汉字，或 1～3 个英文字母";
+        avatarErr.hidden = false;
+        avatarInput.focus();
+        return;
+      }
+      avatarText = valid;
+      try { window.localStorage.setItem(AVATAR_STORAGE_KEY, avatarText); } catch (_) {}
+      renderAvatar();
+      closeAvatarPop();
+    }
+
+    renderAvatar();
+    avatarBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = avatarPop.hidden;
+      if (willOpen) {
+        avatarInput.value = avatarText;
+        avatarErr.hidden = true;
+        avatarPop.hidden = false;
+        window.setTimeout(() => { avatarInput.focus(); avatarInput.select(); }, 20);
+      } else {
+        closeAvatarPop();
+      }
+    });
+    avatarSave.addEventListener("click", commitAvatar);
+    avatarInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); commitAvatar(); }
+      if (e.key === "Escape") { e.preventDefault(); closeAvatarPop(); }
+    });
+    avatarPop.addEventListener("click", (e) => e.stopPropagation());
+    const onDocClickAvatar = () => {
+      if (!avatarPop.hidden) closeAvatarPop();
+    };
+    document.addEventListener("click", onDocClickAvatar);
 
     function closeModal() {
       modalBackdrop.hidden = true;
@@ -556,6 +636,7 @@
       openModal,
       destroy() {
         document.removeEventListener("keydown", onKeyDown);
+        document.removeEventListener("click", onDocClickAvatar);
         modalBackdrop.remove();
         container.innerHTML = "";
       }

@@ -96,25 +96,25 @@
         abstractEta: "T+7 天",
         items: [
           {
-            id: "up-w-watchlist",
+            id: "up-w-trend",
             archetype: "周期巡检",
             abstractArchetype: "原型 2 · 巡检",
             openDate: "12-08",
-            title: "固定观察单估值巡检",
+            title: "策略 A · 25 只 ETF 趋势巡检",
             abstractTitle: "周期扫盘巡检任务",
-            desc: "下周窗口开启时自动浮出至主列表，扫视备选池水位变化",
-            abstractDesc: "下周期准时浮出，防备选池长期失焦",
+            desc: "扫视 10 大分组上行/下行切换与最新波段顶底位置",
+            abstractDesc: "扫视对象池阶段变化",
             paused: false
           },
           {
-            id: "up-w-review",
-            archetype: "复盘保养",
-            abstractArchetype: "原型 3 · 复盘",
+            id: "up-w-ledger",
+            archetype: "核对补录",
+            abstractArchetype: "原型 1 · 核对",
             openDate: "12-13",
-            title: "第 49 周策略与交易复盘",
-            abstractTitle: "周期复盘任务（独立专页）",
-            desc: "对照下周持仓、平仓与大盘数据，前往复盘专题页归档",
-            abstractDesc: "到期跳独立复盘专题页，原生保存自动打勾",
+            title: "周度持仓与成交台账核对",
+            abstractTitle: "周度账实核对任务",
+            desc: "核对券商端成交记录与各批次持仓，确认账实一致",
+            abstractDesc: "确认流水与持仓账实一致",
             paused: false
           }
         ]
@@ -127,14 +127,14 @@
         abstractEta: "T+14 天",
         items: [
           {
-            id: "up-m-dca",
-            archetype: "核对补录",
-            abstractArchetype: "原型 1 · 补录",
-            openDate: "12-15",
-            title: "月度定投扣款与配比核查",
-            abstractTitle: "周期账实核对任务",
-            desc: "核对本月定投执行与大类资产配比漂移，无异动可直接勾选",
-            abstractDesc: "周期性账实核对或人工补录入口",
+            id: "up-m-t2",
+            archetype: "备资核对",
+            abstractArchetype: "原型 1 · 备资",
+            openDate: "12-29",
+            title: "月末 T-2 停泊债变现核对",
+            abstractTitle: "月底备资窗口任务",
+            desc: "核对下月月初预算与活期余额，提前 1 日变现所需停泊债",
+            abstractDesc: "确认下期执行可用活期资金",
             paused: false
           },
           {
@@ -144,8 +144,8 @@
             openDate: "12-30",
             title: "12 月账户收益归因月报",
             abstractTitle: "月度汇总复盘任务",
-            desc: "月度收官复盘：对比各策略线贡献与仓位控制表现",
-            abstractDesc: "跨策略/多维度的月度复盘总结",
+            desc: "对比 A/B/C 三条策略线月度贡献与回撤控制表现",
+            abstractDesc: "跨策略维度的月度复盘总结",
             paused: false
           }
         ]
@@ -158,14 +158,14 @@
         abstractEta: "T+30 天",
         items: [
           {
-            id: "up-q-rules",
-            archetype: "复盘保养",
-            abstractArchetype: "原型 3 · 保养",
+            id: "up-q-hwm",
+            archetype: "资金分流",
+            abstractArchetype: "原型 1 · 分流",
             openDate: "12-31",
-            title: "季度规则与风险阈值体检",
-            abstractTitle: "规则与参数季度体检",
-            desc: "回顾本季哨兵规则是否过松或过敏，按需迭代规则版本",
-            abstractDesc: "低频系统级保养，防规则长期老化",
+            title: "季末账本高水位分流复核",
+            abstractTitle: "周期高水位分流核查",
+            desc: "检查账本 A/B 是否创历史新高，满足条件时执行向稳健账本分流",
+            abstractDesc: "核查周期净值高水位并执行分流",
             paused: false
           },
           {
@@ -173,10 +173,10 @@
             archetype: "复盘保养",
             abstractArchetype: "原型 3 · 校准",
             openDate: "12-31",
-            title: "年度投资系统与长期目标复核",
+            title: "年度系统参数与长期目标复核",
             abstractTitle: "年度目标与边界校准",
-            desc: "校准次年被动收入长期目标与组合仓位上限边界",
-            abstractDesc: "反哺核心态势长期目标与个人锚点",
+            desc: "在系统设置复核三账本比例、策略参数与次年被动收入目标",
+            abstractDesc: "校准次年长期目标与参数边界",
             paused: false
           }
         ]
@@ -206,10 +206,6 @@
           '<span data-role="next-hint">下次例行：下周一</span>' +
         "</div>" +
         '<div data-role="list" class="rt-list" role="list" aria-label="当前窗口定期待办列表"></div>' +
-        '<div class="rt-foot-note">' +
-          '<span data-role="window-label">当前窗口：本周例行 + 本月 1 日例行（未到期项收在右上「未来计划 ▸」）</span>' +
-          "<span>点已划掉项可随时还原</span>" +
-        "</div>" +
       "</div>" +
       '<div data-role="sub-view" class="rt-sub" hidden>' +
         '<div class="rt-head">' +
@@ -222,7 +218,6 @@
         '<div data-role="sub-list" class="rt-sub-list"></div>' +
         '<div class="rt-sub-line" style="font-size:11px;color:var(--text-muted);">' +
           '<span data-role="sub-more">其余 1 项待做</span>' +
-          "<span>点左侧「⇄」可先处理</span>" +
         "</div>" +
       "</div>";
 
@@ -234,15 +229,14 @@
       '<div class="rt-modal" role="dialog" aria-modal="true" aria-label="未来周期计划">' +
         '<div class="rt-modal__head">' +
           "<div>" +
-            '<h2 data-role="plan-title">未来周期计划（节拍看板）</h2>' +
-            '<p data-role="plan-sub" class="rt-modal__sub">仅展示尚未进入当前窗口的未来安排（当前窗口项已在主列表），按周期横排，到期自动浮出</p>' +
+            '<h2 data-role="plan-title">未来周期计划</h2>' +
           "</div>" +
           '<button type="button" data-role="plan-close" class="btn">关闭</button>' +
         "</div>" +
         '<div data-role="plan-body" class="rt-modal__body"></div>' +
         '<div class="rt-modal__foot">' +
-          '<span style="font-size:12px;color:var(--text-muted);">卡片底部可临时暂停某项未来计划；增删与改频率统一收口于规则中心</span>' +
-          '<button type="button" data-role="plan-rules" class="btn btn--primary">管理周期与提醒策略 ↗</button>' +
+          '<span data-role="plan-stat" style="font-size:12px;color:var(--text-muted);"></span>' +
+          '<button type="button" data-role="plan-rules" class="btn btn--primary">前往系统设置 ↗</button>' +
         "</div>" +
       "</div>";
     document.body.appendChild(planMask);
@@ -276,12 +270,9 @@
 
       q("all-done-banner").hidden = pendingCount > 0;
       q("done-msg").textContent = isAbs
-        ? "✓ 当前周期窗口已全部闭合（过期温和滚转，零逾期红债）"
-        : "✓ 本期例行节拍已全部完成（已反哺个人状态连续周数）";
-      q("next-hint").textContent = isAbs ? "下期窗口按周期自动开启" : "下次例行：下周一";
-      q("window-label").textContent = isAbs
-        ? "展示规则：仅当前周期窗口任务；未来周期收在右上「未来计划 ▸」分栏看板"
-        : "当前窗口：本周例行 + 本月 1 日例行（未到期项收在右上「未来计划 ▸」）";
+        ? "✓ 当前周期窗口已全部闭合"
+        : "✓ 本期定期待办已全部完成";
+      q("next-hint").textContent = isAbs ? "下期窗口按周期开启" : "下次例行：下周一";
 
       const ordered = items
         .filter((x) => x.status === "pending")
@@ -399,10 +390,15 @@
 
     function renderPlanModal() {
       const isAbs = currentViewMode === "abstract";
-      mq("plan-title").textContent = isAbs ? "未来周期计划（按周期分栏横向节拍看板）" : "未来周期计划（节拍看板）";
-      mq("plan-sub").textContent = isAbs
-        ? "去重原则：仅展示未来尚未进入当前窗口的周期项；采用横向分栏卡片，与主列表纵向清单拉开视觉节奏"
-        : "仅展示尚未进入当前窗口的未来安排（当前窗口项已在主列表），按周期横排，到期自动浮出";
+      mq("plan-title").textContent = isAbs ? "未来周期计划（按周期分栏看板）" : "未来周期计划";
+
+      let totalFuture = 0;
+      let pausedCount = 0;
+      upcomingColumns.forEach((col) => {
+        totalFuture += col.items.length;
+        col.items.forEach((it) => { if (it.paused) pausedCount += 1; });
+      });
+      mq("plan-stat").textContent = "共 " + totalFuture + " 项待开启" + (pausedCount > 0 ? " · 已暂停 " + pausedCount + " 项" : "");
 
       const body = mq("plan-body");
       body.innerHTML = "";
@@ -432,7 +428,7 @@
             '<div class="rt-future-card__title">' + (isAbs ? item.abstractTitle : item.title) + "</div>" +
             '<p class="rt-future-card__desc">' + (isAbs ? item.abstractDesc : item.desc) + "</p>" +
             '<div class="rt-future-card__foot">' +
-              "<span>" + (item.paused ? "已暂停（暂不浮出）" : "到期自动浮出") + "</span>" +
+              "<span>" + (item.paused ? "已暂停" : "") + "</span>" +
               '<button type="button" class="rt-future-card__toggle">' + (item.paused ? "恢复" : "暂停") + "</button>" +
             "</div>";
           card.querySelector("button").addEventListener("click", () => {

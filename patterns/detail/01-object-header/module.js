@@ -22,6 +22,7 @@
     let compact = Boolean(opts.compact);
     let viewMode = opts.viewMode || "example";
     let mode = opts.mode || "normal"; // normal | stale | empty
+    let holdingCount = Number(opts.holdingCount) || 0;
 
     let pickerOpen = false;
     let popFilter = "all"; // all | up | down | near
@@ -247,6 +248,9 @@
         const fixedSrcTitle = data.source === "nav"
           ? "该标的固定采用 ETF 后复权净值划分波段（单一标准，在系统设置中维护）"
           : ("该标的固定采用跟踪指数划分波段：" + (data.etf.indexName || "") + "（单一标准，在系统设置中维护）");
+        const holdBadgeHtml = !isEmpty && holdingCount > 0
+          ? '<span class="dt-hd-c-hold" title="当前策略 A 持仓中有该标的 ' + holdingCount + ' 个独立批次">在持 ' + holdingCount + " 批</span>"
+          : "";
         container.innerHTML =
           '<div class="dt-hd dt-hd--compact">' +
             contextBarHtml +
@@ -255,6 +259,7 @@
                 backHtml +
                 '<span class="dt-hd-c-name">' + escapeHtml(nameText) + "</span>" +
                 '<span class="dt-hd-c-code">' + escapeHtml(shortCode) + "</span>" +
+                holdBadgeHtml +
               "</div>" +
               '<div class="dt-hd-c-metrics" data-stale="' + (isStale ? "true" : "false") + '">' +
                 '<span class="dt-hd-c-kv">' + stageHtml + "</span>" +
@@ -267,7 +272,6 @@
               "</div>" +
               '<div class="dt-hd-c-right">' +
                 '<span class="dt-hd-c-src" title="' + escapeHtml(fixedSrcTitle) + '">' + escapeHtml(fixedSrcLabel) + "</span>" +
-                '<button type="button" class="dt-hd-rule-link" data-role="jump-settings" title="波段演示阈值 ±' + thresholdText + '（系统设置统一管理）">±' + thresholdText + " ↗</button>" +
               "</div>" +
             "</div>" +
             staleHtml +
@@ -431,6 +435,9 @@
       setMode(m) {
         mode = m || "normal";
         render();
+      },
+      setHoldingCount(n) {
+        holdingCount = Number(n) || 0;
       },
       closePicker() {
         pickerOpen = false;

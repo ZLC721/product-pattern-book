@@ -224,7 +224,7 @@
             : ("高点 " + fmtPrice(a.peakPrice) + " · 预警线 <strong>" + fmtPrice(a.riskLine) + "</strong> · " + a.shares.toLocaleString("zh-CN") + " 股");
 
           return (
-            '<div class="dc-st-row" data-exit-row="' + escapeHtml(a.lotId) + '">' +
+            '<div class="dc-st-row" data-exit-row="' + escapeHtml(a.lotId) + '" data-confirmed="' + (a.confirmed ? "true" : "false") + '" data-kind="' + (isManual ? "manual" : "risk") + '">' +
               '<div class="dc-st-info">' +
                 '<span class="dc-st-badge ' + badgeCls + '">' + badgeTxt + "</span>" +
                 '<button type="button" class="dc-st-lot-btn" data-open-etf="' + escapeHtml(a.etfId) + '" title="点击查看对象详情">' +
@@ -244,9 +244,12 @@
                   '<input type="number" step="0.1" min="0" class="dc-st-input dc-st-input--fee" data-fee-lot="' + escapeHtml(a.lotId) + '" value="' + fmtFee(a.sellFee) + '" title="卖出手续费（默认按演示费率预估，可原地改填交割单实收费用）" ' + (a.confirmed ? "disabled" : "") + " />" +
                 "</label>" +
                 (a.confirmed
-                  ? '<button type="button" class="dc-st-btn dc-st-btn--undo" data-undo-lot="' + escapeHtml(a.lotId) + '">撤销</button>'
+                  ? '<button type="button" class="dc-st-btn dc-st-btn--undo" data-undo-lot="' + escapeHtml(a.lotId) + '">撤销</button>' +
+                    '<span class="dc-st-rm-spacer" aria-hidden="true"></span>'
                   : '<button type="button" class="dc-st-btn" data-confirm-lot="' + escapeHtml(a.lotId) + '">确认卖出</button>' +
-                    (isManual ? '<button type="button" class="dc-st-btn--rm" data-rm-lot="' + escapeHtml(a.lotId) + '" title="移出手动卖出队列">×</button>' : "")) +
+                    (isManual
+                      ? '<button type="button" class="dc-st-btn--rm" data-rm-lot="' + escapeHtml(a.lotId) + '" title="移出手动卖出队列">×</button>'
+                      : '<span class="dc-st-rm-spacer" aria-hidden="true"></span>')) +
               "</div>" +
             "</div>"
           );

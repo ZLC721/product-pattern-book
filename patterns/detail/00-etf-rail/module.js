@@ -27,23 +27,66 @@
       return ENG ? ENG.fmtPct(v, d) : String(v);
     }
 
+    function getOrderedVisibleIds() {
+      const q = query.trim().toLowerCase();
+      const filtered = summaries.filter((it) => {
+        if (filter === "up" && !it.inUpSwing) return false;
+        if (q) {
+          const hay = (it.nameEx + " " + it.nameAbs + " " + it.code + " " + it.trackEx + " " + it.trackAbs).toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+      const tracks = (ENG && ENG.TRACKS) || [];
+      const groups = {};
+      filtered.forEach((it) => {
+        if (!groups[it.trackId]) groups[it.trackId] = [];
+        groups[it.trackId].push(it.id);
+      });
+      const ordered = [];
+      tracks.forEach((tr) => {
+        if (groups[tr.id]) ordered.push.apply(ordered, groups[tr.id]);
+      });
+      return ordered;
+    }
+
+    function stepVisible(delta) {
+      const ids = getOrderedVisibleIds();
+      if (!ids.length) {
+        if (opts.onStep) opts.onStep(delta);
+        return;
+      }
+      const curIdx = ids.indexOf(activeId);
+      const nextIdx = curIdx === -1
+        ? (delta > 0 ? 0 : ids.length - 1)
+        : (curIdx + delta + ids.length) % ids.length;
+      const nextId = ids[nextIdx];
+      if (!nextId) return;
+      activeId = nextId;
+      renderList(true);
+      if (opts.onSelectEtf) opts.onSelectEtf(nextId);
+    }
+
     function onDocKeydown(e) {
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (!container.offsetParent) return;
-      if (e.key === "[") {
+      const anyModalOpen = Array.from(document.querySelectorAll('[role="dialog"]'))
+        .some((el) => el.parentElement && !el.parentElement.hidden);
+      if (anyModalOpen) return;
+      if (e.key === "[" || e.key === "ArrowUp") {
         e.preventDefault();
-        if (opts.onStep) opts.onStep(-1);
-      } else if (e.key === "]") {
+        stepVisible(-1);
+      } else if (e.key === "]" || e.key === "ArrowDown") {
         e.preventDefault();
-        if (opts.onStep) opts.onStep(1);
+        stepVisible(1);
       }
     }
 
     document.addEventListener("keydown", onDocKeydown);
 
-    function renderList() {
+    function renderList(scrollActive) {
       const listEl = container.querySelector('[data-role="rail-list"]');
       if (!listEl) return;
       const isAbs = viewMode === "abstract";
@@ -110,10 +153,16 @@
           const nextId = btn.getAttribute("data-etf-id");
           if (!nextId) return;
           activeId = nextId;
-          renderList();
+          renderList(false);
           if (opts.onSelectEtf) opts.onSelectEtf(nextId);
         });
       });
+      if (scrollActive) {
+        const selBtn = listEl.querySelector('.dt-rail-item[aria-selected="true"]');
+        if (selBtn && typeof selBtn.scrollIntoView === "function") {
+          selBtn.scrollIntoView({ block: "nearest" });
+        }
+      }
     }
 
     function renderShell() {

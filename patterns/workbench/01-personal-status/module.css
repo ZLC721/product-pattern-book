@@ -6,6 +6,7 @@
   position: relative;
   margin-top: 22px;
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-md);
   background: var(--surface);
 }
@@ -16,19 +17,99 @@
   top: -22px;
   width: 52px;
   height: 52px;
+  padding: 0;
   border-radius: var(--radius-pill);
-  background: var(--gray-200);
-  color: var(--gray-900);
+  background: var(--avatar-bg, var(--gray-200));
+  color: var(--avatar-fg, var(--gray-900));
   border: 3px solid var(--bg);
-  box-shadow: inset 0 0 0 1px var(--gray-300);
+  box-shadow: var(--avatar-shadow, inset 0 0 0 1px var(--gray-300));
   display: flex;
   align-items: center;
   justify-content: center;
+  font: inherit;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.04em;
   user-select: none;
-  z-index: 2;
+  cursor: pointer;
+  z-index: 4;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.ps-avatar:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+.ps-avatar[data-len="3"] {
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+.ps-avatar-pop {
+  position: absolute;
+  left: 16px;
+  top: 38px;
+  width: 248px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ps-avatar-pop[hidden] {
+  display: none;
+}
+
+.ps-avatar-pop__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ps-avatar-pop__hint {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.ps-avatar-pop__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ps-avatar-pop__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-tint);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-sm);
+  outline: none;
+}
+
+.ps-avatar-pop__input:focus {
+  border-color: var(--btn-primary-bg);
+  background: var(--surface);
+}
+
+.ps-avatar-pop__err {
+  font-size: var(--fs-xs);
+  color: var(--danger);
+  line-height: 1.35;
 }
 
 .ps-xs-row {
@@ -150,7 +231,7 @@
   padding: 0 6px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   color: var(--text-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -227,7 +308,7 @@
   padding: 0 7px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   color: var(--text-secondary);
   font: inherit;
   font-size: 11px;
@@ -260,7 +341,7 @@
 /* 展开后的紧凑三栏面板：三栏上下基线严格对齐 */
 .ps-body {
   border-top: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   border-bottom-left-radius: var(--radius-md);
   border-bottom-right-radius: var(--radius-md);
   padding: 12px 14px;
@@ -331,19 +412,19 @@
   width: 100%;
   aspect-ratio: 1 / 1;
   border-radius: 2px;
-  background: var(--gray-200);
+  background: var(--surface-subtle);
 }
 
-.ps-cell[data-lv="1"] { background: var(--gray-300); }
-.ps-cell[data-lv="2"] { background: var(--gray-400); }
-.ps-cell[data-lv="3"] { background: var(--gray-700); }
+.ps-cell[data-lv="1"] { background: #e3e6ed; }
+.ps-cell[data-lv="2"] { background: #d2d7e2; }
+.ps-cell[data-lv="3"] { background: #bcc3d1; }
 
 .ps-cell[data-streak="true"][data-lv="1"] { background: var(--highlight-light); }
 .ps-cell[data-streak="true"][data-lv="2"] { background: var(--highlight-mid); }
 .ps-cell[data-streak="true"][data-lv="3"] { background: var(--highlight); }
 
 .ps-cell[data-last="true"] {
-  outline: 1px solid var(--gray-900);
+  outline: 1.5px solid var(--highlight);
   outline-offset: 0.5px;
 }
 
@@ -542,7 +623,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 9px 10px;
-  background: var(--bg);
+  background: var(--surface-tint);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -602,7 +683,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 10px;
-  background: var(--bg);
+  background: var(--surface-tint);
   display: flex;
   align-items: flex-start;
   gap: 10px;

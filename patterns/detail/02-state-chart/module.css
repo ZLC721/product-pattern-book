@@ -5,6 +5,7 @@
 .dt-ch {
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -49,7 +50,7 @@
   height: 20px;
   padding: 0 7px;
   border-radius: var(--radius-pill);
-  background: var(--bg);
+  background: var(--surface-tint);
   border: 1px solid var(--border);
   font-size: 11px;
   color: var(--text-secondary);
@@ -64,9 +65,9 @@
   height: 22px;
   padding: 0 8px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--gray-900);
-  background: var(--gray-900);
-  color: #ffffff;
+  border: 1px solid var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg, #ffffff);
   font: inherit;
   font-size: 11px;
   font-weight: 500;
@@ -74,7 +75,8 @@
 }
 
 .dt-ch-focus-pill:hover {
-  background: var(--gray-700);
+  background: var(--btn-primary-hover);
+  border-color: var(--btn-primary-hover);
 }
 
 .dt-ch-controls {
@@ -135,7 +137,7 @@
 
 .dt-ch-zoom-reset.is-zoomed {
   background: var(--surface);
-  color: #2563eb;
+  color: var(--highlight-text);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
@@ -177,9 +179,9 @@
 }
 
 .dt-ch-toggle--dca[aria-pressed="true"] {
-  border-color: rgba(249, 115, 22, 0.48);
-  background: rgba(255, 247, 237, 0.9);
-  color: #c2410c;
+  border-color: rgba(181, 123, 50, 0.42);
+  background: rgba(181, 123, 50, 0.10);
+  color: #8c5a1e;
 }
 
 .dt-ch-toggle:disabled {
@@ -195,7 +197,7 @@
 }
 
 .dt-ch-tog-dot--dca {
-  background: #f97316;
+  background: var(--chart-month, #b57b32);
 }
 
 .dt-ch-tog-num {
@@ -251,7 +253,7 @@
   text-align: center;
   color: var(--text-muted);
   font-size: 12.5px;
-  background: var(--bg);
+  background: var(--surface-tint);
   border: 1px dashed var(--gray-300);
   border-radius: var(--radius-sm);
   margin: 6px 2px 10px;
@@ -318,13 +320,13 @@
 }
 
 .dt-ch-tip-badge--bot {
-  background: rgba(22, 163, 74, 0.24);
-  color: #86efac;
+  background: rgba(96, 134, 158, 0.28);
+  color: #bae0f5;
 }
 
 .dt-ch-tip-badge--dca {
-  background: rgba(249, 115, 22, 0.24);
-  color: #fdba74;
+  background: rgba(181, 123, 50, 0.28);
+  color: #f2cf94;
 }
 
 .dt-ch-tip-row {
@@ -349,7 +351,7 @@
 }
 
 .dt-ch-tip-v--up {
-  color: #4ade80;
+  color: var(--highlight-mid);
 }
 
 .dt-ch-tip-v--warn {
@@ -374,7 +376,7 @@
   gap: 8px 12px;
   padding: 8px 12px;
   border-top: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   border-radius: 0 0 calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px);
   font-size: 11px;
   color: var(--text-muted);
@@ -400,7 +402,7 @@
   width: 15px;
   height: 2px;
   border-radius: 2px;
-  background: #3b82f6;
+  background: var(--chart-line);
 }
 
 .dt-ch-leg-bar {
@@ -411,11 +413,11 @@
 }
 
 .dt-ch-leg-bar--top {
-  background: #ef4444;
+  background: var(--chart-high);
 }
 
 .dt-ch-leg-bar--bot {
-  background: #16a34a;
+  background: var(--chart-low);
 }
 
 .dt-ch-leg-dca {
@@ -423,8 +425,8 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #f97316;
-  box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 2.2px rgba(249, 115, 22, 0.35);
+  background: var(--chart-month);
+  box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 2.2px rgba(181, 123, 50, 0.32);
 }
 
 .dt-ch-diamond {

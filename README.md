@@ -3,7 +3,7 @@
 > **非专业人士的产品设计模式库（v1.0）** —— 用中学，边做边攒，沉淀真正可复用的产品积木、普适设计公理与零构建换肤骨架。
 
 - **在线可交互展厅**：[https://zlc721.github.io/product-pattern-book/](https://zlc721.github.io/product-pattern-book/)
-- **全站驾驶舱总装直达（00～06 完整闭环 + 4 套配色一键换肤）**：[打开 app.html](https://zlc721.github.io/product-pattern-book/app.html)
+- **全站驾驶舱总装直达（00～06 完整闭环 · 白板 / 暖瓷色彩双模式）**：[打开 app.html](https://zlc721.github.io/product-pattern-book/app.html)
 - **欢迎交流探讨**：[GitHub Discussions 讨论区](https://github.com/ZLC721/product-pattern-book/discussions)
 
 ---
@@ -13,7 +13,7 @@
 通用组件库提供的是“砖头”（按钮、表单、弹窗），而这个仓库沉淀的是**“预制房间 + 建筑规范”**——面向真实高专注工作台与决策系统的**普适产品设计模式**。
 
 - **8 条跨页面普适设计公理**：沉淀空间稳态律、枢纽—作业页微 SOP 闭环、唯一事实源与上游锁账、不可变审计账本、多条件硬门控、表单反噪音紧凑对齐、按需放大与能力门控，详见 **[跨页面普适产品设计公理](patterns/design-principles.md)**。
-- **4 套克制配色预设 + 统一 6 级字阶**：先以灰阶白模定骨架，现已升级为完整语义 Token 体系（`灰阶白模 / 冷静石板蓝 / 温润纸感 / 深邃暗夜` 一键换肤，全站字阶统一至 `12px～20px` 易读规范），详见 **[视觉主题、配色模式与统一字阶规范](patterns/visual-theming.md)**。
+- **双模式色彩体系 + 组件着色规范 + 统一 6 级字阶**：只保留「白板模式（看骨架）」与一套克制耐看的「暖瓷色彩模式（私人银行暖瓷 × 曜墨 × 暗香槟金 · 全站去绿）」，并沉淀 75/20/5 面积律、同色系三元组与组件着色矩阵，详见 **[色彩模式、组件着色规律与统一字阶规范](patterns/visual-theming.md)**。
 - **每块积木四位一体（单一事实源）**：`spec.md`（设计原则与反模式）+ 唯一组件源码（`module.css` + `module.js`）+ 独立展厅壳（`demo.html`）。总装页直接挂载各模块源码，零构建、`file://` 双击即跑，详见 **[零构建单一事实源架构规范](patterns/module-architecture.md)**。
 
 ---
@@ -106,9 +106,9 @@
 
 ```text
 product-pattern-book/
-├── app.html                             # 全站三层驾驶舱统一总装（00～06 完整闭环 + 4 套主题一键换肤）
+├── app.html                             # 全站三层驾驶舱统一总装（00～06 完整闭环 · 白板 / 暖瓷色彩双模式）
 ├── index.html                           # 在线展厅首页（双击本地预览 & GitHub Pages）
-├── tokens.css                           # 4 套主题语义 Token + 统一 6 级字阶规范
+├── tokens.css                           # 白板 / 暖瓷色彩双模式语义 Token + 统一 6 级字阶规范
 └── patterns/
     ├── page-types.md                    # 工作平台六类页面范式 + 横切边界态
     ├── design-principles.md             # 8 条跨页面普适产品设计公理（v1.0）

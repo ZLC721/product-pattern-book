@@ -7,6 +7,7 @@
   position: relative;
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -57,8 +58,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
-  padding: 0 10px;
+  height: 26px;
+  padding: 0 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--btn-primary-bg);
   background: var(--btn-primary-bg);
@@ -82,7 +83,7 @@
   border-color: var(--btn-done-bg);
   background: var(--btn-done-bg);
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(21, 128, 61, 0.28);
+  box-shadow: 0 2px 8px rgba(148, 99, 44, 0.24);
 }
 
 .dt-hd-back--done:hover {
@@ -183,7 +184,7 @@
 .dt-hd-picker-btn:hover,
 .dt-hd-picker-btn[aria-expanded="true"] {
   border-color: var(--gray-900);
-  background: var(--bg);
+  background: var(--surface-tint);
 }
 
 .dt-hd-picker-name {
@@ -337,7 +338,7 @@
 }
 
 .dt-hd-rule-link:hover {
-  background: var(--bg);
+  background: var(--surface-tint);
   border-color: var(--border);
   color: var(--text-primary);
 }
@@ -459,7 +460,7 @@
   font-size: var(--fs-sm);
   font-weight: 500;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -529,7 +530,7 @@
 .dt-hd-pop-head {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -635,7 +636,7 @@
 }
 
 .dt-hd-opt:hover {
-  background: var(--bg);
+  background: var(--surface-tint);
 }
 
 .dt-hd-opt[aria-selected="true"] {
@@ -729,7 +730,7 @@
 .dt-hd-pop-foot {
   padding: 7px 12px;
   border-top: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -796,7 +797,7 @@
   color: var(--text-secondary);
   padding: 1px 6px;
   border-radius: 4px;
-  background: var(--bg);
+  background: var(--surface-tint);
   border: 1px solid var(--border);
   white-space: nowrap;
 }
@@ -881,9 +882,24 @@
   padding: 0 8px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   color: var(--text-secondary);
   font-size: var(--fs-sm);
   font-weight: 500;
   white-space: nowrap;
+}
+
+.dt-hd-c-hold {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--highlight-light);
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }

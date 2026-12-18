@@ -28,7 +28,8 @@
     let extDraftAmt = 20000;
     let extDraftNote = "";
     let lastUndoAction = null; // { batchId, summary }
-    let entryOpen = false; // 用于「提现/划转」或「补录成交/分红」
+    let entryOpen = false; // 用于「停泊债调配」「提现/划转」或「录入分红」
+    let entryMode = "transfer"; // transfer | bond | dividend
     let entryError = "";
     let confirmReverseId = null;
     let backContext = opts.backContext || null;
@@ -337,6 +338,42 @@
         );
       }
 
+      if (activeTab === "transfers" && entryMode === "bond") {
+        const bA = ov && ov.books ? ov.books.rotation : { liquidCash: 0, parkingMv: 0 };
+        const bonds = (store.getSystemPrefs && store.getSystemPrefs().parkingBonds) || ["低波债券 A", "国债指数 B", "货币增强 C"];
+        const bondOpts = bonds.map((bn) => '<option value="' + escapeHtml(bn) + '">' + escapeHtml(bn) + "</option>").join("");
+        const defRedeemAmt = bA.parkingMv > 0 ? Math.min(Math.round(bA.parkingMv), 3000) : 0;
+        return (
+          '<div class="pf-lg-entry-bar">' +
+            '<div class="pf-lg-entry-head">' +
+              '<div style="display:flex;align-items:center;gap:8px;">' +
+                '<span class="pf-lg-pop-badge">停泊债调配</span>' +
+                '<span class="pf-lg-entry-hint">账本 A 当前活期 ¥' + fmtMoney(bA.liquidCash) + " · 停泊债 ¥" + fmtMoney(bA.parkingMv) + "（确认后实时同步月度决策与持仓）</span>" +
+              "</div>" +
+            "</div>" +
+            '<div class="pf-lg-form-row">' +
+              '<label class="pf-lg-field"><span>所属账本</span><select data-f="bondStrategy">' +
+                '<option value="rotation" selected>账本 A · 周期轮动</option>' +
+                '<option value="breakout">账本 B · 趋势突破</option>' +
+                '<option value="dividend">账本 C · 红利沉淀池</option>' +
+              "</select></label>" +
+              '<label class="pf-lg-field"><span>调配方向</span><select data-f="bondDir">' +
+                '<option value="redeem" selected>债券变现 → 活期</option>' +
+                '<option value="park">活期转入 → 停泊债券</option>' +
+              "</select></label>" +
+              '<label class="pf-lg-field"><span>停泊标的</span><select data-f="bondName">' + bondOpts + "</select></label>" +
+              '<label class="pf-lg-field"><span>调配金额 (¥)</span><input type="number" step="100" min="0" data-f="bondAmt" value="' + defRedeemAmt + '" style="width:88px;text-align:right;font-weight:600;" /></label>' +
+              '<label class="pf-lg-field"><span>手续费 (¥)</span><input type="number" step="0.1" min="0" data-f="bondFee" value="0.20" style="width:66px;text-align:right;" /></label>' +
+              '<div class="pf-lg-form-acts">' +
+                '<button type="button" class="pf-lg-btn pf-lg-btn--sm pf-lg-btn--primary" data-role="save-entry">确认调配</button>' +
+                '<button type="button" class="pf-lg-btn pf-lg-btn--sm" data-role="close-entry">取消</button>' +
+              "</div>" +
+            "</div>" +
+            (entryError ? '<div class="pf-lg-entry-err">⚠ ' + escapeHtml(entryError) + "</div>" : "") +
+          "</div>"
+        );
+      }
+
       /* 资金页的次级浮框：提现 / 手动划转（带双单向阀硬约束 + 清晰表头 + 0px 跳动） */
       return (
         '<div class="pf-lg-entry-bar">' +
@@ -555,9 +592,10 @@
 
       const subActionHtml = activeTab === "trades"
         ? '<span class="pf-lg-readonly-hint">由策略决策页执行后自动沉淀</span>'
-        : '<button type="button" class="pf-lg-btn pf-lg-btn--sm' + (activeTab === "dividends" ? " pf-lg-btn--primary" : "") + '" data-role="open-entry" ' + (isBlank ? "disabled" : "") + ">" +
-            (activeTab === "dividends" ? "+ 记一笔分红" : "提现 / 划转") +
-          "</button>";
+        : activeTab === "dividends"
+          ? '<button type="button" class="pf-lg-btn pf-lg-btn--sm pf-lg-btn--primary" data-role="open-entry" ' + (isBlank ? "disabled" : "") + ">+ 记一笔分红</button>"
+          : '<button type="button" class="pf-lg-btn pf-lg-btn--sm" data-role="open-bond" ' + (isBlank ? "disabled" : "") + ">停泊债调配</button>" +
+            '<button type="button" class="pf-lg-btn pf-lg-btn--sm" data-role="open-entry" ' + (isBlank ? "disabled" : "") + ">提现 / 划转</button>";
 
       const bodyHtml = isPlanned
         ? '<div class="pf-lg-empty">' +
@@ -794,8 +832,34 @@
         });
       }
 
+      const openBond = container.querySelector('[data-role="open-bond"]');
+      if (openBond) {
+        openBond.addEventListener("click", () => {
+          if (entryOpen && entryMode === "bond") {
+            entryOpen = false;
+          } else {
+            entryOpen = true;
+            entryMode = "bond";
+          }
+          entryError = "";
+          render(true);
+        });
+      }
+
       const openEntry = container.querySelector('[data-role="open-entry"]');
-      if (openEntry) openEntry.addEventListener("click", () => { entryOpen = !entryOpen; entryError = ""; render(true); });
+      if (openEntry) {
+        openEntry.addEventListener("click", () => {
+          const targetMode = activeTab === "dividends" ? "dividend" : "transfer";
+          if (entryOpen && entryMode === targetMode) {
+            entryOpen = false;
+          } else {
+            entryOpen = true;
+            entryMode = targetMode;
+          }
+          entryError = "";
+          render(true);
+        });
+      }
 
       const closeEntry = container.querySelector('[data-role="close-entry"]');
       if (closeEntry) closeEntry.addEventListener("click", () => { entryOpen = false; entryError = ""; render(true); });
@@ -828,6 +892,32 @@
               shares: val("shares"), dps: val("dps"), netAmt: val("netAmt"), tax: val("tax")
             });
             if (opts.onLedgerMutate) opts.onLedgerMutate("已记录股息分红并同步更新对应策略现金池（策略 A 月度决策已自动刷新）。");
+          } else if (activeTab === "transfers" && entryMode === "bond") {
+            const sid = val("bondStrategy") || "rotation";
+            const dir = val("bondDir") || "redeem";
+            const name = val("bondName") || "低波债券 A";
+            const amt = Math.max(0, Number(val("bondAmt")) || 0);
+            const fee = Math.max(0, Number(val("bondFee")) || 0);
+            const curOv = store.getFundingOverview ? store.getFundingOverview() : null;
+            const curBook = curOv && curOv.books ? curOv.books[sid] : null;
+            if (amt <= 0) { entryError = "请输入大于 0 的调配金额"; render(true); return; }
+            if (dir === "redeem" && curBook && amt > curBook.parkingMv + 0.01) {
+              entryError = "超出当前停泊债余额（¥" + fmtMoney(curBook.parkingMv) + "）";
+              render(true);
+              return;
+            }
+            if (dir === "park" && curBook && amt + fee > curBook.liquidCash + 0.01) {
+              entryError = "超出当前可用活期余额（¥" + fmtMoney(curBook.liquidCash) + "）";
+              render(true);
+              return;
+            }
+            store.recordBondTransfer({ date: "2026-12-01", strategyId: sid, dir, name, amount: amt, fee });
+            if (opts.onLedgerMutate) {
+              opts.onLedgerMutate(
+                "已记录停泊债" + (dir === "redeem" ? "变现" : "转入") + "「" + name + "」¥" + fmtMoney(amt) +
+                "（手续费 ¥" + fmtFee(fee) + "），策略活期现金与持仓已同步刷新。"
+              );
+            }
           } else if (activeTab === "transfers") {
             const res = store.addTransfer({
               type: val("type"), strategyId: val("strategyId"), toStrategyId: val("toStrategyId"),
@@ -890,11 +980,21 @@
         const inp = container.querySelector('[data-f="extAmt"]');
         if (inp) { inp.focus(); inp.select(); }
       },
+      openBondEntry(targetScope) {
+        activeTab = "transfers";
+        scope = targetScope || "rotation";
+        typeFilter = "all";
+        entryOpen = true;
+        entryMode = "bond";
+        entryError = "";
+        render(false);
+      },
       openDividendEntry(targetScope) {
         activeTab = "dividends";
         scope = targetScope || "all";
         typeFilter = "all";
         entryOpen = true;
+        entryMode = "dividend";
         entryError = "";
         render(false);
       },

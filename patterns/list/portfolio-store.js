@@ -338,24 +338,36 @@
       return out;
     }
 
-    /* 资产构成堆叠条数据（进攻持仓分组 + 现金停泊 + 活期现金） */
-    function getComposition(scope) {
+    /* 资产构成堆叠条数据：
+     * - 全盘汇总（scope="all"）：支持按策略（strategy）或按资产大类（asset），绝不混用策略 A 专属赛道；
+     * - 单策略内（如策略 A）：按策略内部赛道（track）分类。
+     */
+    function getComposition(scope, mode) {
       const summary = getSummary(scope);
       const total = summary.totalAssets > 0 ? summary.totalAssets : 1;
       const activeLots = state.lots
         .filter((l) => l.shares > 0 && !l.isParking && matchScope(l.strategyId, scope))
         .map(enrichLot);
-      const distinctStrategies = new Set(activeLots.map((l) => l.strategyId));
-      const groupByStrategy = (!scope || scope === "all") && distinctStrategies.size > 1;
+      const isAll = !scope || scope === "all";
+      const effMode = isAll ? (mode === "asset" ? "asset" : "strategy") : "track";
 
       const buckets = new Map();
       activeLots.forEach((l) => {
-        const key = groupByStrategy ? l.strategyLabel : (l.track || l.assetType);
+        const key = effMode === "strategy"
+          ? l.strategyLabel
+          : effMode === "asset"
+            ? l.assetType
+            : (l.track || l.assetType);
+        const filterKind = effMode === "strategy"
+          ? "strategy"
+          : effMode === "asset"
+            ? "assetType"
+            : "track";
         if (!buckets.has(key)) {
           buckets.set(key, {
-            id: (groupByStrategy ? "strat:" : "track:") + key,
+            id: filterKind + ":" + key,
             label: key,
-            filterKind: groupByStrategy ? "strategy" : "track",
+            filterKind,
             filterVal: key,
             kind: "holding",
             amount: 0

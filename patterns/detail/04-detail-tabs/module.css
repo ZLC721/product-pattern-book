@@ -5,6 +5,7 @@
 .dt-tb {
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -74,7 +75,7 @@
   bottom: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--gray-900);
+  background: var(--btn-primary-bg);
 }
 
 .dt-tb-count {
@@ -181,7 +182,7 @@
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-muted);
-  background: var(--bg);
+  background: var(--surface-tint);
 }
 
 .dt-tb-table th.dt-tb-num,
@@ -199,7 +200,7 @@
 }
 
 .dt-tb-group-th--in {
-  background: #f6f6f5 !important;
+  background: var(--surface-tint) !important;
   color: var(--text-secondary) !important;
 }
 
@@ -232,15 +233,15 @@
 }
 
 .dt-tb-wave-row:hover {
-  background: var(--bg);
+  background: var(--row-hover);
 }
 
 .dt-tb-wave-row[data-selected="true"] {
-  background: var(--surface-subtle);
+  background: var(--row-selected-bg);
 }
 
 .dt-tb-wave-row[data-selected="true"] td:first-child {
-  box-shadow: inset 3px 0 0 var(--gray-900);
+  box-shadow: inset 3px 0 0 var(--row-selected-border);
 }
 
 .dt-tb-sig-row {
@@ -317,7 +318,7 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 12px;
-  background: var(--bg);
+  background: var(--surface-tint);
   border-radius: 0 0 calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px);
   font-size: var(--fs-sm);
   color: var(--text-muted);
@@ -374,7 +375,7 @@
   text-align: center;
   font-size: var(--fs-base);
   color: var(--text-muted);
-  background: var(--bg);
+  background: var(--surface-tint);
   border: 1px dashed var(--gray-300);
   border-radius: var(--radius-sm);
 }
@@ -469,7 +470,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--bg);
+  background: var(--surface-tint);
   box-shadow: inset 0 -1px 0 var(--border);
 }
 
@@ -502,9 +503,9 @@
 }
 
 .dt-tb-sig-pill--bot {
-  color: #15803d !important;
+  color: var(--highlight-text) !important;
   border-color: rgba(22, 163, 74, 0.35) !important;
-  background: #f0fdf4 !important;
+  background: var(--highlight-soft) !important;
 }
 
 /* 手动放大明细：铺满整个工作台内容区（不遮盖顶部准则、左侧全局导航与底部 AI 副驾） */

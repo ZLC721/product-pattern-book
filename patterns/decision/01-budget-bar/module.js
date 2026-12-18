@@ -101,12 +101,14 @@
         const msg = hasBond
           ? ("活期现金差 <strong>¥" + fmtMoney(data.cashGap) + "</strong> · 需提前变现债券")
           : ("活期现金差 <strong>¥" + fmtMoney(data.cashGap) + "</strong> · 请补足资金");
-        return (
-          '<span class="dc-bd-t2" data-done="false" title="立即可买活期现金 ¥' + fmtMoney(data.availLiquidCash) + '（含本期新增 + 池内活期 + 已确认退出/分红），停泊债券 ¥' + fmtMoney(data.bondCash) + '">' +
-            "<span>" + msg + "</span>" +
-            (hasBond ? '<button type="button" class="dc-bd-t2-btn" data-role="quick-redeem">记赎回</button>' : "") +
-          "</span>"
-        );
+        const canJumpBond = hasBond && typeof opts.onOpenBondLedger === "function";
+        return canJumpBond
+          ? '<button type="button" class="dc-bd-t2" style="cursor:pointer;" data-done="false" data-role="jump-bond-ledger" title="立即可买活期现金 ¥' + fmtMoney(data.availLiquidCash) + '，停泊债券 ¥' + fmtMoney(data.bondCash) + '；点击前往「资金台账 → 停泊债调配」变现">' +
+              "<span>" + msg + " ↗</span>" +
+            "</button>"
+          : '<span class="dc-bd-t2" data-done="false" title="立即可买活期现金 ¥' + fmtMoney(data.availLiquidCash) + '（含本期分入 + 池内活期 + 已确认止损/分红），停泊债券 ¥' + fmtMoney(data.bondCash) + '">' +
+              "<span>" + msg + "</span>" +
+            "</span>";
       }
       if ((data.bondLogs && data.bondLogs.length > 0) || data.phase === "prep_remind") {
         return (
@@ -119,6 +121,12 @@
     }
 
     function bindGapPillBtn() {
+      const jb = container.querySelector('[data-role="jump-bond-ledger"]');
+      if (jb) {
+        jb.addEventListener("click", () => {
+          if (opts.onOpenBondLedger) opts.onOpenBondLedger();
+        });
+      }
       const qr = container.querySelector('[data-role="quick-redeem"]');
       if (qr) {
         qr.addEventListener("click", () => {
@@ -164,7 +172,7 @@
 
       const idleTip =
         "待配现金池总计 ¥" + fmtMoney(data.idleCash) +
-        " = 活期现金 ¥" + fmtMoney(data.liquidCash) + "（立即可买）+ 停泊债券 ¥" + fmtMoney(data.bondCash) + "（需提前变现）。点击「调配」可记一笔债券赎回或闲钱转债。";
+        " = 活期现金 ¥" + fmtMoney(data.liquidCash) + "（立即可买）+ 停泊债券 ¥" + fmtMoney(data.bondCash) + "（停泊债变现与转入统一在「资金台账 → 停泊债调配」操作）。";
 
       let bondPopHtml = "";
       if (activePop === "bond" && !isEmpty && !data.committed) {
@@ -215,20 +223,14 @@
               '<span class="dc-bd-meta">· 执行日 <strong>' + (isEmpty ? "—" : data.execDate) + "</strong></span>" +
               '<span data-role="gap-slot">' + buildLiquidityPillHtml(isEmpty) + "</span>" +
             "</div>" +
-            '<div class="dc-bd-right">' +
-              '<button type="button" class="dc-bd-rule-btn" data-role="jump-settings" title="策略级风控与配置参数统一在系统设置中维护">' +
-                (isAbs ? "风控规则只读 · 改配置 ↗" : "风控阈值 · 冷静期 · 改参数 ↗") +
-              "</button>" +
-            "</div>" +
           "</div>" +
 
           '<div class="dc-bd-grid">' +
             (data.ledgerSynced
-              ? '<div class="dc-bd-cell dc-bd-cell--locked" title="来自「资金台账」统一分配给策略 A 的本周期到账资金（只读锁账，避免上下游对不上账；如需少买可在下方配额表取消勾选或调低个股配置额）">' +
-                  '<span class="dc-bd-k">本期分入 🔒</span>' +
+              ? '<div class="dc-bd-cell dc-bd-cell--locked" title="来自「资金台账」统一分配给策略 A 的本周期到账资金（只读锁账；外部注入请在资金台账操作）">' +
+                  '<span class="dc-bd-k">本期分入</span>' +
                   '<span class="dc-bd-v-wrap">' +
                     '<span class="dc-bd-v" data-val="cashflowVal">' + (isEmpty ? "—" : ("¥" + fmtMoney(data.cashflow))) + "</span>" +
-                    '<span data-role="cf-sync-slot">' + buildCashflowSyncHtml(isEmpty) + "</span>" +
                   "</span>" +
                 "</div>"
               : '<div class="dc-bd-cell dc-bd-cell--input" title="手填项：本期新增投入资金，修改后全表实时重算">' +
@@ -236,12 +238,9 @@
                   '<input type="number" step="1000" min="0" class="dc-bd-input" data-role="cashflow-input" value="' + (isEmpty ? 0 : data.cashflow) + '" ' + (isEmpty || data.committed ? "disabled" : "") + " />" +
                 "</div>") +
             '<div class="dc-bd-cell" title="' + escapeHtml(returnTip) + '">' +
-              '<span class="dc-bd-k">' + (isAbs ? "退出 / 分红 ⓘ" : "退出/分红回流 ⓘ") + "</span>" +
+              '<span class="dc-bd-k">' + (isAbs ? "退出 / 分红 ⓘ" : "上月止损/分红回流 ⓘ") + "</span>" +
               '<span class="dc-bd-v-wrap">' +
                 '<span class="dc-bd-v" data-val="prevReturn">' + (isEmpty ? "—" : fmtMoney(data.prevReturn)) + "</span>" +
-                (typeof opts.onOpenDividendLedger === "function"
-                  ? '<button type="button" class="dc-bd-mini-btn dc-bd-mini-btn--sync" data-role="open-div-ledger" title="全站分红统一在「资金台账 → 股息分红」录入，杜绝重复记账" ' + (isEmpty ? "disabled" : "") + ">记分红 ↗</button>"
-                  : "") +
               "</span>" +
             "</div>" +
             '<div class="dc-bd-cell" title="' + escapeHtml(idleTip) + '">' +
@@ -249,7 +248,6 @@
               '<span class="dc-bd-v-wrap">' +
                 '<span class="dc-bd-v" data-val="idleCash">' + (isEmpty ? "—" : fmtMoney(data.idleCash)) + "</span>" +
                 (!isEmpty && data.bondCash > 0 ? '<span class="dc-bd-sub-tag" data-val="bondTag">债' + fmtMoney(data.bondCash) + "</span>" : '<span class="dc-bd-sub-tag" data-val="bondTag"></span>') +
-                '<button type="button" class="dc-bd-mini-btn" data-role="open-bond" title="记录债券变现（赎回）或闲置活期转入停泊债券" ' + (isEmpty || data.committed ? "disabled" : "") + ">调配</button>" +
               "</span>" +
             "</div>" +
             '<div class="dc-bd-cell dc-bd-cell--key" title="' + escapeHtml(formulaTip) + '">' +
@@ -266,19 +264,19 @@
               '<span class="dc-bd-v" data-val="sigN">' + sigText + "</span>" +
             "</div>" +
             '<div class="dc-bd-cell">' +
-              '<span class="dc-bd-k">基准参考</span>' +
+              '<span class="dc-bd-k">' + (isAbs ? "基准参考" : "目标波动率") + "</span>" +
               '<span class="dc-bd-v ' + (data.refMetric === null ? "dc-bd-v--muted" : "") + '" data-val="refMetric">' + (isEmpty ? "—" : (data.refMetric === null ? "待校准" : fmtPct(data.refMetric, 1))) + "</span>" +
             "</div>" +
             '<div class="dc-bd-cell">' +
-              '<span class="dc-bd-k">当前波动参考</span>' +
+              '<span class="dc-bd-k">' + (isAbs ? "当前波动参考" : "当前波动率") + "</span>" +
               '<span class="dc-bd-v" data-val="curMetric">' + (isEmpty || data.curMetric === null ? "—" : fmtPct(data.curMetric, 1)) + "</span>" +
             "</div>" +
             '<div class="dc-bd-cell">' +
-              '<span class="dc-bd-k">仓位系数</span>' +
+              '<span class="dc-bd-k">' + (isAbs ? "仓位系数" : "缩放系数") + "</span>" +
               '<span class="dc-bd-v ' + (!isEmpty && data.posCoef < 0.99 ? "dc-bd-v--warn" : "") + '" data-val="posCoef">' + (isEmpty ? "—" : data.posCoef.toFixed(2)) + "</span>" +
             "</div>" +
             '<div class="dc-bd-cell">' +
-              '<span class="dc-bd-k">动态调节系数</span>' +
+              '<span class="dc-bd-k">' + (isAbs ? "动态调节系数" : "胜率系数") + "</span>" +
               '<span class="dc-bd-v ' + (!isEmpty && data.adjCoef < 0.99 ? "dc-bd-v--warn" : "") + '" data-val="adjCoef">' + (isEmpty ? "—" : data.adjCoef.toFixed(2)) + "</span>" +
             "</div>" +
           "</div>" +

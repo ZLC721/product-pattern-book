@@ -27,6 +27,7 @@
   min-height: 0;
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -635,7 +636,7 @@
 }
 
 .fm-st-btn:hover:not(:disabled) {
-  background: var(--bg);
+  background: var(--surface-tint);
   border-color: var(--gray-400);
 }
 
@@ -674,7 +675,7 @@
 }
 
 .fm-st-btn--ghost:hover:not(:disabled) {
-  background: var(--bg);
+  background: var(--surface-tint);
   color: var(--text-primary);
 }
 
@@ -828,7 +829,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
-  background: var(--bg);
+  background: var(--surface-tint);
 }
 
 .fm-st-seg-btn {
@@ -1093,8 +1094,8 @@
   padding: 0 14px;
   border-radius: var(--radius-sm);
   border: none;
-  background: #16a34a;
-  color: #ffffff;
+  background: var(--btn-done-bg);
+  color: var(--btn-done-fg);
   font: inherit;
   font-size: var(--fs-base);
   font-weight: 600;
@@ -1103,7 +1104,7 @@
 }
 
 .fm-st-dirty-save:hover:not(:disabled) {
-  background: var(--btn-done-bg);
+  background: var(--btn-done-hover);
 }
 
 .fm-st-dirty-save:disabled {

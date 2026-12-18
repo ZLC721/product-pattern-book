@@ -10,7 +10,8 @@
 (function () {
   window.PPBModules = window.PPBModules || {};
 
-  const SEG_COLORS = ["#3b82f6", "#6366f1", "#0d9488", "#f59e0b", "#ec4899", "#8b5cf6", "#0284c7"];
+  /* 私行级低饱和莫兰迪阶梯色（酒红 → 玫棕 → 暗香槟铜 → 冷雾石板蓝 → 蓝灰 → 暖灰棕） */
+  const SEG_COLORS = ["#7c2d36", "#a8525b", "#9e7540", "#4d677a", "#6b7888", "#88766c", "#5b6c7a"];
 
   function escapeHtml(s) {
     return String(s || "")
@@ -99,8 +100,8 @@
     const pathD = pts.map((v, i) => (i === 0 ? "M" : "L") + xOf(i).toFixed(1) + "," + yOf(v).toFixed(1)).join(" ");
     const areaD = pathD + " L" + (padL + plotW).toFixed(1) + "," + (padT + plotH).toFixed(1) + " L" + padL + "," + (padT + plotH).toFixed(1) + " Z";
     const isGain = curPrice >= (costPrice || curPrice);
-    const strokeCol = isParking ? "#64748b" : isGain ? "#dc2626" : "#15803d";
-    const fillCol = isParking ? "rgba(100,116,139,0.10)" : isGain ? "rgba(220,38,38,0.09)" : "rgba(21,128,61,0.09)";
+    const strokeCol = isParking ? "#64748b" : isGain ? "#8a2f39" : "#3e5c6e";
+    const fillCol = isParking ? "rgba(100,116,139,0.10)" : isGain ? "rgba(138,47,57,0.10)" : "rgba(62,92,110,0.10)";
 
     const costY = yOf(costPrice);
     const riskY = !isParking && riskLine ? yOf(riskLine) : null;
@@ -126,7 +127,7 @@
     return (
       '<div class="pf-hd-spark-box">' +
         '<div class="pf-hd-spark-head">' +
-          "<span>建仓以来轨迹（示意）</span>" +
+          "<span>建仓以来轨迹</span>" +
           '<span class="pf-hd-spark-meta">高 ' + fmtPrice(peakPrice) + " · 现 " + fmtPrice(curPrice) + "</span>" +
         "</div>" +
         '<svg class="pf-hd-spark-svg" viewBox="0 0 ' + W + " " + H + '" width="100%" height="' + H + '" role="img" aria-label="持仓迷你走势与风控线">' +
@@ -134,8 +135,8 @@
           '<line x1="' + padL + '" y1="' + costY.toFixed(1) + '" x2="' + (padL + plotW) + '" y2="' + costY.toFixed(1) + '" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,2.5" />' +
           '<text x="' + (padL + plotW + 4) + '" y="' + Math.max(10, Math.min(H - 3, costLblY)).toFixed(1) + '" font-size="9.5" fill="#64748b" font-variant-numeric="tabular-nums">成本 ' + fmtPrice(costPrice) + "</text>" +
           (riskY !== null
-            ? '<line x1="' + padL + '" y1="' + riskY.toFixed(1) + '" x2="' + (padL + plotW) + '" y2="' + riskY.toFixed(1) + '" stroke="' + (breached ? "#dc2626" : "#d97706") + '" stroke-width="1.15" stroke-dasharray="2.5,2" />' +
-              '<text x="' + (padL + plotW + 4) + '" y="' + Math.max(10, Math.min(H - 3, riskLblY)).toFixed(1) + '" font-size="9.5" font-weight="600" fill="' + (breached ? "#dc2626" : "#b45309") + '" font-variant-numeric="tabular-nums">止损 ' + fmtPrice(riskLine) + "</text>"
+            ? '<line x1="' + padL + '" y1="' + riskY.toFixed(1) + '" x2="' + (padL + plotW) + '" y2="' + riskY.toFixed(1) + '" stroke="' + (breached ? "#9f1239" : "#b57b32") + '" stroke-width="1.15" stroke-dasharray="2.5,2" />' +
+              '<text x="' + (padL + plotW + 4) + '" y="' + Math.max(10, Math.min(H - 3, riskLblY)).toFixed(1) + '" font-size="9.5" font-weight="600" fill="' + (breached ? "#9f1239" : "#94632c") + '" font-variant-numeric="tabular-nums">止损 ' + fmtPrice(riskLine) + "</text>"
             : "") +
           '<path d="' + pathD + '" fill="none" stroke="' + strokeCol + '" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" />' +
           '<circle cx="' + peakX.toFixed(1) + '" cy="' + peakY.toFixed(1) + '" r="2.6" fill="#ffffff" stroke="#64748b" stroke-width="1.2" />' +
@@ -163,6 +164,7 @@
     let showParking = opts.showParking !== false;
     let query = "";
     let statusFilter = "all"; // all | profit | loss | risk
+    let compMode = "strategy"; // 全盘汇总分类口径：strategy（按策略） | asset（按资产大类）
     let compFilter = null; // { id, label, filterKind, filterVal } | null
     let sortKey = "marketVal"; // marketVal | pnlAmt | pnlPct | drawdownPct | weightPct | distToRiskPct | buyDate
     let sortDir = "desc"; // asc | desc
@@ -201,6 +203,8 @@
             if (item.isParking || item.track !== compFilter.filterVal) return false;
           } else if (compFilter.filterKind === "strategy") {
             if (item.isParking || item.strategyLabel.indexOf(compFilter.filterVal) === -1) return false;
+          } else if (compFilter.filterKind === "assetType") {
+            if (item.isParking || item.assetType !== compFilter.filterVal) return false;
           }
         }
         if (statusFilter === "profit") return !item.isParking && item.pnlAmt > 0;
@@ -258,8 +262,8 @@
       let colorIdx = 0;
       const segsWithColor = comp.segments.map((s) => {
         let col;
-        if (s.kind === "cash") col = "#cbd5e1";
-        else if (s.kind === "parking") col = "#94a3b8";
+        if (s.kind === "cash") col = "#d8dde6";
+        else if (s.kind === "parking") col = "#aeb6c4";
         else {
           col = SEG_COLORS[colorIdx % SEG_COLORS.length];
           colorIdx += 1;
@@ -299,14 +303,24 @@
         })
         .join("");
 
+      const modeSwitchHtml = scope === "all"
+        ? '<div class="pf-hd-seg" role="group" aria-label="全盘资产分类方式" style="height:22px;">' +
+            '<button type="button" class="pf-hd-seg-btn" style="height:16px;font-size:11px;padding:0 6px;" data-comp-mode="strategy" aria-pressed="' + (compMode === "strategy") + '">按策略</button>' +
+            '<button type="button" class="pf-hd-seg-btn" style="height:16px;font-size:11px;padding:0 6px;" data-comp-mode="asset" aria-pressed="' + (compMode === "asset") + '">按资产大类</button>' +
+          "</div>"
+        : "";
+
       return (
         '<div class="pf-hd-comp">' +
           '<div class="pf-hd-comp-bar" role="group" aria-label="资产构成占比条">' + barHtml + "</div>" +
           '<div class="pf-hd-comp-row">' +
             '<div class="pf-hd-comp-legs">' + legHtml + "</div>" +
-            (compFilter
-              ? '<button type="button" class="pf-hd-comp-clear" data-role="clear-comp">筛选：' + escapeHtml(compFilter.label) + " ×</button>"
-              : '<span class="pf-hd-comp-hint">点色块联动筛持仓</span>') +
+            '<div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">' +
+              (compFilter
+                ? '<button type="button" class="pf-hd-comp-clear" data-role="clear-comp">筛选：' + escapeHtml(compFilter.label) + " ×</button>"
+                : "") +
+              modeSwitchHtml +
+            "</div>" +
           "</div>" +
         "</div>"
       );
@@ -364,7 +378,6 @@
                 '<div class="pf-hd-dw-kv"><span>阶段高点 / 回撤</span><strong>' + fmtPrice(item.peakPrice) + " · " + ddTxt + "</strong></div>" +
                 '<div class="pf-hd-dw-kv"><span>移动风控线</span><strong>' + riskTxt + "</strong></div>" +
               "</div>" +
-              '<div class="pf-hd-dw-note">派生只读原则：持仓由成交台账自动派生，如需卖出/减仓请前往「05 月度决策」走标准退出与手续费回写流程。</div>' +
             "</div>" +
             '<div class="pf-hd-dw-foot">' +
               '<button type="button" class="pf-hd-btn" data-dw-ledger="' + escapeHtml(item.name) + '">看流水 ↗</button>' +
@@ -424,7 +437,6 @@
             (item.lots.length > 0
               ? '<div class="pf-hd-dw-lots"><span style="font-size:11px;color:var(--text-muted);font-weight:600;">底层持仓批次（' + item.lotCount + " 批）</span>" + subLotsHtml + "</div>"
               : "") +
-            '<div class="pf-hd-dw-note">派生只读原则：汇总持仓由底层成交记录自动聚合，增减仓均在执行页或成交台账留痕。</div>' +
           "</div>" +
           '<div class="pf-hd-dw-foot">' +
             '<button type="button" class="pf-hd-btn" data-dw-ledger="' + escapeHtml(item.name) + '">看流水 ↗</button>' +
@@ -462,7 +474,7 @@
             }
           }
           return (
-            '<tr data-row-key="' + escapeHtml(l.lotId) + '" data-selected="' + (selectedKey === l.lotId ? "true" : "false") + '" data-parking="' + (l.isParking ? "true" : "false") + '">' +
+            '<tr data-row-key="' + escapeHtml(l.lotId) + '" data-selected="' + (selectedKey === l.lotId ? "true" : "false") + '" data-parking="' + (l.isParking ? "true" : "false") + '"' + (l.breachedRisk ? ' data-risk="breached"' : "") + ">" +
               '<td>' +
                 '<span class="pf-hd-name">' + escapeHtml(l.name) + "</span>" +
                 '<span class="pf-hd-code">' + escapeHtml(l.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
@@ -484,8 +496,16 @@
         })
         .join("");
 
+      const stratLotCnt = list.filter((l) => !l.isParking).length;
+      const parkLotCnt = list.filter((l) => l.isParking).length;
+      const lotFootText = (hasFilter ? "当前筛选合计" : "合计") + "（策略持仓 " + stratLotCnt + " 批" + (parkLotCnt > 0 ? (" · 现金停泊 " + parkLotCnt + " 笔") : "") + "）";
       return (
         '<table class="pf-hd-table">' +
+          "<colgroup>" +
+            '<col style="width:21%;"><col style="width:9%;"><col style="width:10%;">' +
+            '<col style="width:7%;"><col style="width:7.5%;"><col style="width:7.5%;">' +
+            '<col style="width:8.5%;"><col style="width:11%;"><col style="width:10.5%;"><col style="width:8%;">' +
+          "</colgroup>" +
           "<thead><tr>" +
             "<th>" + (isAbs ? "标的 / 批次" : "标的 / 批次") + "</th>" +
             "<th>赛道</th>" +
@@ -500,7 +520,7 @@
           "</tr></thead>" +
           "<tbody>" + rowsHtml + "</tbody>" +
           "<tfoot><tr>" +
-            '<td colspan="8">' + (hasFilter ? "当前筛选合计" : "合计") + "（" + list.length + " 个独立批次 · 点击任意行查看走势与详情抽屉）</td>" +
+            '<td colspan="8">' + lotFootText + "</td>" +
             '<td class="pf-hd-num ' + (totPnl >= 0 ? "pf-hd-pos" : "pf-hd-neg") + '">¥' + fmtSigned(totPnl) + "</td>" +
             '<td class="pf-hd-num">¥' + fmtMoney(totMv) + "</td>" +
           "</tr></tfoot>" +
@@ -531,7 +551,7 @@
             : "<td>" + escapeHtml(x.track) + "</td>";
 
           return (
-            '<tr data-row-key="' + escapeHtml(x.key) + '" data-selected="' + (selectedKey === x.key ? "true" : "false") + '" data-parking="' + (x.isParking ? "true" : "false") + '">' +
+            '<tr data-row-key="' + escapeHtml(x.key) + '" data-selected="' + (selectedKey === x.key ? "true" : "false") + '" data-parking="' + (x.isParking ? "true" : "false") + '"' + (x.breachedRisk ? ' data-risk="breached"' : "") + ">" +
               '<td>' +
                 '<span class="pf-hd-name">' + escapeHtml(x.name) + "</span>" +
                 '<span class="pf-hd-code">' + escapeHtml(x.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
@@ -557,8 +577,23 @@
         .join("");
 
       const footSpan = isAllScope ? 7 : 6;
+      const stratSymCnt = list.filter((x) => !x.isParking).length;
+      const parkSymCnt = list.filter((x) => x.isParking).length;
+      const symFootText = (hasFilter ? "当前筛选合计" : "合计") + "（策略标的 " + stratSymCnt + " 只" + (parkSymCnt > 0 ? (" · 现金停泊 " + parkSymCnt + " 只") : "") + "）";
+      const symColgroup = isAllScope
+        ? "<colgroup>" +
+            '<col style="width:22%;"><col style="width:9%;"><col style="width:8%;">' +
+            '<col style="width:8%;"><col style="width:8%;"><col style="width:8%;">' +
+            '<col style="width:8.5%;"><col style="width:10.5%;"><col style="width:10%;"><col style="width:8%;">' +
+          "</colgroup>"
+        : "<colgroup>" +
+            '<col style="width:23%;"><col style="width:10%;"><col style="width:8.5%;">' +
+            '<col style="width:8.5%;"><col style="width:8.5%;"><col style="width:9%;">' +
+            '<col style="width:12%;"><col style="width:11.5%;"><col style="width:9%;">' +
+          "</colgroup>";
       return (
         '<table class="pf-hd-table">' +
+          symColgroup +
           "<thead><tr>" +
             "<th>标的</th>" +
             (isAllScope
@@ -574,7 +609,7 @@
           "</tr></thead>" +
           "<tbody>" + rowsHtml + "</tbody>" +
           "<tfoot><tr>" +
-            '<td colspan="' + footSpan + '">' + (hasFilter ? "当前筛选合计" : "合计") + "（" + list.length + " 只标的 · 含停泊与现金占比见顶部总览条）</td>" +
+            '<td colspan="' + footSpan + '">' + symFootText + "</td>" +
             '<td class="pf-hd-num">' + (totW * 100).toFixed(1) + "%</td>" +
             '<td class="pf-hd-num ' + (totPnl >= 0 ? "pf-hd-pos" : "pf-hd-neg") + '">¥' + fmtSigned(totPnl) + "</td>" +
             '<td class="pf-hd-num">¥' + fmtMoney(totMv) + "</td>" +
@@ -599,7 +634,7 @@
       const effectiveGroupBy = canToggleLots ? groupBy : "symbol";
 
       const sum = store.getSummary(scope);
-      const comp = store.getComposition ? store.getComposition(scope) : { segments: [] };
+      const comp = store.getComposition ? store.getComposition(scope, scope === "all" ? compMode : "track") : { segments: [] };
       const rawLots = (isEmpty || isPlanned) ? [] : store.getHoldingsByLot(scope, { query, showParking });
       const rawSyms = (isEmpty || isPlanned) ? [] : store.getHoldingsBySymbol(scope, { query, showParking });
 
@@ -623,7 +658,6 @@
         .map((st) =>
           '<button type="button" class="pf-hd-tab" data-scope="' + st.id + '" aria-selected="' + (scope === st.id ? "true" : "false") + '">' +
             escapeHtml(isAbs ? st.labelAbs : st.labelEx) +
-            (st.planned ? '<span class="pf-hd-tab-tag">待设计</span>' : "") +
           "</button>"
         )
         .join("");
@@ -683,7 +717,7 @@
               '<div class="pf-hd-bar-right">' +
                 (!isPlanned
                   ? '<input type="search" class="pf-hd-search" data-role="search" placeholder="搜标的 / 代码…" value="' + escapeHtml(query) + '" />' +
-                    '<button type="button" class="pf-hd-btn" data-role="toggle-parking" aria-pressed="' + (showParking ? "true" : "false") + '" title="显示或隐藏现金停泊类债券">' +
+                    '<button type="button" class="pf-hd-btn pf-hd-btn--park" data-role="toggle-parking" aria-pressed="' + (showParking ? "true" : "false") + '" title="显示或隐藏现金停泊类债券">' +
                       (showParking ? "✓ 含停泊(" + sum.parkingCount + ")" : "不含停泊") +
                     "</button>"
                   : "") +
@@ -745,6 +779,17 @@
             }
           }
           render(false);
+        });
+      });
+
+      container.querySelectorAll("[data-comp-mode]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const nextMode = b.getAttribute("data-comp-mode");
+          if (nextMode && nextMode !== compMode) {
+            compMode = nextMode;
+            compFilter = null;
+            render(false);
+          }
         });
       });
 

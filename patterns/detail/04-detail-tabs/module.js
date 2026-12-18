@@ -241,7 +241,7 @@
       let rightControls = "";
       if (!isEmpty) {
         if (activeTab === "waves") {
-          rightControls = '<span class="dt-tb-hint">点击行联动主图</span>';
+          rightControls = "";
         } else {
           rightControls =
             '<div class="dt-tb-seg" role="group" aria-label="明细行筛选">' +

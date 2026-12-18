@@ -5,6 +5,7 @@
 .dc-as {
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -84,7 +85,7 @@
   bottom: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--gray-900);
+  background: var(--btn-primary-bg);
 }
 
 .dc-as-cnt {
@@ -188,7 +189,7 @@
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-muted);
-  background: var(--bg);
+  background: var(--surface-tint);
   box-shadow: inset 0 -1px 0 var(--border);
 }
 
@@ -198,7 +199,7 @@
 }
 
 .dc-as-table tbody tr:hover {
-  background: var(--bg);
+  background: var(--surface-tint);
 }
 
 .dc-as-table tbody tr[data-included="false"] {
@@ -221,7 +222,7 @@
 .dc-as-chk {
   width: 14px;
   height: 14px;
-  accent-color: var(--gray-900);
+  accent-color: var(--btn-primary-bg);
   cursor: pointer;
   vertical-align: middle;
 }
@@ -282,16 +283,21 @@
 .dc-as-price-input {
   width: 66px;
   height: 24px;
-  padding: 0 5px;
+  padding: 0 6px;
   border-radius: 4px;
-  border: 1px solid #f5c6a5;
-  background: #fffaf5;
+  border: 1px solid var(--gray-300);
+  background: var(--surface);
   color: var(--text-primary);
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.dc-as-price-input:hover:not(:disabled) {
+  border-color: var(--gray-400);
 }
 
 .dc-as-amt-input {
@@ -304,9 +310,9 @@
 }
 
 .dc-as-btn--accent {
-  border-color: var(--gray-900);
-  background: var(--bg);
-  color: var(--text-primary);
+  border-color: var(--btn-primary-bg);
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
   font-weight: 600;
 }
 
@@ -315,19 +321,29 @@
   font-weight: 700;
 }
 
+.dc-as-liquid-warn {
+  color: var(--warn);
+  font-weight: 600;
+  background: var(--warn-soft);
+  border: 1px solid rgba(180, 83, 9, 0.22);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
 .dc-as-price-input:focus {
   outline: none;
-  border-color: var(--gray-900);
+  border-color: var(--btn-primary-bg);
   background: #ffffff;
+  box-shadow: 0 0 0 2px var(--highlight-light);
 }
 
 .dc-as-price-input[data-edited="true"] {
-  border-color: var(--gray-900);
-  background: #ffffff;
+  border-color: rgba(124, 45, 54, 0.55);
+  background: var(--highlight-soft);
 }
 
 .dc-as-price-input:disabled {
-  background: var(--bg);
+  background: var(--surface-tint);
   border-color: var(--border);
   color: var(--text-secondary);
   cursor: not-allowed;
@@ -357,7 +373,7 @@
 .dc-as-wfill {
   height: 100%;
   border-radius: 99px;
-  background: var(--gray-700);
+  background: var(--highlight);
 }
 
 .dc-as-lot {
@@ -408,7 +424,7 @@
   padding: 28px 20px;
   border-radius: var(--radius-md);
   border: 1px dashed var(--gray-300);
-  background: var(--bg);
+  background: var(--surface-tint);
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -436,7 +452,7 @@
   padding: 7px 12px;
   min-height: 44px;
   border-top: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   flex-shrink: 0;
   flex-wrap: wrap;
 }
@@ -480,7 +496,7 @@
 }
 
 .dc-as-note:disabled {
-  background: var(--bg);
+  background: var(--surface-tint);
   color: var(--text-muted);
 }
 
@@ -503,20 +519,23 @@
 
 .dc-as-commit-btn {
   height: 28px;
-  padding: 0 12px;
+  padding: 0 13px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--gray-900);
-  background: var(--gray-900);
-  color: #ffffff;
+  border: 1px solid var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg, #ffffff);
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: var(--btn-primary-shadow);
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .dc-as-commit-btn:hover:not(:disabled) {
-  background: var(--gray-700);
+  background: var(--btn-primary-hover);
+  border-color: var(--btn-primary-hover);
 }
 
 .dc-as-commit-btn:disabled {

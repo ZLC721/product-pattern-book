@@ -8,14 +8,14 @@
   width: 204px;
   flex: 0 0 204px;
   height: 100%;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
+  background: var(--nav-bg, var(--surface));
+  border-right: 1px solid var(--nav-border, var(--border));
   border-radius: 13px 0 0 13px;
   padding: 14px 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  transition: width 0.16s ease, flex-basis 0.16s ease, padding 0.16s ease;
+  transition: width 0.16s ease, flex-basis 0.16s ease, padding 0.16s ease, background 0.2s ease;
   user-select: none;
   box-sizing: border-box;
 }
@@ -48,15 +48,15 @@
   min-width: 0;
   font-size: var(--fs-base);
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--nav-brand-fg, var(--text-primary));
 }
 
 .sn-brand__dot {
   width: 21px;
   height: 21px;
   border-radius: 6px;
-  background: var(--gray-900);
-  color: #ffffff;
+  background: var(--nav-brand-dot-bg, var(--gray-900));
+  color: var(--nav-brand-dot-fg, #ffffff);
   font-size: var(--fs-sm);
   font-weight: 700;
   display: inline-flex;
@@ -81,7 +81,7 @@
   border-radius: 5px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--nav-fg-muted, var(--text-muted));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -91,9 +91,9 @@
 }
 
 .sn-collapse-btn:hover {
-  background: var(--surface-subtle);
-  border-color: var(--border);
-  color: var(--text-primary);
+  background: var(--nav-hover-bg, var(--surface-subtle));
+  border-color: var(--nav-sep, var(--border));
+  color: var(--nav-fg-strong, var(--text-primary));
 }
 
 /* 导航滚动体（正常单屏无滚动条，仅极窄高时优雅降级） */
@@ -120,14 +120,14 @@
 
 .sn-sec--sep {
   padding-top: 8px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--nav-sep, var(--border));
 }
 
 .sn-sec__label {
   padding: 0 8px 3px;
   font-size: var(--fs-xs);
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--nav-fg-muted, var(--text-muted));
   letter-spacing: 0.04em;
   display: flex;
   align-items: center;
@@ -146,7 +146,7 @@
   border-radius: var(--radius-sm);
   border: none;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--nav-fg, var(--text-secondary));
   font: inherit;
   font-size: var(--fs-base);
   font-weight: 500;
@@ -161,13 +161,14 @@
 }
 
 .sn-item:hover {
-  background: var(--surface-subtle);
-  color: var(--text-primary);
+  background: var(--nav-hover-bg, var(--surface-subtle));
+  color: var(--nav-fg-strong, var(--text-primary));
 }
 
 .sn-item[aria-current="page"] {
-  background: var(--gray-900);
-  color: #ffffff;
+  background: var(--nav-active-bg, var(--gray-900));
+  color: var(--nav-active-fg, #ffffff);
+  box-shadow: var(--nav-active-shadow, none);
   font-weight: 600;
 }
 
@@ -219,8 +220,8 @@
   height: 16px;
   padding: 0 5px;
   border-radius: var(--radius-pill);
-  background: var(--warn-soft);
-  color: var(--warn);
+  background: var(--nav-badge-bg, var(--warn-soft));
+  color: var(--nav-badge-fg, var(--warn));
   font-size: var(--fs-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -238,7 +239,7 @@
   width: 5px;
   height: 5px;
   border-radius: var(--radius-pill);
-  background: var(--warn);
+  background: var(--nav-dot, var(--warn));
   flex-shrink: 0;
 }
 
@@ -250,13 +251,13 @@
   width: 5px;
   height: 5px;
   border-radius: var(--radius-pill);
-  background: var(--warn);
+  background: var(--nav-dot, var(--warn));
 }
 
 .sn-tag {
   font-size: var(--fs-xs);
-  color: var(--text-muted);
-  background: var(--surface-subtle);
+  color: var(--nav-tag-fg, var(--text-muted));
+  background: var(--nav-tag-bg, var(--surface-subtle));
   border-radius: var(--radius-pill);
   padding: 1px 6px;
   line-height: 1.4;
@@ -281,7 +282,7 @@
   border-radius: var(--radius-sm);
   border: none;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--nav-fg, var(--text-secondary));
   font: inherit;
   font-size: var(--fs-base);
   font-weight: 500;
@@ -295,12 +296,12 @@
 }
 
 .sn-group__head:hover {
-  background: var(--surface-subtle);
-  color: var(--text-primary);
+  background: var(--nav-hover-bg, var(--surface-subtle));
+  color: var(--nav-fg-strong, var(--text-primary));
 }
 
 .sn-group[data-has-active="true"] > .sn-group__head {
-  color: var(--text-primary);
+  color: var(--nav-fg-strong, var(--text-primary));
   font-weight: 600;
 }
 
@@ -311,8 +312,8 @@
 }
 
 .sn[data-collapsed="true"] .sn-group[data-has-active="true"] > .sn-group__head {
-  background: var(--gray-900);
-  color: #ffffff;
+  background: var(--nav-active-bg, var(--gray-900));
+  color: var(--nav-active-fg, #ffffff);
 }
 
 .sn[data-collapsed="true"] .sn-group__head .sn-item__text,
@@ -322,7 +323,7 @@
 
 .sn-group__chev {
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--nav-fg-muted, var(--text-muted));
   transition: transform 0.14s ease;
 }
 
@@ -336,7 +337,7 @@
   gap: 1px;
   padding: 2px 0 3px 16px;
   margin-left: 11px;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--nav-sep, var(--border));
 }
 
 .sn-group[data-expanded="false"] .sn-group__children,
@@ -351,7 +352,7 @@
   border-radius: var(--radius-sm);
   border: none;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--nav-fg, var(--text-secondary));
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 500;
@@ -364,13 +365,14 @@
 }
 
 .sn-subitem:hover {
-  background: var(--surface-subtle);
-  color: var(--text-primary);
+  background: var(--nav-hover-bg, var(--surface-subtle));
+  color: var(--nav-fg-strong, var(--text-primary));
 }
 
 .sn-subitem[aria-current="page"] {
-  background: var(--gray-900);
-  color: #ffffff;
+  background: var(--nav-active-bg, var(--gray-900));
+  color: var(--nav-active-fg, #ffffff);
+  box-shadow: var(--nav-active-shadow, none);
   font-weight: 600;
 }
 
@@ -387,7 +389,7 @@
 .sn-foot {
   margin-top: auto;
   padding-top: 8px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--nav-sep, var(--border));
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -396,7 +398,7 @@
 .sn-status {
   padding: 2px 8px 0;
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--nav-fg-muted, var(--text-muted));
   display: flex;
   align-items: center;
   gap: 6px;
@@ -417,7 +419,7 @@
   width: 6px;
   height: 6px;
   border-radius: var(--radius-pill);
-  background: var(--highlight);
+  background: var(--nav-status-dot, var(--highlight));
   flex-shrink: 0;
 }
 

@@ -306,7 +306,6 @@
           '<p data-role="sub-title" class="tt-sub-summary__title"></p>' +
           '<p data-role="sub-meta" class="tt-sub-summary__meta"></p>' +
         "</div>" +
-        '<div class="tt-calm__foot"><span>点击左侧「⇄」切回主位继续处理</span></div>' +
       "</div>" +
       '<div data-role="calm-view" class="tt-calm" hidden>' +
         '<div class="tt-head">' +

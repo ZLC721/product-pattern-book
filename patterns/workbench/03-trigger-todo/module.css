@@ -42,7 +42,7 @@
   padding: 0 8px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   color: var(--text-secondary);
   font: inherit;
   font-size: var(--fs-sm);
@@ -68,7 +68,7 @@
   box-sizing: border-box;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   color: var(--text-secondary);
   font-size: var(--fs-sm);
   font-weight: 500;
@@ -84,9 +84,9 @@
 }
 
 .tt-pill--p1 {
-  border-color: var(--gray-900);
-  background: var(--gray-900);
-  color: #ffffff;
+  border-color: var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
 }
 
 .tt-pill--p2 {
@@ -123,7 +123,7 @@
   min-height: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--bg);
+  background: var(--surface-tint);
   padding: 13px 14px;
   display: flex;
   flex-direction: column;
@@ -143,7 +143,7 @@
   gap: 6px;
   padding: 5px 8px;
   border-radius: var(--radius-sm);
-  border: 1px solid #dbeafe;
+  border: 1px solid var(--info-border);
   background: var(--info-bg);
   font-size: var(--fs-sm);
   color: var(--info-text);
@@ -346,7 +346,7 @@
 }
 
 .tt-qrow:hover {
-  background: var(--surface-subtle);
+  background: var(--row-hover);
   border-color: var(--gray-400);
 }
 
@@ -551,7 +551,7 @@
   padding: 0 10px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   color: var(--text-secondary);
   font: inherit;
   font-size: var(--fs-sm);
@@ -564,8 +564,8 @@
 }
 
 .tt-df-chip[aria-pressed="true"] {
-  border-color: var(--gray-900);
-  background: var(--gray-900);
+  border-color: var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
   color: #ffffff;
 }
 
@@ -580,7 +580,7 @@
   padding: 9px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -613,7 +613,7 @@
 .tt-df-sub {
   padding: 9px 11px;
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--surface-tint);
   border: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -644,7 +644,7 @@
 .tt-hist-row {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--surface-tint);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;

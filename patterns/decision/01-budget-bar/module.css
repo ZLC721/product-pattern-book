@@ -6,6 +6,7 @@
   position: relative;
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -40,8 +41,8 @@
 .dc-bd-back {
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 10px;
+  height: 26px;
+  padding: 0 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--btn-primary-bg);
   background: var(--btn-primary-bg);
@@ -64,7 +65,7 @@
   border-color: var(--btn-done-bg);
   background: var(--btn-done-bg);
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(21, 128, 61, 0.28);
+  box-shadow: 0 2px 8px rgba(148, 99, 44, 0.24);
 }
 
 .dc-bd-back--done:hover {
@@ -172,7 +173,7 @@
   height: 24px;
   padding: 0 8px;
   border-radius: var(--radius-pill);
-  border: 1px solid #fde68a;
+  border: 1px solid rgba(180, 83, 9, 0.24);
   background: var(--warn-soft);
   color: var(--warn);
   font-size: var(--fs-sm);
@@ -227,7 +228,7 @@
 }
 
 .dc-bd-rule-btn:hover {
-  background: var(--bg);
+  background: var(--surface-tint);
   border-color: var(--border);
   color: var(--text-primary);
 }
@@ -261,7 +262,7 @@
 }
 
 .dc-bd-cell--input {
-  background: #fffaf5;
+  background: var(--surface);
 }
 
 .dc-bd-cell--locked {
@@ -269,7 +270,7 @@
 }
 
 .dc-bd-cell--key {
-  background: var(--bg);
+  background: var(--surface-tint);
 }
 
 .dc-bd-k {
@@ -286,8 +287,9 @@
 }
 
 .dc-bd-v--strong {
-  font-size: var(--fs-base);
+  font-size: 15px;
   font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .dc-bd-v--muted {
@@ -306,7 +308,7 @@
   height: 22px;
   padding: 0 5px;
   border-radius: 4px;
-  border: 1px solid #f5c6a5;
+  border: 1px solid var(--gray-300);
   background: #ffffff;
   color: var(--text-primary);
   font: inherit;
@@ -318,11 +320,12 @@
 
 .dc-bd-input:focus {
   outline: none;
-  border-color: var(--gray-900);
+  border-color: var(--btn-primary-bg);
+  box-shadow: 0 0 0 2px var(--highlight-light);
 }
 
 .dc-bd-input:disabled {
-  background: var(--bg);
+  background: var(--surface-tint);
   border-color: var(--border);
   color: var(--text-secondary);
   cursor: not-allowed;
@@ -348,7 +351,7 @@
   padding: 0 5px;
   border-radius: 3px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   color: var(--text-secondary);
   font: inherit;
   font-size: var(--fs-xs);

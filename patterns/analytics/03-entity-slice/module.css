@@ -47,7 +47,7 @@
   padding: 0 7px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 500;
@@ -68,7 +68,7 @@
   padding: 2px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
 }
 
 .an-es-seg-btn {
@@ -115,7 +115,7 @@
   padding: 2px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
 }
 
 .an-es-subseg-btn {
@@ -147,7 +147,7 @@
 .an-es-col {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--surface-tint);
   padding: 10px 11px;
   display: flex;
   flex-direction: column;
@@ -288,7 +288,7 @@
   padding: 5px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   cursor: pointer;
   transition: border-color 0.14s ease, background 0.14s ease;
 }
@@ -405,7 +405,7 @@
 .an-es-gcard {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--bg);
+  background: var(--surface-tint);
   padding: 12px 13px;
   display: flex;
   flex-direction: column;
@@ -456,7 +456,7 @@
 .an-es-quad-box {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--surface-tint);
   padding: 10px 12px 8px;
   display: flex;
   flex-direction: column;
@@ -483,7 +483,7 @@
 .an-es-qsum {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--surface-tint);
   padding: 8px 11px;
   font-size: 12px;
   display: flex;
@@ -556,7 +556,7 @@
   padding: 9px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   font-size: 12px;
 }
 
@@ -600,7 +600,7 @@
 .an-es-empty {
   border: 1px dashed var(--gray-300);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--surface-tint);
   padding: 22px 16px;
   text-align: center;
   color: var(--text-muted);

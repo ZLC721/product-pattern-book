@@ -204,10 +204,10 @@
 
     /* ② 中层：独立「个人投资系统」整体窗口（左栏 + 顶栏 + 主页面，708px 首屏等高基线） */
     .sys-window {
-      border: 1px solid #d4d4d8;
+      border: 1px solid var(--border);
       border-radius: 14px;
       background: var(--bg);
-      box-shadow: 0 10px 32px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      box-shadow: var(--shadow-float);
       overflow: visible;
       display: flex;
       min-height: 708px;
@@ -324,6 +324,7 @@
     .wb-card {
       background: var(--surface);
       border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
       border-radius: var(--radius-md);
       padding: 16px 18px;
       min-width: 0;
@@ -337,7 +338,7 @@
       grid-column: 1 / span 7;
       grid-row: 1 / span 2;
       height: 472px;
-      border: 1.5px solid var(--border-strong);
+      border: 1px solid var(--border);
       padding: 18px 26px 18px 20px;
     }
 
@@ -686,10 +687,11 @@
     }
 
     .an-bench-idle {
-      border: 1px dashed var(--gray-300);
+      border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      background: rgba(255, 255, 255, 0.55);
-      padding: 20px 18px;
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
+      padding: 18px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -839,23 +841,67 @@
       min-width: 0;
     }
 
-    .spoke-back-link {
-      background: none;
-      border: none;
-      padding: 2px 4px;
-      margin-left: -4px;
-      border-radius: 4px;
-      font: inherit;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      cursor: pointer;
+    .spoke-back-link,
+    .wb-return-btn {
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      height: 26px;
+      padding: 0 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--btn-primary-bg);
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-fg, #ffffff);
+      font: inherit;
+      font-size: var(--fs-sm);
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: var(--btn-primary-shadow, 0 1px 3px rgba(15, 23, 42, 0.16));
+      transition: background 0.14s ease, border-color 0.14s ease;
     }
 
-    .spoke-back-link:hover { color: var(--text-primary); background: rgba(0, 0, 0, 0.04); }
+    .spoke-back-link:hover,
+    .wb-return-btn:hover {
+      background: var(--btn-primary-hover);
+      border-color: var(--btn-primary-hover);
+    }
+
+    .spoke-stay-link {
+      background: none;
+      border: none;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font: inherit;
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .spoke-stay-link:hover {
+      color: var(--text-primary);
+      background: var(--row-hover);
+    }
+
+    .wb-return-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
+      font-size: var(--fs-sm);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .wb-return-bar[hidden] {
+      display: none;
+    }
 
     .spoke-bar__sep { width: 1px; height: 12px; background: var(--gray-300); flex-shrink: 0; }
 
@@ -1085,9 +1131,9 @@
     </header>
 
     <section class="intro">
-      <h1>个人决策驾驶舱 · 全站统一总装（00～06 六类范式全闭环 · 4 套主题一键换肤）</h1>
+      <h1>个人决策驾驶舱 · 全站统一总装（00～06 六类范式全闭环 · 白板 / 暖瓷色彩双模式）</h1>
       <p>
-        顶层投资准则、中层独立业务系统窗口（左栏 + 顶栏 + 01～06 六类完整页面）与底层全局实时纪要 &amp; AI Agent <strong>全局只挂载一次</strong>。所有组件共享统一 6 级字阶与语义 Token，支持零改代码一键切换 <strong>灰阶白模 / 冷静石板蓝 / 温润纸感 / 深邃暗夜</strong> 四套主题。
+        顶层投资准则、中层独立业务系统窗口（左栏 + 顶栏 + 01～06 六类完整页面）与底层全局实时纪要 &amp; AI Agent <strong>全局只挂载一次</strong>。内置<strong>「白板模式（浅灰骨架）」</strong>与<strong>「暖瓷酒红模式（深色曜墨左栏 × 暖瓷画布 × 勃艮第酒红品牌主色）」</strong>一键对比。
       </p>
     </section>
 
@@ -1105,12 +1151,10 @@
         <button type="button" class="btn" data-scene="empty" aria-pressed="false">冷启动</button>
       </div>
 
-      <div class="toolbar__group" role="group" aria-label="视觉配色主题">
-        <span class="toolbar__label">配色主题</span>
-        <button type="button" class="btn" data-theme-btn="wireframe" aria-pressed="true">白模</button>
-        <button type="button" class="btn" data-theme-btn="slate" aria-pressed="false">石板蓝</button>
-        <button type="button" class="btn" data-theme-btn="paper" aria-pressed="false">纸感</button>
-        <button type="button" class="btn" data-theme-btn="dark" aria-pressed="false">暗夜</button>
+      <div class="toolbar__group" role="group" aria-label="视觉色彩模式">
+        <span class="toolbar__label">色彩模式</span>
+        <button type="button" class="btn" data-theme-btn="wireframe" aria-pressed="false">白板模式</button>
+        <button type="button" class="btn" data-theme-btn="editorial" aria-pressed="true">曜墨酒红模式</button>
       </div>
 
       <div class="toolbar__group" role="group" aria-label="预览模式">
@@ -1143,9 +1187,9 @@
                 <strong id="header-page-title">工作台</strong>
                 <span id="header-page-meta" style="color:var(--text-muted);">· 数据截止 2026-12-01 收盘</span>
               </div>
-              <button type="button" id="open-cmd-btn" class="app-search-btn">
+              <button type="button" id="open-cmd-btn" class="app-search-btn" title="快捷键 Ctrl+K（Mac 为 ⌘K）打开全局搜索">
                 <span id="header-cmd-text">全局搜索标的 / 规则 / 页面…</span>
-                <span class="kbd">⌘K</span>
+                <span id="header-cmd-kbd" class="kbd">Ctrl K</span>
               </button>
             </header>
 
@@ -1167,6 +1211,10 @@
 
               <!-- 页面 02：真实分析洞察（默认收起二级分析台，保持 708px 等高基线） -->
               <section id="page-analytics" class="an-view" aria-label="02 分析洞察" hidden>
+                <div id="an-return-bar" class="wb-return-bar" hidden>
+                  <button type="button" id="an-back-btn" class="wb-return-btn">← 返回工作台</button>
+                  <span id="an-back-hint"></span>
+                </div>
                 <div id="an-slot-scope"></div>
                 <div id="an-slot-spine"></div>
 
@@ -1209,7 +1257,11 @@
 
               <!-- 页面 03-B：真实当前持仓（派生只读双视角：按独立批次 | 按标的汇总 + [现金停泊] 债券） -->
               <section id="page-holdings" class="pf-view" aria-label="03 当前持仓" hidden>
-                <div id="pf-slot-holdings" style="height:100%;"></div>
+                <div id="pf-hd-return-bar" class="wb-return-bar" hidden>
+                  <button type="button" id="pf-hd-back-btn" class="wb-return-btn">← 返回工作台</button>
+                  <span id="pf-hd-back-hint"></span>
+                </div>
+                <div id="pf-slot-holdings" style="flex:1 1 auto;min-height:0;"></div>
               </section>
 
               <!-- 页面 03-C：真实资金台账（默认首屏：三账本资金流向与分配调度台 | 成交台账 | 股息分红 + 不可变红冲） -->
@@ -1250,8 +1302,8 @@
                   <div class="toolbar__group">
                     <button type="button" id="spoke-pin-btn" class="spoke-pin-btn" hidden>☆ 钉到工作台</button>
                     <div id="spoke-done-actions" class="toolbar__group" hidden>
-                      <button type="button" id="spoke-return-primary" class="btn btn--primary" style="height:24px;padding:0 8px;font-size:11px;">返回工作台 ←</button>
-                      <button type="button" id="spoke-stay-btn" class="spoke-back-link" style="font-size:11px;">留在当前页</button>
+                      <button type="button" id="spoke-return-primary" class="wb-return-btn">← 返回工作台</button>
+                      <button type="button" id="spoke-stay-btn" class="spoke-stay-link">留在当前页</button>
                     </div>
                   </div>
                 </div>
@@ -1748,6 +1800,19 @@
         headerTitle.textContent = title;
         ai.setActivePage({ key: "analytics", label: title, route: "/analytics" });
 
+        const anRetBar = document.getElementById("an-return-bar");
+        const anBackBtn = document.getElementById("an-back-btn");
+        const anBackHint = document.getElementById("an-back-hint");
+        if (opts && opts.backContext) {
+          anRetBar.hidden = false;
+          anBackBtn.textContent = currentView === "abstract"
+            ? (opts.backContext.labelAbstract || "← 返回 01 工作台")
+            : (opts.backContext.labelExample || "← 返回工作台");
+          anBackHint.textContent = opts.backContext.hint || "";
+        } else {
+          anRetBar.hidden = true;
+        }
+
         if (opts && opts.scope) {
           anScope = opts.scope;
           anSb.setScope(anScope);
@@ -1781,6 +1846,19 @@
         headerTitle.textContent = title;
         ai.setActivePage({ key: "holdings", label: title, route: "/holdings" });
 
+        const hdRetBar = document.getElementById("pf-hd-return-bar");
+        const hdBackBtn = document.getElementById("pf-hd-back-btn");
+        const hdBackHint = document.getElementById("pf-hd-back-hint");
+        if (opts && opts.backContext) {
+          hdRetBar.hidden = false;
+          hdBackBtn.textContent = currentView === "abstract"
+            ? (opts.backContext.labelAbstract || "← 返回 01 工作台")
+            : (opts.backContext.labelExample || "← 返回工作台");
+          hdBackHint.textContent = opts.backContext.hint || "";
+        } else {
+          hdRetBar.hidden = true;
+        }
+
         if (!opts || !opts.silentLog) {
           ai.logEvent("已切至「" + title + "」——可切换按独立批次 / 按标的汇总，点击任意行查看只读抽屉并直达趋势图或 05 卖出。");
         }
@@ -1797,7 +1875,9 @@
         lgBackContext = (opts && opts.backContext) ? opts.backContext : null;
         if (pfLedger) {
           if (pfLedger.setBackContext) pfLedger.setBackContext(lgBackContext);
-          if (opts && opts.openDividendEntry && pfLedger.openDividendEntry) {
+          if (opts && opts.openBondEntry && pfLedger.openBondEntry) {
+            pfLedger.openBondEntry(opts.scope || "rotation");
+          } else if (opts && opts.openDividendEntry && pfLedger.openDividendEntry) {
             pfLedger.openDividendEntry(opts.scope || "rotation");
           } else if (opts && opts.openEntry && pfLedger.openFundingEntry) {
             if (opts && opts.scope) pfLedger.setScope(opts.scope);
@@ -2166,7 +2246,7 @@
             { date: "2026-06-18", choice: "按规清仓 2026-04-资源", outcome: "避开随后 15 日续跌 −9.2%。" }
           ],
           mode: "jump",
-          primaryAction: "去 05 清仓并记录 ↗",
+          primaryAction: "去清仓并记录 ↗",
           targetPage: "策略 A · 月度决策（底部清仓坞）",
           targetSub: "直达月度决策页底部清仓处置坞，确认卖出后自动核销本待办",
           spokeActions: ["确认风控清仓"]
@@ -2184,15 +2264,15 @@
           gap: "· 停泊债 ¥3,000",
           quoteTag: "备资纪律",
           quote: "在月末倒数第 2 个交易日核对活期现金缺口并赎回停泊债，确保下月首个交易日开盘资金就位。",
-          sopSteps: "① 进月度决策顶部预算带 → ② 点「调配 / 记赎回」变现停泊债 → ③ 确认记账自动核销",
+          sopSteps: "① 进资金台账停泊债调配浮框 → ② 核对变现金额与手续费 → ③ 点「确认调配」自动核销",
           historyStat: "近 6 月备资核对 6 次 · 零开盘缺钱漏单",
           historyRecords: [
             { date: "2026-10-30", choice: "提前变现低波债券 A ¥2,000", outcome: "11 月 2 日开盘足额完成全部配额买入。" }
           ],
           mode: "jump",
-          primaryAction: "去 05 调配赎回 ↗",
-          targetPage: "策略 A · 月度决策（现金池调配）",
-          targetSub: "直达月度决策页并自动展开现金池调配浮框",
+          primaryAction: "去资金台账变现 ↗",
+          targetPage: "资金台账（停泊债调配）",
+          targetSub: "直达资金台账并自动展开停泊债调配浮框",
           spokeActions: ["变现停泊债补足活期"]
         },
         {
@@ -2214,7 +2294,7 @@
             { date: "2026-09-01", choice: "复核波段位置后恢复跟踪", outcome: "下一周期顺利按规则捕捉上行段。" }
           ],
           mode: "jump",
-          primaryAction: "去 04 看趋势图 ↗",
+          primaryAction: "去趋势划分 ↗",
           secondaryInlineAction: "确认恢复跟踪",
           targetPage: "策略 A · 趋势划分",
           targetSub: "直达趋势划分核对波段状态",
@@ -2233,8 +2313,8 @@
           abstractTitle: "周期批量配额执行任务",
           desc: "核对本期分入、确认入选标的配额并回填实盘成交价与手续费",
           abstractDesc: "跳 05 决策页原生确认买入并自动联动打勾",
-          sopSteps: "指引：① 核对本期分入与活期 → ② 勾选标的并填成交价/手续费 → ③ 点击「确认买入」",
-          actionLabel: "去 05 执行决策 ↗",
+          sopSteps: "指引：① 核对本期分入与活期 → ② 勾选标的填成交价/手续费 → ③ 点「确认买入」",
+          actionLabel: "去月度决策 ↗",
           abstractAction: "跳 05 决策页 ↗"
         },
         {
@@ -2276,7 +2356,7 @@
           desc: "扫视 10 大分组上行/下行切换与最新波段顶底位置",
           abstractDesc: "跳 04 趋势划分扫视对象池",
           sopSteps: "指引：① 筛选「上行」标的 → ② 扫视波段顶底图 → ③ 返回工作台勾选完成",
-          actionLabel: "去 04 看趋势 ↗",
+          actionLabel: "去趋势划分 ↗",
           abstractAction: "跳 04 对象详情 ↗",
           defaultDone: true
         }
@@ -2304,15 +2384,16 @@
             return;
           }
           if (item.id === "trig-rot-gap") {
-            showDecision({
-              openBond: true,
+            showLedger({
+              scope: "rotation",
+              openBondEntry: true,
               backContext: {
                 labelExample: "← 返回工作台",
                 labelAbstract: "← 返回 01 工作台",
                 returnRoute: "workbench",
                 todoKind: "trigger",
                 todoId: "trig-rot-gap",
-                guideText: "在现金池调配浮框确认变现停泊债以补足活期现金",
+                guideText: "在停泊债调配浮框确认变现停泊债以补足活期现金",
                 done: false
               }
             });
@@ -2470,22 +2551,14 @@
           });
         },
         onJumpRules() {
-          openSpoke({
-            navKey: "form",
-            kind: "rules",
-            title: "周期节拍与提醒策略配置",
-            sub: "从 04 定期待办「未来计划 ▸」弹窗底部跳转，统一管理所有例行任务频率",
-            tag: "台账与规则",
-            route: "/rules/routine-schedules",
-            barText: "正在配置定期待办的周期窗口与提醒策略",
-            contexts: [
-              { k: "周度例行", v: "3 项（每周五 / 周日开启）" },
-              { k: "月度例行", v: "3 项（每月 1 / 15 / 30 日）" },
-              { k: "季/年度例行", v: "2 项（季末 / 年末体检）" }
-            ],
-            recordAsLastVisited: true,
-            parentLabel: "规则中心",
-            targetLabel: "周期提醒策略"
+          showSettings({
+            section: "funding",
+            backContext: {
+              labelExample: "← 返回工作台",
+              labelAbstract: "← 返回 01 工作台",
+              returnRoute: "workbench",
+              hint: "资金规则、策略参数与标的池均在此统一维护"
+            }
           });
         },
         onStateChange(s) {
@@ -2503,21 +2576,63 @@
         preset: "normal",
         viewMode: currentView,
         onNavigateSubpage(item) {
-          /* 真实跨页：命中分析洞察路由时直接打开真实 02 分析洞察页对应视角 */
-          if (item.route && item.route.indexOf("/analytics") === 0) {
-            const targetScope = item.route.indexOf("strategy-a") !== -1 ? "strategy-a" : "all";
-            qa.recordLastVisited({
-              id: item.id,
-              parentLabel: item.parentLabel,
-              targetLabel: item.targetLabel,
-              abstractParent: item.abstractParent,
-              abstractTarget: item.abstractTarget,
-              route: item.route
-            });
-            showAnalytics({ scope: targetScope, lens: null, silentLog: true });
-            ai.logEvent("已通过「05 快捷入口」跨层直达真实「分析洞察 · " + (targetScope === "strategy-a" ? "策略 A" : "总览") + "」。");
+          const backCtx = {
+            labelExample: "← 返回工作台",
+            labelAbstract: "← 返回 01 工作台",
+            returnRoute: "workbench",
+            hint: item.parentLabel + " · " + item.targetLabel
+          };
+          qa.recordLastVisited({
+            id: item.id,
+            parentLabel: item.parentLabel,
+            targetLabel: item.targetLabel,
+            abstractParent: item.abstractParent,
+            abstractTarget: item.abstractTarget,
+            route: item.route
+          });
+
+          const route = item.route || "";
+          if (route.indexOf("/strategy-a/decision") === 0) {
+            showDecision({ backContext: backCtx, silentLog: true });
+            ai.logEvent("已通过快捷入口直达「策略 A · 月度决策」。");
             return;
           }
+          if (route.indexOf("/strategy-a/trend") === 0) {
+            showDetail({ etfId: dtCurrentId, backContext: backCtx, silentLog: true });
+            ai.logEvent("已通过快捷入口直达「策略 A · 趋势划分」。");
+            return;
+          }
+          if (route.indexOf("/ledger") === 0) {
+            const isDiv = route.indexOf("dividend") !== -1;
+            const isInj = route.indexOf("inject") !== -1;
+            showLedger({
+              scope: isDiv ? "rotation" : "all",
+              openEntry: isInj,
+              openDividendEntry: isDiv,
+              backContext: backCtx,
+              silentLog: true
+            });
+            ai.logEvent("已通过快捷入口直达「资金台账 · " + item.targetLabel + "」。");
+            return;
+          }
+          if (route.indexOf("/holdings") === 0) {
+            showHoldings({ scope: "all", backContext: backCtx, silentLog: true });
+            ai.logEvent("已通过快捷入口直达「当前持仓 · 独立批次明细」。");
+            return;
+          }
+          if (route.indexOf("/analytics") === 0) {
+            const targetScope = route.indexOf("strategy-a") !== -1 ? "strategy-a" : "all";
+            showAnalytics({ scope: targetScope, lens: null, backContext: backCtx, silentLog: true });
+            ai.logEvent("已通过快捷入口直达「策略评估 · " + (targetScope === "strategy-a" ? "策略 A" : "总览") + "」。");
+            return;
+          }
+          if (route.indexOf("/settings") === 0) {
+            const sec = route.indexOf("strategy") !== -1 ? "strategy" : "funding";
+            showSettings({ section: sec, backContext: backCtx, silentLog: true });
+            ai.logEvent("已通过快捷入口直达「系统设置 · " + item.targetLabel + "」。");
+            return;
+          }
+
           const isAbs = currentView === "abstract";
           openSpoke({
             kind: "quick",
@@ -2540,6 +2655,15 @@
         onActionSaved(name) {
           ai.logEvent("已原地将「" + name + "」存入观察池，当前停留在工作台。");
         }
+      });
+
+      document.getElementById("an-back-btn").addEventListener("click", () => {
+        document.getElementById("an-return-bar").hidden = true;
+        showWorkbench(false);
+      });
+      document.getElementById("pf-hd-back-btn").addEventListener("click", () => {
+        document.getElementById("pf-hd-return-bar").hidden = true;
+        showWorkbench(false);
       });
 
       seamSwapBtn.addEventListener("click", () => {
@@ -3365,9 +3489,15 @@
         viewMode: currentView,
         mode: "normal",
         onBack() {
+          const retRoute = lgBackContext && lgBackContext.returnRoute;
           lgBackContext = null;
           pfLedger.setBackContext(null);
-          showWorkbench(true);
+          if (retRoute === "decision") {
+            showDecision({ silentLog: true });
+            ai.logEvent("已从「资金台账」返回「策略 A · 月度决策」，活期现金与停泊债余额已实时更新。");
+          } else {
+            showWorkbench(true);
+          }
         },
         onJumpSettings() {
           showSettings({
@@ -3402,6 +3532,18 @@
                 lgBackContext.doneText = "分红已入账并核销工作台待办";
                 pfLedger.setBackContext(lgBackContext);
               }
+            } else if (msg.indexOf("停泊债") !== -1) {
+              if (tt) {
+                const remain = tt.completeFromSpoke("trig-rot-gap", "已完成停泊债变现备资", "资金台账已确认调配");
+                if (remain === 0) pendingCalmToastOnReturn = true;
+              }
+              if (lgBackContext && (lgBackContext.todoId === "trig-rot-gap" || lgBackContext.returnRoute === "decision")) {
+                lgBackContext.done = true;
+                lgBackContext.doneText = lgBackContext.returnRoute === "decision"
+                  ? "停泊债已调配 · 返回月度决策查看活期"
+                  : "停泊债已变现并核销工作台待办";
+                pfLedger.setBackContext(lgBackContext);
+              }
             }
           }
           ai.logEvent(msg);
@@ -3417,6 +3559,13 @@
         return "normal";
       }
 
+      function getDetailHoldingCount(etf) {
+        if (!pfStore || !etf) return 0;
+        const shortCode = String(etf.code || "").replace(/\.(SH|SZ)$/i, "");
+        const lots = pfStore.getHoldingsByLot("rotation", { showParking: false });
+        return lots.filter((l) => l.etfId === etf.id || l.etfId === shortCode || l.code === etf.code).length;
+      }
+
       function syncDetailAll(forceTab) {
         if (!dtStore || !dtHdr) return;
         const d = dtStore.compute(dtCurrentId);
@@ -3424,6 +3573,7 @@
         const m = sceneToDtMode();
         if (dtRail) dtRail.setData(d.etf.id, sums);
         dtHdr.setMode(m);
+        if (dtHdr.setHoldingCount) dtHdr.setHoldingCount(getDetailHoldingCount(d.etf));
         dtHdr.setData(d, sums);
         dtChart.setMode(m);
         dtChart.setData(d);
@@ -3457,6 +3607,7 @@
       dtHdr = window.PPBModules.detailObjectHeader.mount(document.getElementById("dt-slot-header"), {
         data: dtStore.compute(dtCurrentId),
         summaries: dtStore.getAllSummaries(),
+        holdingCount: getDetailHoldingCount(dtStore.compute(dtCurrentId).etf),
         compact: true,
         viewMode: currentView,
         mode: sceneToDtMode(),
@@ -3591,6 +3742,20 @@
         onOpenFunding() {
           showLedger({ scope: "all", tab: "transfers", openEntry: true, fundingMode: "ext_split" });
           ai.logEvent("已从「策略 A · 月度决策」跳转至「资金台账 → 资金分配与流向」，外部结余自动切分入账后将实时回传本期分入预算。");
+        },
+        onOpenBondLedger() {
+          showLedger({
+            scope: "rotation",
+            openBondEntry: true,
+            backContext: {
+              labelExample: "← 返回月度决策",
+              labelAbstract: "← 返回 05 决策工作",
+              returnRoute: "decision",
+              guideText: "在停泊债调配浮框确认变现停泊债，返回月度决策后活期现金自动刷新",
+              done: false
+            }
+          });
+          ai.logEvent("已从「策略 A · 月度决策」跳转至「资金台账 → 停泊债调配」，变现后活期现金将实时回传。");
         },
         onOpenDividendLedger() {
           showLedger({ scope: "rotation", openDividendEntry: true });
@@ -4005,17 +4170,20 @@
         b.addEventListener("click", () => applyShell(b.getAttribute("data-shell")));
       });
 
-      /* ========== 4 套全局配色主题切换（持久化至 localStorage） ========== */
-      const THEME_LABELS = { wireframe: "灰阶白模", slate: "冷静石板蓝", paper: "温润纸感", dark: "深邃暗夜" };
+      /* ========== 双模式色彩切换：白板模式 vs 暖瓷酒红模式（深锚浅台 · 勃艮第酒红） ========== */
+      const THEME_LABELS = { wireframe: "白板模式（浅灰骨架）", editorial: "曜墨酒红模式（深锚左栏 × 清透瓷白 × 勃艮第酒红）" };
       function applyTheme(themeKey, silent) {
-        const key = THEME_LABELS[themeKey] ? themeKey : "wireframe";
+        const key = THEME_LABELS[themeKey] ? themeKey : "editorial";
         document.documentElement.setAttribute("data-theme", key);
         try { window.localStorage.setItem("ppb_theme", key); } catch (e) {}
         document.querySelectorAll("button[data-theme-btn]").forEach((x) => {
           x.setAttribute("aria-pressed", x.getAttribute("data-theme-btn") === key ? "true" : "false");
         });
+        if (typeof syncDetailAll === "function" && dtStore && dtChart) {
+          syncDetailAll();
+        }
         if (!silent && ai) {
-          ai.logEvent("已一键切换全局配色主题至「" + THEME_LABELS[key] + "」（零改业务代码，全站 Token 同步生效）。");
+          ai.logEvent("已切换视觉模式至「" + THEME_LABELS[key] + "」（深锚左栏、组件着色与趋势主图配色同步生效）。");
         }
       }
       document.querySelectorAll("button[data-theme-btn]").forEach((b) => {
@@ -4023,8 +4191,10 @@
       });
       try {
         const savedTheme = window.localStorage.getItem("ppb_theme");
-        if (savedTheme && THEME_LABELS[savedTheme]) applyTheme(savedTheme, true);
-      } catch (e) {}
+        applyTheme(THEME_LABELS[savedTheme] ? savedTheme : "editorial", true);
+      } catch (e) {
+        applyTheme("editorial", true);
+      }
 
       liveExitBtn.addEventListener("click", () => applyShell("framed"));
 
@@ -4079,6 +4249,12 @@
       }
 
       document.getElementById("open-cmd-btn").addEventListener("click", openCmd);
+      (function syncCmdShortcutHint() {
+        const kbdEl = document.getElementById("header-cmd-kbd");
+        if (!kbdEl) return;
+        const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
+        kbdEl.textContent = isMac ? "⌘K" : "Ctrl K";
+      })();
       cmdInput.addEventListener("input", () => renderCmd(cmdInput.value));
       cmdMask.addEventListener("click", (e) => { if (e.target === cmdMask) cmdMask.hidden = true; });
       document.addEventListener("keydown", (e) => {

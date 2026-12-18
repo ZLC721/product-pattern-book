@@ -256,7 +256,6 @@
               (showDca ? '<span class="dt-ch-leg-item"><span class="dt-ch-leg-dca"></span>' + (isAbs ? "周期观察点（月初）" : "月度节点（月初交易日）") + "</span>" : "") +
             "</div>" +
             '<div class="dt-ch-foot-right">' +
-              '<span class="dt-ch-hint">滚轮缩放 · 拖拽平移</span>' +
               '<button type="button" class="dt-ch-ai-btn" data-role="ask-ai">' +
                 (isAbs ? "交棒外环 AI 解读 ↓" : "AI 解读本标的波段 ↓") +
               "</button>" +
@@ -385,6 +384,25 @@
       const clipId = uid + "-clip";
       const gradId = uid + "-area";
 
+      function readTok(name, fb) {
+        try {
+          const v = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+          return v || fb;
+        } catch (e) { return fb; }
+      }
+      const C = {
+        line: readTok("--chart-line", "#3b82f6"),
+        dot: readTok("--chart-dot", "#2563eb"),
+        high: readTok("--chart-high", "#ef4444"),
+        highText: readTok("--chart-high-text", "#dc2626"),
+        low: readTok("--chart-low", "#16a34a"),
+        lowText: readTok("--chart-low-text", "#15803d"),
+        month: readTok("--chart-month", "#f97316"),
+        grid: readTok("--chart-grid", "#f1f5f9"),
+        gridBase: readTok("--chart-grid-base", "#e2e8f0"),
+        axis: readTok("--chart-axis", "#64748b")
+      };
+
       /* 1. 仅当选中特定波段时渲染柔和的聚焦高亮带（默认保持洁净白底） */
       let focusBandHtml = "";
       if (selectedWaveId) {
@@ -394,17 +412,16 @@
           const bx2 = Math.min(padL + plotW, xOf(sw.endIdx));
           const bw = Math.max(3, bx2 - bx1);
           const isUp = sw.dir === "up";
-          const fill = isUp ? "rgba(22, 163, 74, 0.075)" : "rgba(239, 68, 68, 0.065)";
-          const bar = isUp ? "#16a34a" : "#ef4444";
+          const bar = isUp ? C.low : C.high;
           focusBandHtml =
             '<g style="pointer-events:none;">' +
-              '<rect x="' + bx1.toFixed(1) + '" y="' + padT + '" width="' + bw.toFixed(1) + '" height="' + plotH + '" fill="' + fill + '" />' +
+              '<rect x="' + bx1.toFixed(1) + '" y="' + padT + '" width="' + bw.toFixed(1) + '" height="' + plotH + '" fill="' + bar + '" opacity="0.08" />' +
               '<rect x="' + bx1.toFixed(1) + '" y="' + padT + '" width="' + bw.toFixed(1) + '" height="2.5" fill="' + bar + '" opacity="0.7" />' +
             "</g>";
         }
       }
 
-      /* 2. 水平网格线与左侧 Y 轴刻度（参考 Excel 清晰读数布局） */
+      /* 2. 水平网格线与左侧 Y 轴刻度 */
       const yTicks = 5;
       let gridHtml = "";
       for (let i = 0; i < yTicks; i++) {
@@ -413,13 +430,13 @@
         const y = padT + ratio * plotH;
         const isBase = i === yTicks - 1;
         gridHtml +=
-          '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (padL + plotW) + '" y2="' + y.toFixed(1) + '" stroke="' + (isBase ? "#e2e8f0" : "#f1f5f9") + '" stroke-width="1" />' +
-          '<text x="' + (padL - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="10.5" fill="#64748b" font-variant-numeric="tabular-nums">' +
+          '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (padL + plotW) + '" y2="' + y.toFixed(1) + '" stroke="' + (isBase ? C.gridBase : C.grid) + '" stroke-width="1" />' +
+          '<text x="' + (padL - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="11" fill="' + C.axis + '" font-variant-numeric="tabular-nums">' +
             fmtPrice(val, data.decimals) +
           "</text>";
       }
 
-      /* 3. X 轴动态时间刻度（随缩放粒度自适应 YYYY-MM 或 YYYY-MM-DD） */
+      /* 3. X 轴动态时间刻度 */
       const xTickCount = Math.min(Math.max(4, Math.floor(plotW / 135)), visRows.length);
       let xAxisHtml = "";
       for (let i = 0; i < xTickCount; i++) {
@@ -431,13 +448,13 @@
         const anchor = i === 0 ? "start" : i === xTickCount - 1 ? "end" : "middle";
         const lbl = span <= 52 ? r.date : r.date.slice(0, 7);
         xAxisHtml +=
-          '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="#cbd5e1" stroke-width="1" />' +
-          '<text x="' + x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + anchor + '" font-size="10.5" fill="#64748b" font-variant-numeric="tabular-nums">' +
+          '<line x1="' + x.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + x.toFixed(1) + '" y2="' + (padT + plotH + 4) + '" stroke="' + C.gridBase + '" stroke-width="1" />' +
+          '<text x="' + x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + anchor + '" font-size="11" fill="' + C.axis + '" font-variant-numeric="tabular-nums">' +
             lbl +
           "</text>";
       }
 
-      /* 4. 主曲线与极浅渐变填充（清爽金融蓝；大样本自动抽稀保 60fps） */
+      /* 4. 主曲线与极浅渐变填充 */
       const plotSeries = decimateRows(drawRows, Math.max(320, Math.round(plotW * 0.75)));
       const lineCoords = plotSeries.map((r) => [xOf(r.idx), yOf(r.price)]);
       const linePath = lineCoords
@@ -451,10 +468,10 @@
       const curveHtml =
         '<g clip-path="url(#' + clipId + ')" style="pointer-events:none;">' +
           '<path d="' + areaPath + '" fill="url(#' + gradId + ')" />' +
-          '<path d="' + linePath + '" fill="none" stroke="#3b82f6" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" />' +
+          '<path d="' + linePath + '" fill="none" stroke="' + C.line + '" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" />' +
         "</g>";
 
-      /* 5. 月度观察节点（橙色精致标记） */
+      /* 5. 月度观察节点 */
       let dcaHtml = "";
       if (showDca && data.monthMarkers && data.monthMarkers.length) {
         const dotR = span <= 70 ? 4.2 : 3.5;
@@ -464,7 +481,7 @@
             const x = xOf(r.idx);
             const y = yOf(r.price);
             return (
-              '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + dotR + '" fill="#f97316" stroke="#ffffff" stroke-width="1.35" />'
+              '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + dotR + '" fill="' + C.month + '" stroke="#ffffff" stroke-width="1.35" />'
             );
           })
           .join("");
@@ -530,10 +547,10 @@
           const pos = placeLabel(barCenterX, barY - 4.5, valStr, true);
           extremaHtml +=
             '<g style="pointer-events:none;">' +
-              '<line x1="' + xe.toFixed(1) + '" y1="' + (ye - 3).toFixed(1) + '" x2="' + xe.toFixed(1) + '" y2="' + (barY + 3.5).toFixed(1) + '" stroke="rgba(239,68,68,0.42)" stroke-width="1" />' +
-              '<circle cx="' + xe.toFixed(1) + '" cy="' + ye.toFixed(1) + '" r="3.2" fill="#ef4444" stroke="#ffffff" stroke-width="1.3" />' +
-              '<rect x="' + barX.toFixed(1) + '" y="' + barY.toFixed(1) + '" width="' + barW + '" height="3.6" rx="1.8" fill="#ef4444" />' +
-              '<text x="' + pos.x.toFixed(1) + '" y="' + pos.y.toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#dc2626" font-variant-numeric="tabular-nums" class="dt-ch-val-halo">' +
+              '<line x1="' + xe.toFixed(1) + '" y1="' + (ye - 3).toFixed(1) + '" x2="' + xe.toFixed(1) + '" y2="' + (barY + 3.5).toFixed(1) + '" stroke="' + C.high + '" opacity="0.42" stroke-width="1" />' +
+              '<circle cx="' + xe.toFixed(1) + '" cy="' + ye.toFixed(1) + '" r="3.2" fill="' + C.high + '" stroke="#ffffff" stroke-width="1.3" />' +
+              '<rect x="' + barX.toFixed(1) + '" y="' + barY.toFixed(1) + '" width="' + barW + '" height="3.6" rx="1.8" fill="' + C.high + '" />' +
+              '<text x="' + pos.x.toFixed(1) + '" y="' + pos.y.toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="' + C.highText + '" font-variant-numeric="tabular-nums" class="dt-ch-val-halo">' +
                 valStr +
               "</text>" +
             "</g>";
@@ -542,10 +559,10 @@
           const pos = placeLabel(barCenterX, barY + 13, valStr, false);
           extremaHtml +=
             '<g style="pointer-events:none;">' +
-              '<line x1="' + xe.toFixed(1) + '" y1="' + (ye + 3).toFixed(1) + '" x2="' + xe.toFixed(1) + '" y2="' + barY.toFixed(1) + '" stroke="rgba(22,163,74,0.42)" stroke-width="1" />' +
-              '<circle cx="' + xe.toFixed(1) + '" cy="' + ye.toFixed(1) + '" r="3.2" fill="#16a34a" stroke="#ffffff" stroke-width="1.3" />' +
-              '<rect x="' + barX.toFixed(1) + '" y="' + barY.toFixed(1) + '" width="' + barW + '" height="3.6" rx="1.8" fill="#16a34a" />' +
-              '<text x="' + pos.x.toFixed(1) + '" y="' + pos.y.toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#15803d" font-variant-numeric="tabular-nums" class="dt-ch-val-halo">' +
+              '<line x1="' + xe.toFixed(1) + '" y1="' + (ye + 3).toFixed(1) + '" x2="' + xe.toFixed(1) + '" y2="' + barY.toFixed(1) + '" stroke="' + C.low + '" opacity="0.42" stroke-width="1" />' +
+              '<circle cx="' + xe.toFixed(1) + '" cy="' + ye.toFixed(1) + '" r="3.2" fill="' + C.low + '" stroke="#ffffff" stroke-width="1.3" />' +
+              '<rect x="' + barX.toFixed(1) + '" y="' + barY.toFixed(1) + '" width="' + barW + '" height="3.6" rx="1.8" fill="' + C.low + '" />' +
+              '<text x="' + pos.x.toFixed(1) + '" y="' + pos.y.toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="' + C.lowText + '" font-variant-numeric="tabular-nums" class="dt-ch-val-halo">' +
                 valStr +
               "</text>" +
             "</g>";
@@ -558,7 +575,7 @@
         const isSeekingTop = ow.dir === "up";
         const xoe = xOf(ow.extIdx);
         const yoe = yOf(ow.extPrice);
-        const capCol = isSeekingTop ? "#ef4444" : "#16a34a";
+        const capCol = isSeekingTop ? C.high : C.low;
         const barCenterX = Math.max(padL + barW / 2 + 1, Math.min(padL + plotW - barW / 2 - 1, xoe));
         const barX = barCenterX - barW / 2;
         const barY = isSeekingTop ? Math.max(padT + 10, yoe - 11) : Math.min(padT + plotH - 13, yoe + 7.5);
@@ -576,8 +593,8 @@
         const ly = yOf(lastRow.price);
         extremaHtml +=
           '<g style="pointer-events:none;">' +
-            '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="6.5" fill="rgba(59,130,246,0.18)" />' +
-            '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="3.4" fill="#2563eb" stroke="#ffffff" stroke-width="1.5" />' +
+            '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="6.5" fill="' + C.line + '" opacity="0.18" />' +
+            '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="3.4" fill="' + C.dot + '" stroke="#ffffff" stroke-width="1.5" />' +
           "</g>";
       }
 
@@ -592,8 +609,8 @@
           "<defs>" +
             '<clipPath id="' + clipId + '"><rect x="' + padL + '" y="' + padT + '" width="' + plotW + '" height="' + plotH + '" /></clipPath>' +
             '<linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">' +
-              '<stop offset="0%" stop-color="#3b82f6" stop-opacity="0.12" />' +
-              '<stop offset="100%" stop-color="#3b82f6" stop-opacity="0.005" />' +
+              '<stop offset="0%" stop-color="' + C.line + '" stop-opacity="0.13" />' +
+              '<stop offset="100%" stop-color="' + C.line + '" stop-opacity="0.005" />' +
             "</linearGradient>" +
           "</defs>" +
           focusBandHtml +
@@ -603,10 +620,10 @@
           dcaHtml +
           extremaHtml +
           '<g data-role="crosshair" style="display:none;pointer-events:none;">' +
-            '<line data-role="ch-v" x1="0" y1="' + padT + '" x2="0" y2="' + (padT + plotH) + '" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,2.5" />' +
-            '<line data-role="ch-h" x1="' + padL + '" y1="0" x2="' + (padL + plotW) + '" y2="0" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,2.5" />' +
-            '<circle data-role="ch-halo" cx="0" cy="0" r="7.5" fill="rgba(59,130,246,0.18)" />' +
-            '<circle data-role="ch-dot" cx="0" cy="0" r="4.2" fill="#2563eb" stroke="#ffffff" stroke-width="1.6" />' +
+            '<line data-role="ch-v" x1="0" y1="' + padT + '" x2="0" y2="' + (padT + plotH) + '" stroke="' + C.axis + '" stroke-width="1" stroke-dasharray="3,2.5" />' +
+            '<line data-role="ch-h" x1="' + padL + '" y1="0" x2="' + (padL + plotW) + '" y2="0" stroke="' + C.gridBase + '" stroke-width="1" stroke-dasharray="3,2.5" />' +
+            '<circle data-role="ch-halo" cx="0" cy="0" r="7.5" fill="' + C.line + '" opacity="0.18" />' +
+            '<circle data-role="ch-dot" cx="0" cy="0" r="4.2" fill="' + C.dot + '" stroke="#ffffff" stroke-width="1.6" />' +
           "</g>" +
           '<rect data-role="hit" x="' + padL + '" y="' + padT + '" width="' + plotW + '" height="' + plotH + '" fill="transparent" style="cursor:' + cursorStyle + ';" />' +
         "</svg>";

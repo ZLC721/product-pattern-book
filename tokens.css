@@ -1,20 +1,25 @@
-/* product-pattern-book · 统一设计变量与 4 套主题预设（Design Tokens & Visual Theming）
+/* product-pattern-book · 双模式视觉变量与统一字阶（Wireframe & Burgundy Editorial Color Pattern）
  *
- * 视觉与字阶双规范：
- * 1. 默认「灰阶白模（wireframe）」定骨架，同时内置「冷静石板蓝（slate）」「温润纸感（paper）」「深邃暗夜（dark）」三套零改代码一键换肤预设；
- * 2. 全站统一 6 级字阶（--fs-xs 11px ～ --fs-xl 20px），硬底线：正文/表格/按钮统一 ≥ 12px（标准正文 13px），杜绝各页字号飘移；
- * 3. 业务复用时只需在 <html data-theme="..."> 切换主题或覆写此处语义变量，即可整站换皮。
+ * 设计哲学：
+ * - 全库只保留 2 种纯粹形态：
+ *   1. 白板模式（wireframe）：纯浅灰阶线框，专供骨架评审与结构验证；
+ *   2. 暖瓷酒红模式（editorial）：深焙曜墨左栏（深锚浅台）× 暖瓷象牙画布 × 勃艮第酒红主色 × 暗香槟金点缀（全站去绿）。
+ * - 全站统一 6 级字阶（--fs-xs 11px ～ --fs-xl 20px），硬底线：正文/表格/按钮统一 ≥ 12px（主力正文 13px）。
+ * - 完整色彩搭配与组件角色着色规则见 patterns/visual-theming.md。
  */
 
 :root,
 [data-theme="wireframe"] {
-  /* 表面与灰阶结构色 */
+  /* L0～L2 表面明度阶梯（白板线框态） */
   --bg: #f6f6f5;
   --surface: #ffffff;
   --surface-subtle: #f0f0ee;
   --surface-hero: #f3f3f1;
   --surface-tint: #f8fafc;
   --surface-muted: #fafafa;
+  --row-hover: #f4f4f5;
+  --row-selected-bg: #eef2f6;
+  --row-selected-border: #18181b;
 
   --gray-100: #f4f4f5;
   --gray-200: #e4e4e7;
@@ -24,35 +29,64 @@
   --gray-700: #3f3f46;
   --gray-900: #18181b;
 
+  /* 文字三阶 */
   --text-primary: #18181b;
   --text-secondary: #52525b;
   --text-muted: #71717a;
 
+  /* 边框与投影（白板态平铺） */
   --border: #e4e4e7;
   --border-strong: #27272a;
+  --shadow-card: none;
+  --shadow-float: 0 10px 28px rgba(15, 23, 42, 0.14);
 
-  /* 主交互按钮 / 高亮返航 / 核销完成 */
+  /* 左侧全局导航语义变量（白板态保持浅白） */
+  --nav-bg: #ffffff;
+  --nav-border: #e4e4e7;
+  --nav-sep: #e4e4e7;
+  --nav-brand-fg: #18181b;
+  --nav-brand-dot-bg: #18181b;
+  --nav-brand-dot-fg: #ffffff;
+  --nav-fg: #52525b;
+  --nav-fg-strong: #18181b;
+  --nav-fg-muted: #71717a;
+  --nav-hover-bg: #f0f0ee;
+  --nav-active-bg: #18181b;
+  --nav-active-fg: #ffffff;
+  --nav-active-shadow: none;
+  --nav-badge-bg: #fffbeb;
+  --nav-badge-fg: #b45309;
+  --nav-tag-bg: #f0f0ee;
+  --nav-tag-fg: #71717a;
+  --nav-dot: #b45309;
+  --nav-status-dot: #16a34a;
+
+  /* 主聚焦色（白板按钮为黑） */
   --btn-primary-bg: #18181b;
   --btn-primary-hover: #3f3f46;
   --btn-primary-fg: #ffffff;
+  --btn-primary-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
   --btn-done-bg: #15803d;
   --btn-done-hover: #166534;
   --btn-done-fg: #ffffff;
+  --avatar-bg: #e4e4e7;
+  --avatar-fg: #18181b;
+  --avatar-shadow: inset 0 0 0 1px #d4d4d8;
 
-  /* 唯一必要亮色（正向达成 / 连续亮点） */
+  /* 唯一亮色（白板沿用克制绿） */
   --highlight: #16a34a;
   --highlight-mid: #4ade80;
   --highlight-light: #bbf7d0;
   --highlight-soft: #f0fdf4;
   --highlight-text: #15803d;
 
-  /* 信息指引 / 微 SOP 提示色 */
+  /* 信息指引 / 微 SOP */
   --info-bg: #eff6ff;
   --info-border: #bfdbfe;
   --info-text: #1d4ed8;
   --info-tag-bg: #1d4ed8;
 
-  /* 兼容别名与状态语义 */
+  /* 状态与兼容别名 */
   --accent: #18181b;
   --accent-soft: #f4f4f5;
   --accent-text: #18181b;
@@ -66,16 +100,33 @@
   --danger: #b91c1c;
   --danger-soft: #fef2f2;
 
-  /* 吸底深色操作条 / 撤销 Toast */
+  /* 行情盈亏与图表色（白板默认蓝/红/绿） */
+  --mkt-up: #dc2626;
+  --mkt-up-soft: #fef2f2;
+  --mkt-down: #15803d;
+  --mkt-down-soft: #f0fdf4;
+
+  --chart-line: #3b82f6;
+  --chart-dot: #2563eb;
+  --chart-high: #ef4444;
+  --chart-high-text: #dc2626;
+  --chart-low: #16a34a;
+  --chart-low-text: #15803d;
+  --chart-month: #f97316;
+  --chart-grid: #f1f5f9;
+  --chart-grid-base: #e2e8f0;
+  --chart-axis: #64748b;
+
+  /* 深色吸底控制条 */
   --bar-dark-bg: #18181b;
   --bar-dark-fg: #ffffff;
   --bar-dark-input-bg: #27272a;
   --bar-dark-border: #52525b;
 
   /* 统一 6 级字阶规范（硬底线：正文/表格/按钮 ≥ 12px，标准正文 13px） */
-  --fs-xs: 11px;    /* 极轻角标、图表刻度、极弱副注 */
+  --fs-xs: 11px;    /* 极轻角标、图表刻度 */
   --fs-sm: 12px;    /* 表头、次级按钮、单位后缀、筛选项 */
-  --fs-base: 13px;  /* 全站工作台标准正文、表格单元格、导航项、表单标签 */
+  --fs-base: 13px;  /* 全站标准正文、表格单元格、导航项、表单标签 */
   --fs-md: 14px;    /* 数值输入框、卡片小标题、二级页签 */
   --fs-lg: 16px;    /* 页面/分区主标题、次级指标数 */
   --fs-xl: 20px;    /* 北极星 KPI 主数字 */
@@ -100,169 +151,125 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* 主题 2：冷静石板蓝（Slate · 理性专业金融决策默认推荐） */
-[data-theme="slate"] {
-  --bg: #eef2f6;
+/* ============================================================================
+ * 唯一色彩模式：深锚瓷白 × 勃艮第酒红（Obsidian Sidebar · Pure Porcelain · Burgundy Claret）
+ * - 深色曜墨左栏（#1b1819 → #121011）建立强视觉锚点，勃艮第酒红（#7c2d36）作为偏红而不刺眼的品牌主色；
+ * - 右侧采用零发黄的纯净瓷灰画布（#f1f2f5）托起锋利纯白浮雕卡（#ffffff）与深墨黑大数字（#111318）；
+ * - 待办核销与状态亮点采用暗香槟金与勃艮第酒红配合，全站零荧光绿、零发黄泥土感。
+ * ============================================================================ */
+[data-theme="editorial"] {
+  /* L0～L2 三层高级灰阶清晰分离（零黄气）：外层浅银铂灰 #eceef2 → 纯白卡片 #ffffff → 卡内清透云母白 #f8f9fb */
+  --bg: #eceef2;
   --surface: #ffffff;
-  --surface-subtle: #e7edf4;
-  --surface-hero: #edf2f8;
-  --surface-tint: #f1f5f9;
-  --surface-muted: #f8fafc;
+  --surface-subtle: #eff1f5;
+  --surface-hero: #f8f9fb;
+  --surface-tint: #f8f9fb;
+  --surface-muted: #f5f6f9;
+  --row-hover: #faf6f7;
+  --row-selected-bg: #f8ecee;
+  --row-selected-border: #7c2d36;
 
-  --gray-100: #f1f5f9;
-  --gray-200: #e2e8f0;
-  --gray-300: #cbd5e1;
-  --gray-400: #94a3b8;
-  --gray-500: #64748b;
-  --gray-700: #334155;
-  --gray-900: #0f172a;
+  --gray-100: #f2f4f7;
+  --gray-200: #e1e4ea;
+  --gray-300: #cdd2dc;
+  --gray-400: #9ba2b0;
+  --gray-500: #6b7280;
+  --gray-700: #373c47;
+  --gray-900: #12141a;
 
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
+  /* 锋利黑曜文字三阶 */
+  --text-primary: #12141a;
+  --text-secondary: #4a505e;
+  --text-muted: #7b8291;
 
-  --border: #dce4ee;
-  --border-strong: #1e3a5f;
+  /* 极细冷墨发丝边 + 双层通透投影 */
+  --border: rgba(18, 22, 30, 0.095);
+  --border-strong: #7c2d36;
+  --shadow-card: 0 1px 2px rgba(18, 22, 30, 0.055), 0 8px 22px rgba(18, 22, 30, 0.045);
+  --shadow-float: 0 16px 40px rgba(18, 22, 30, 0.14), 0 2px 8px rgba(18, 22, 30, 0.06);
 
-  --btn-primary-bg: #1e3a5f;
-  --btn-primary-hover: #274c77;
+  /* 左侧深锚导航栏（深曜墨实底 + 勃艮第酒红选中态 + 暗香槟金微标） */
+  --nav-bg: linear-gradient(180deg, #1b1819 0%, #121011 100%);
+  --nav-border: rgba(255, 255, 255, 0.06);
+  --nav-sep: rgba(255, 255, 255, 0.09);
+  --nav-brand-fg: #f8f8fa;
+  --nav-brand-dot-bg: #8a2f39;
+  --nav-brand-dot-fg: #ffffff;
+  --nav-fg: rgba(240, 241, 245, 0.72);
+  --nav-fg-strong: #ffffff;
+  --nav-fg-muted: rgba(210, 214, 224, 0.45);
+  --nav-hover-bg: rgba(255, 255, 255, 0.07);
+  --nav-active-bg: #7c2d36;
+  --nav-active-fg: #ffffff;
+  --nav-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 10px rgba(124, 45, 54, 0.36);
+  --nav-badge-bg: rgba(212, 163, 89, 0.22);
+  --nav-badge-fg: #e7bc74;
+  --nav-tag-bg: rgba(255, 255, 255, 0.09);
+  --nav-tag-fg: rgba(240, 241, 245, 0.62);
+  --nav-dot: #d9a45b;
+  --nav-status-dot: #c9974e;
+
+  /* 品牌主聚焦色：勃艮第酒红（偏红沉稳、不刺眼）+ 核销完成暗香槟金 */
+  --btn-primary-bg: #7c2d36;
+  --btn-primary-hover: #632129;
   --btn-primary-fg: #ffffff;
-  --btn-done-bg: #0f766e;
-  --btn-done-hover: #115e59;
+  --btn-primary-shadow: 0 2px 8px rgba(124, 45, 54, 0.22);
+  --btn-done-bg: #94632c;
+  --btn-done-hover: #7a5022;
   --btn-done-fg: #ffffff;
+  --avatar-bg: linear-gradient(135deg, #ab4f59 0%, #832f39 100%);
+  --avatar-fg: #ffffff;
+  --avatar-shadow: 0 3px 10px rgba(124, 45, 54, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 
-  --highlight: #0d9488;
-  --highlight-mid: #2dd4bf;
-  --highlight-light: #99f6e4;
-  --highlight-soft: #f0fdfa;
-  --highlight-text: #0f766e;
+  /* 唯一亮色（勃艮第酒红体系 · 全站零绿） */
+  --highlight: #8a2f39;
+  --highlight-mid: #ca7880;
+  --highlight-light: rgba(124, 45, 54, 0.22);
+  --highlight-soft: #faf1f2;
+  --highlight-text: #752730;
 
-  --info-bg: #eff6ff;
-  --info-border: #bfdbfe;
-  --info-text: #1d4ed8;
-  --info-tag-bg: #1e40af;
+  /* 信息指引 / 微 SOP（清透柔雾酒红三元组） */
+  --info-bg: #faf2f3;
+  --info-border: rgba(124, 45, 54, 0.18);
+  --info-text: #6d252d;
+  --info-tag-bg: #7c2d36;
 
-  --accent: #1e3a5f;
-  --accent-soft: #e8eff7;
-  --accent-text: #1e3a5f;
+  /* 状态与兼容别名 */
+  --accent: #7c2d36;
+  --accent-soft: #faf1f2;
+  --accent-text: #752730;
 
-  --bar-dark-bg: #0f172a;
-  --bar-dark-fg: #f8fafc;
-  --bar-dark-input-bg: #1e293b;
-  --bar-dark-border: #475569;
-}
+  --success: #8c5d28;
+  --success-soft: #faf4eb;
 
-/* 主题 3：温润纸感（Paper · 护眼低蓝光，适合长周期阅读复盘） */
-[data-theme="paper"] {
-  --bg: #f4efe6;
-  --surface: #fffdf9;
-  --surface-subtle: #ede6d9;
-  --surface-hero: #f5f0e6;
-  --surface-tint: #f8f4ec;
-  --surface-muted: #faf7f0;
+  --warn: #b45309;
+  --warn-soft: #fef7ec;
 
-  --gray-100: #f3eee4;
-  --gray-200: #e5ddd0;
-  --gray-300: #d4c8b6;
-  --gray-400: #a89b89;
-  --gray-500: #78716c;
-  --gray-700: #44403c;
-  --gray-900: #292524;
+  --danger: #a62f36;
+  --danger-soft: #fdf0f1;
 
-  --text-primary: #292524;
-  --text-secondary: #57534e;
-  --text-muted: #78716c;
+  /* 行情盈亏与趋势图配色（清透瓷白上的勃艮第酒红 × 冷石青 × 香槟金） */
+  --mkt-up: #a62f36;
+  --mkt-up-soft: #fdf0f1;
+  --mkt-down: #3e5c6e;
+  --mkt-down-soft: #eff4f7;
 
-  --border: #e5ddd0;
-  --border-strong: #44403c;
+  --chart-line: #7c2d36;
+  --chart-dot: #632129;
+  --chart-high: #b0333a;
+  --chart-high-text: #8c242b;
+  --chart-low: #3e5c6e;
+  --chart-low-text: #314b5a;
+  --chart-month: #b57b32;
+  --chart-grid: #f1f2f5;
+  --chart-grid-base: #dfe2e8;
+  --chart-axis: #7d8494;
 
-  --btn-primary-bg: #2f4f3e;
-  --btn-primary-hover: #3d6650;
-  --btn-primary-fg: #fffdf9;
-  --btn-done-bg: #166534;
-  --btn-done-hover: #14532d;
-  --btn-done-fg: #ffffff;
-
-  --highlight: #15803d;
-  --highlight-mid: #4ade80;
-  --highlight-light: #bbf7d0;
-  --highlight-soft: #f0fdf4;
-  --highlight-text: #166534;
-
-  --info-bg: #f3f7f4;
-  --info-border: #c6dfd0;
-  --info-text: #27533b;
-  --info-tag-bg: #2f4f3e;
-
-  --accent: #2f4f3e;
-  --accent-soft: #eef4f0;
-  --accent-text: #2f4f3e;
-
-  --bar-dark-bg: #292524;
-  --bar-dark-fg: #fafaf9;
-  --bar-dark-input-bg: #44403c;
-  --bar-dark-border: #78716c;
-}
-
-/* 主题 4：深邃暗夜（Dark · 低眩光深炭底，适合夜间复盘） */
-[data-theme="dark"] {
-  --bg: #0f1116;
-  --surface: #171a21;
-  --surface-subtle: #1f242e;
-  --surface-hero: #1b2029;
-  --surface-tint: #1d222c;
-  --surface-muted: #14171d;
-
-  --gray-100: #202530;
-  --gray-200: #2b3140;
-  --gray-300: #3c4457;
-  --gray-400: #6b7489;
-  --gray-500: #8e98ad;
-  --gray-700: #cbd5e1;
-  --gray-900: #f1f5f9;
-
-  --text-primary: #eceff4;
-  --text-secondary: #b4bdd0;
-  --text-muted: #8490a6;
-
-  --border: #2a303e;
-  --border-strong: #64748b;
-
-  --btn-primary-bg: #3b82f6;
-  --btn-primary-hover: #2563eb;
-  --btn-primary-fg: #ffffff;
-  --btn-done-bg: #16a34a;
-  --btn-done-hover: #15803d;
-  --btn-done-fg: #ffffff;
-
-  --highlight: #22c55e;
-  --highlight-mid: #4ade80;
-  --highlight-light: #166534;
-  --highlight-soft: rgba(34, 197, 94, 0.14);
-  --highlight-text: #4ade80;
-
-  --info-bg: rgba(59, 130, 246, 0.14);
-  --info-border: rgba(96, 165, 250, 0.35);
-  --info-text: #93c5fd;
-  --info-tag-bg: #2563eb;
-
-  --accent: #60a5fa;
-  --accent-soft: rgba(96, 165, 250, 0.14);
-  --accent-text: #93c5fd;
-
-  --success: #4ade80;
-  --success-soft: rgba(34, 197, 94, 0.14);
-
-  --warn: #fbbf24;
-  --warn-soft: rgba(245, 158, 11, 0.15);
-
-  --danger: #f87171;
-  --danger-soft: rgba(239, 68, 68, 0.15);
-
-  --bar-dark-bg: #242a38;
-  --bar-dark-fg: #f8fafc;
-  --bar-dark-input-bg: #141821;
-  --bar-dark-border: #475569;
+  /* 深色吸底控制条 */
+  --bar-dark-bg: #181617;
+  --bar-dark-fg: #f8f8fa;
+  --bar-dark-input-bg: #272426;
+  --bar-dark-border: #524b4e;
 }
 
 *,
@@ -281,7 +288,7 @@ body {
   font-size: var(--fs-base);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
-  transition: background-color 0.18s ease, color 0.18s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 a {
@@ -292,7 +299,7 @@ a {
 }
 
 a:hover {
-  text-decoration-color: var(--text-primary);
+  text-decoration-color: var(--accent);
 }
 
 .num {
@@ -353,7 +360,7 @@ a:hover {
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn:hover {
@@ -365,6 +372,7 @@ a:hover {
   background: var(--btn-primary-bg);
   color: var(--btn-primary-fg);
   border-color: var(--btn-primary-bg);
+  box-shadow: var(--btn-primary-shadow);
 }
 
 .btn--primary:hover {

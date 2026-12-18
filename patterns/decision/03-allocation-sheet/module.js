@@ -119,9 +119,15 @@
       if (!data.rows.length) {
         return '本期空仓（N = 0）· 新增资金 <strong>¥' + fmtMoney(data.cashflow) + "</strong> 滚入现金池";
       }
+      const avail = Number(data.availLiquidCash);
+      const liquidShort = !data.committed && isFinite(avail) && data.totalOutlay > avail + 0.01
+        ? Math.ceil(data.totalOutlay - avail)
+        : 0;
       const tail = data.overBudget
         ? ' · <span class="dc-as-over">⚠ 超出预算 ¥' + fmtMoney(data.overBudgetAmt) + "</span>"
-        : " · 留存 <strong>¥" + fmtMoney(data.remainCash) + "</strong>";
+        : liquidShort > 0
+          ? ' · <span class="dc-as-liquid-warn" title="当前可用活期 ¥' + fmtMoney(avail) + '，请前往「资金台账 → 停泊债调配」变现停泊债或调低买入金额">活期缺 ¥' + fmtMoney(liquidShort) + "</span>"
+          : " · 留存 <strong>¥" + fmtMoney(data.remainCash) + "</strong>";
       return (
         "实付含费 <strong>¥" + fmtMoney(data.totalOutlay) + "</strong>" +
         "（成交 ¥" + fmtMoney(data.totalPaid) + " + 费 ¥" + fmtFee(data.totalBuyFee) + "）" +
@@ -163,7 +169,7 @@
                   '<span class="dc-as-code">' + escapeHtml(r.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
                 "</span>" +
               "</td>" +
-              '<td class="dc-as-num" title="波动参考 ' + fmtPct(r.volRef, 1) + '">' +
+              '<td class="dc-as-num" title="60日波动率 ' + fmtPct(r.volRef, 1) + '">' +
                 '<span class="dc-as-weight-bar">' +
                   '<span class="dc-as-wtrack"><span class="dc-as-wfill" style="width:' + Math.min(100, r.weight * 260).toFixed(0) + '%;"></span></span>' +
                   '<span data-cell="weight">' + fmtPct(r.weight, 1) + "</span>" +
@@ -196,11 +202,11 @@
             '<th class="dc-as-chk-col" title="勾选参与本期买入">✓</th>' +
             "<th>" + (isAbs ? "分组" : "赛道") + "</th>" +
             "<th>" + (isAbs ? "入选对象" : "标的") + "</th>" +
-            '<th class="dc-as-num">目标权重</th>' +
-            '<th class="dc-as-num" title="暖底支持原地修改单只配置金额">配置金额（可改）</th>' +
-            '<th class="dc-as-num" title="暖底支持原地回填实际成交价">入场价（回填）</th>' +
+            '<th class="dc-as-num">' + (isAbs ? "目标权重" : "逆波动率权重") + "</th>" +
+            '<th class="dc-as-num" title="支持原地修改单只配置金额">配置金额（可改）</th>' +
+            '<th class="dc-as-num" title="支持原地回填实际成交价">入场价（回填）</th>' +
             '<th class="dc-as-num" title="按 100 股/手向下取整">买入份额(手)</th>' +
-            '<th class="dc-as-num" title="暖底支持回填买入手续费">手续费</th>' +
+            '<th class="dc-as-num" title="支持回填买入手续费">手续费</th>' +
             '<th class="dc-as-num">实付含费</th>' +
           "</tr></thead>" +
           "<tbody>" + rowsHtml + "</tbody>" +
@@ -263,7 +269,7 @@
             "<th>阶段</th>" +
             '<th class="dc-as-num">区间变动</th>' +
             '<th class="dc-as-num">综合评分</th>' +
-            '<th class="dc-as-num">波动参考</th>' +
+            '<th class="dc-as-num">' + (isAbs ? "波动参考" : "60日波动率") + "</th>" +
             "<th>当期结论</th>" +
             "<th>筛选依据（后端评分择优下发）</th>" +
           "</tr></thead>" +

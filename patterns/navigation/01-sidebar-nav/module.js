@@ -76,7 +76,7 @@
         icon: "settings",
         labelEx: "系统设置",
         labelAbs: "系统配置与规则（06）",
-        tagEx: "待建",
+        tagEx: "",
         tagAbs: "06 配置",
         pattern: "06 录入与配置"
       }

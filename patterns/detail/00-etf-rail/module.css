@@ -8,6 +8,7 @@
   min-height: 0;
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -18,7 +19,7 @@
 .dt-rail-head {
   padding: 9px 9px 8px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-tint);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -89,9 +90,9 @@
 }
 
 .dt-rail-fbtn[aria-pressed="true"] {
-  background: var(--gray-900);
-  border-color: var(--gray-900);
-  color: #ffffff;
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
 }
 
 .dt-rail-fbtn--real[aria-pressed="true"] {
@@ -161,12 +162,13 @@
 }
 
 .dt-rail-item:hover {
-  background: var(--gray-100);
+  background: var(--row-hover);
 }
 
 .dt-rail-item[aria-selected="true"] {
-  background: var(--info-bg);
-  border-color: var(--info-border);
+  background: var(--row-selected-bg);
+  border-color: rgba(124, 45, 54, 0.28);
+  box-shadow: inset 3px 0 0 var(--row-selected-border);
   font-weight: 600;
 }
 
@@ -185,8 +187,8 @@
 }
 
 .dt-rail-dot--buy {
-  background: #16a34a;
-  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.18);
+  background: var(--highlight);
+  box-shadow: 0 0 0 2px var(--highlight-light);
 }
 
 .dt-rail-dot--top {
@@ -235,7 +237,7 @@
 }
 
 .dt-rail-pct--buy {
-  color: #15803d;
+  color: var(--highlight-text);
   font-weight: 600;
 }
 
