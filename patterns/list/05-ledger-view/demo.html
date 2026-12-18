@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>05 交易台账视图（三联不可变流水）· Demo — product-pattern-book</title>
+  <title>05 资金台账视图（三账本资金分配调度台 + 不可变流水）· Demo — product-pattern-book</title>
   <link rel="stylesheet" href="../../../tokens.css" />
   <link rel="stylesheet" href="./module.css" />
   <style>
@@ -21,7 +21,7 @@
       <div class="crumb">
         <a href="../../../index.html">product-pattern-book</a><span>/</span>
         <a href="../demo.html">03 集合列表</a><span>/</span>
-        <strong>05 交易台账视图（三联不可变流水与红冲）</strong>
+        <strong>05 资金台账视图（三账本资金流向调度台 + 不可变红冲流水）</strong>
       </div>
       <div style="display:flex;gap:8px;">
         <a class="btn" href="./spec.md">查看规范</a>
@@ -30,7 +30,7 @@
     </div>
 
     <div class="stage"><div id="mount" style="height:100%;"></div></div>
-    <div class="echo" id="echo">切换「成交台账 / 股息分红 / 出入金与划转」、补录新流水或点击「冲正」体验不可变红冲留痕。</div>
+    <div class="echo" id="echo">默认首屏展示「资金流向与分配」调度台：点击「注入外部结余」体验 60/25/15 自动切分，或点击账本卡片上的「超HWM · 分流」体验高水位线棘轮分流与整批红冲。</div>
   </main>
 
   <script src="../portfolio-store.js"></script>
@@ -43,7 +43,8 @@
         store,
         scope: "all",
         fixedHeight: true,
-        onScopeChange(s) { echo.textContent = "切换策略台账 → " + s; },
+        onJumpSettings() { echo.textContent = "外链跳转 → 06 系统设置（年度复盘窗口维护切分规则与单向阀参数）"; },
+        onScopeChange(s) { echo.textContent = "切换策略筛选 → " + s; },
         onOpenHoldings(s) { echo.textContent = "带参跳转 → 当前持仓（策略=" + s + "）"; },
         onExportCsv(fn, cnt) { echo.textContent = "已导出 CSV：" + fn + "（" + cnt + " 条）"; },
         onLedgerMutate(msg) { echo.textContent = msg; }

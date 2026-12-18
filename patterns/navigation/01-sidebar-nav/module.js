@@ -68,7 +68,7 @@
       globalSecLabel: { example: "全局资产", abstract: "横向跨业务共用（页内切标签）" },
       globalItems: [
         { key: "holdings", icon: "holdings", labelEx: "当前持仓", labelAbs: "派生持仓视图（03）", pattern: "03 集合列表" },
-        { key: "ledger", icon: "ledger", labelEx: "交易台账", labelAbs: "不可变流水台账（03）", pattern: "03 集合列表" },
+        { key: "ledger", icon: "ledger", labelEx: "资金台账", labelAbs: "资金总账与流水（03）", pattern: "03 集合列表" },
         { key: "analytics", icon: "analytics", labelEx: "策略评估", labelAbs: "跨线分析洞察（02）", pattern: "02 分析洞察" }
       ],
       footerItem: {

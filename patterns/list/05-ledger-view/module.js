@@ -1,9 +1,9 @@
-/* 05 交易台账视图（Ledger View · 三账本资金总账与不可变红冲流水）· 单一事实源组件
+/* 05 资金台账视图（Funds & Ledger Hub · 三账本资金分配中枢 + 精简流水）· 单一事实源组件
  * 暴露：window.PPBModules.portfolioLedgerView.mount(container, options)
- * 特性：
- * - 统一 A 股红涨绿跌；去掉与侧栏重复的「查看当前持仓」按钮；单策略内自动隐藏冗余策略列；
- * - 「资金流向 / 划转」页签内置三账本（A/B/C）实时资金流向拓扑条、可配置资金规则参数浮层、
- *   外部结余自动切分（含 B 30% 上限护栏）、高水位线盈利分流与双单向阀硬约束。
+ * 设计原则：
+ * - 单层顶栏（资金分配与流向 | 成交台账 | 股息分红），杜绝双排页签堆叠与重复；
+ * - 规则参数统一收口于「06 系统设置」，台账只读展示并给外链，绝不把配置面板塞进台账；
+ * - 视觉主角是「外部结余直出切分（含即时撤销）」与「三账本分流金额直出卡片」，底层流水表退居次席。
  */
 (function () {
   window.PPBModules = window.PPBModules || {};
@@ -21,20 +21,16 @@
     const PS = window.PPBModules.portfolioStore;
     const store = opts.store || (PS ? PS.createStore() : null);
 
-    let scope = opts.scope || "all";
-    let activeTab = ["trades", "dividends", "transfers"].includes(opts.activeTab) ? opts.activeTab : "trades";
+    let scope = opts.scope || "all"; // 成交/分红的策略过滤；在资金页与三账本卡片联动
+    let activeTab = ["transfers", "trades", "dividends"].includes(opts.activeTab) ? opts.activeTab : "transfers";
     let typeFilter = "all";
-    let bookFilter = null; // null | "external" | "rotation" | "breakout" | "dividend"
     let query = "";
-    let entryOpen = false;
-    let fundingEntryMode = "ext_split"; // ext_split | hwm | manual
     let extDraftAmt = 20000;
-    let hwmDraftKind = "b_quarter";
+    let extDraftNote = "";
+    let lastUndoAction = null; // { batchId, summary }
+    let entryOpen = false; // 用于「提现/划转」或「补录成交/分红」
     let entryError = "";
-    let policyOpen = false;
-    let flowCollapsed = false;
     let confirmReverseId = null;
-    let expanded = false;
     let fixedHeight = Boolean(opts.fixedHeight);
     let viewMode = opts.viewMode || "example";
     let mode = opts.mode || "normal";
@@ -48,9 +44,8 @@
 
     function onDocKeydown(e) {
       if (e.key === "Escape") {
-        if (policyOpen) { policyOpen = false; render(true); }
-        else if (entryOpen) { entryOpen = false; entryError = ""; render(true); }
-        else if (expanded) { expanded = false; render(true); }
+        if (entryOpen) { entryOpen = false; entryError = ""; render(true); }
+        else if (lastUndoAction) { lastUndoAction = null; render(true); }
       }
     }
     document.addEventListener("keydown", onDocKeydown);
@@ -74,14 +69,14 @@
           d.id, d.date, d.strategyLabel, d.name, d.code, d.shares, d.dps, d.grossAmt, d.tax, d.netAmt, d.dest, d.note
         ]);
       } else {
-        suffix = "资金流向与划转";
+        suffix = "资金流向与分配";
         headers = ["流水号", "批次号", "日期", "规则类型", "转出账户", "转入账户", "金额", "备注"];
-        rows = store.getTransfers(scope, { typeFilter, bookFilter, query }).map((x) => [
+        rows = store.getTransfers(scope, { typeFilter, query }).map((x) => [
           x.id, x.batchId || "", x.date, x.ruleTag || x.type, x.fromAccount, x.toAccount, x.amount, x.note
         ]);
       }
       const csv = [headers.join(",")].concat(rows.map((r) => r.map((v) => '"' + String(v || "").replace(/"/g, '""') + '"').join(","))).join("\n");
-      const filename = "台账_" + scope + "_" + suffix + ".csv";
+      const filename = "资金台账_" + scope + "_" + suffix + ".csv";
       try {
         const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
@@ -96,166 +91,210 @@
       if (opts.onExportCsv) opts.onExportCsv(filename, rows.length);
     }
 
+    function buildSplitPreviewHtml(prev) {
+      if (!prev || prev.amount <= 0) {
+        return '<span class="pf-lg-split-prev">输入外部结余金额，实时预览三账本分配</span>';
+      }
+      if (prev.capTriggered) {
+        return (
+          '<span class="pf-lg-split-prev pf-lg-split-prev--warn">' +
+            "B 达 " + Math.round(prev.bCap * 100) + "% 上限自动改道 → " +
+            "<strong>A ¥" + fmtMoney(prev.toA) + "</strong> (" + Math.round(prev.pctA * 100) + "%) · " +
+            "<strong>C ¥" + fmtMoney(prev.toC) + "</strong> (" + Math.round(prev.pctC * 100) + "%)" +
+          "</span>"
+        );
+      }
+      return (
+        '<span class="pf-lg-split-prev">' +
+          "按规则切分 → " +
+          "<strong>A ¥" + fmtMoney(prev.toA) + "</strong> (" + Math.round(prev.pctA * 100) + "%) · " +
+          "<strong>B ¥" + fmtMoney(prev.toB) + "</strong> (" + Math.round(prev.pctB * 100) + "%) · " +
+          "<strong>C ¥" + fmtMoney(prev.toC) + "</strong> (" + Math.round(prev.pctC * 100) + "%)" +
+        "</span>"
+      );
+    }
+
     function renderReverseCell(id, reversed, reversalOf, batchId) {
-      if (reversalOf) return '<span class="pf-lg-pill pf-lg-pill--contra">红冲</span>';
+      if (reversalOf) return '<span class="pf-lg-pill pf-lg-pill--contra">已撤销</span>';
       if (reversed) return '<span class="pf-lg-muted">已冲正</span>';
       if (confirmReverseId === id) {
         return (
-          '<button type="button" class="pf-lg-btn pf-lg-btn--danger" data-do-rev="' + escapeHtml(id) + '">' +
-            (batchId ? "确认整批冲正" : "确认冲正") +
+          '<button type="button" class="pf-lg-btn pf-lg-btn--sm pf-lg-btn--danger" data-do-rev="' + escapeHtml(id) + '">' +
+            (batchId ? "确认整批撤销" : "确认冲正") +
           "</button> " +
           '<button type="button" class="pf-lg-rev-btn" data-cancel-rev="1">取消</button>'
         );
       }
       return '<button type="button" class="pf-lg-rev-btn" data-ask-rev="' + escapeHtml(id) + '" title="' +
-        (batchId ? "不可变台账：同批次切分记录将联动整批红冲，确保三账本平衡" : "不可变台账原则：不直接删除，通过生成反向红冲记录纠错") +
-      '">冲正</button>';
+        (batchId ? "整批撤销本次注入/分流，三账本现金与高水位同步回退" : "不可变台账：生成反向红冲记录") +
+      '">' + (batchId ? "撤销" : "冲正") + "</button>";
     }
 
-    /* 三账本资金流向拓扑条（仅在「资金流向 / 划转」页签顶部呈现，可一键折叠） */
-    function renderFundingTopology(ov) {
+    /* 主角区：外部结余直出注入条 + 三账本资金与可分流金额卡片 */
+    function renderFundingHub(ov) {
       if (!ov || activeTab !== "transfers" || mode === "empty") return "";
       const p = ov.policy;
       const bA = ov.books.rotation;
       const bB = ov.books.breakout;
       const bC = ov.books.dividend;
-      const extRatioTxt = Math.round(p.externalA * 100) + "/" + Math.round(p.externalB * 100) + "/" + Math.round(p.externalC * 100);
+
+      const extPrev = store.previewExternalDeposit(extDraftAmt);
+      const aShunt = store.previewHwmShunt("a_year");
+      const bShunt = store.previewHwmShunt("b_quarter");
+      const bShave = store.previewHwmShunt("b_shave");
+
       const bPctStr = (ov.bOffensePct * 100).toFixed(1) + "%";
       const bCapStr = Math.round(p.bCapOfOffense * 100) + "%";
       const bBarW = Math.min(100, (ov.bOffensePct / Math.max(0.01, p.bCapOfOffense)) * 100);
-      const valvesTxt = (p.lockCNoOutflow && p.lockNoBailoutB)
-        ? "🔒 双单向阀已锁"
-        : (p.lockCNoOutflow ? "🔒 C只进不出" : p.lockNoBailoutB ? "🔒 禁补亏B" : "⚠ 单向阀未锁");
 
-      const filterLabelMap = { external: "场外活水", rotation: "账本 A", breakout: "账本 B", dividend: "账本 C" };
-
-      if (flowCollapsed) {
-        return (
-          '<div class="pf-lg-flow pf-lg-flow--collapsed">' +
-            '<div class="pf-lg-flow-foot">' +
-              '<div class="pf-lg-flow-rules">' +
-                "<span>三账本总权益 <strong>¥" + fmtMoney(ov.grandTotal) + "</strong></span>" +
-                "<span>· A ¥" + fmtMoney(bA.totalAssets) + " / B ¥" + fmtMoney(bB.totalAssets) + " (进攻 " + bPctStr + ") / C ¥" + fmtMoney(bC.totalAssets) + "</span>" +
-                "<span>· 切分 " + extRatioTxt + "</span>" +
-              "</div>" +
-              '<div class="pf-lg-flow-actions">' +
-                '<button type="button" class="pf-lg-mini-btn" data-role="toggle-policy">⚙ 调参数</button>' +
-                '<button type="button" class="pf-lg-mini-btn" data-role="toggle-flow">展开流向 ▾</button>' +
-              "</div>" +
+      /* 账本 A 分流金额直出块（3 条件硬门控：年末窗口 + 超前高 + 活期充足） */
+      let aShuntHtml = "";
+      if (aShunt.alreadySettled) {
+        aShuntHtml =
+          '<div class="pf-lg-shunt-box pf-lg-shunt-box--done">' +
+            '<div class="pf-lg-shunt-text"><span><strong>✓ 本期年末分流已完成</strong></span><span>新高水位 ¥' + fmtMoney(bA.hwm) + "（如需撤回可在流水表整批撤销）</span></div>" +
+          "</div>";
+      } else if (aShunt.excess > 0) {
+        const legC = aShunt.legs[0] ? aShunt.legs[0].amt : 0;
+        const keepA = Math.max(0, aShunt.excess - legC);
+        const boxCls = aShunt.canRun ? "pf-lg-shunt-box--ready" : (aShunt.windowOpen && !aShunt.cashOk ? "pf-lg-shunt-box--warn" : "");
+        const actionHtml = aShunt.canRun
+          ? '<button type="button" class="pf-lg-shunt-btn" data-run-shunt="a_year">执行分流</button>'
+          : '<span class="pf-lg-shunt-lock" title="' + escapeHtml(aShunt.blockReason) + '">🔒 ' + escapeHtml(aShunt.windowOpen ? "活期不足" : aShunt.windowTag) + "</span>";
+        aShuntHtml =
+          '<div class="pf-lg-shunt-box ' + boxCls + '">' +
+            '<div class="pf-lg-shunt-text">' +
+              "<span>超前高 <strong>+¥" + fmtMoney(aShunt.excess) + "</strong>（" + (aShunt.windowOpen ? "年末窗已开" : "预计年末 20%→C") + "）</span>" +
+              "<span>" + (aShunt.windowOpen ? "可分流" : "预计") + " → C <strong>¥" + fmtMoney(legC) + "</strong> · 留 A ¥" + fmtMoney(keepA) + "</span>" +
             "</div>" +
-          "</div>"
-        );
+            actionHtml +
+          "</div>";
+      } else {
+        aShuntHtml =
+          '<div class="pf-lg-shunt-box">' +
+            '<div class="pf-lg-shunt-text"><span>前高水位 ¥' + fmtMoney(bA.hwm) + " · 尚未突破</span><span>年末分流：未超前高不抽血</span></div>" +
+          "</div>";
       }
 
+      /* 账本 B 分流 / 削峰金额直出块（3 条件硬门控：季末/年末窗口 + 超前高/超限 + 活期充足） */
+      let bShuntHtml = "";
+      if (bShunt.alreadySettled) {
+        bShuntHtml =
+          '<div class="pf-lg-shunt-box pf-lg-shunt-box--done">' +
+            '<div class="pf-lg-shunt-text"><span><strong>✓ 本期季末分流已完成</strong></span><span>新高水位 ¥' + fmtMoney(bB.hwm) + "（如需撤回可在流水表整批撤销）</span></div>" +
+          "</div>";
+      } else if (bShunt.excess > 0) {
+        const legC = (bShunt.legs.find((l) => l.toId === "dividend") || { amt: 0 }).amt;
+        const legA = (bShunt.legs.find((l) => l.toId === "rotation") || { amt: 0 }).amt;
+        const keepB = Math.max(0, bShunt.excess - legC - legA);
+        const boxCls = bShunt.canRun ? "pf-lg-shunt-box--ready" : (bShunt.windowOpen && !bShunt.cashOk ? "pf-lg-shunt-box--warn" : "");
+        const actionHtml = bShunt.canRun
+          ? '<button type="button" class="pf-lg-shunt-btn" data-run-shunt="b_quarter">执行分流</button>'
+          : '<span class="pf-lg-shunt-lock" title="' + escapeHtml(bShunt.blockReason) + '">🔒 ' + escapeHtml(bShunt.windowOpen ? "活期不足" : bShunt.windowTag) + "</span>";
+        bShuntHtml =
+          '<div class="pf-lg-shunt-box ' + boxCls + '">' +
+            '<div class="pf-lg-shunt-text">' +
+              "<span>超前高 <strong>+¥" + fmtMoney(bShunt.excess) + "</strong>（" + (bShunt.windowOpen ? "季末窗已开" : "预计季末 50C/20A") + "）</span>" +
+              "<span>" + (bShunt.windowOpen ? "可分流" : "预计") + " → C <strong>¥" + fmtMoney(legC) + "</strong> · A <strong>¥" + fmtMoney(legA) + "</strong> · 留 B ¥" + fmtMoney(keepB) + "</span>" +
+            "</div>" +
+            actionHtml +
+          "</div>";
+      } else if (bShave.excess > 0) {
+        const legC = (bShave.legs.find((l) => l.toId === "dividend") || { amt: 0 }).amt;
+        const legA = (bShave.legs.find((l) => l.toId === "rotation") || { amt: 0 }).amt;
+        const actionHtml = bShave.canRun
+          ? '<button type="button" class="pf-lg-shunt-btn" data-run-shunt="b_shave">执行削峰</button>'
+          : '<span class="pf-lg-shunt-lock" title="' + escapeHtml(bShave.blockReason) + '">🔒 ' + escapeHtml(bShave.windowOpen ? "活期不足" : bShave.windowTag) + "</span>";
+        bShuntHtml =
+          '<div class="pf-lg-shunt-box pf-lg-shunt-box--warn">' +
+            '<div class="pf-lg-shunt-text">' +
+              "<span>超 " + bCapStr + " 上限 <strong>¥" + fmtMoney(bShave.excess) + "</strong></span>" +
+              "<span>削峰 → C <strong>¥" + fmtMoney(legC) + "</strong> · A <strong>¥" + fmtMoney(legA) + "</strong></span>" +
+            "</div>" +
+            actionHtml +
+          "</div>";
+      } else {
+        bShuntHtml =
+          '<div class="pf-lg-shunt-box">' +
+            '<div class="pf-lg-shunt-text"><span>前高水位 ¥' + fmtMoney(bB.hwm) + " · 尚未突破</span><span>季末分流：未超前高不抽血（禁补亏）</span></div>" +
+          "</div>";
+      }
+
+      /* 账本 C 沉淀构成块 */
+      const cBoxHtml =
+        '<div class="pf-lg-shunt-box">' +
+          '<div class="pf-lg-shunt-text">' +
+            "<span>外部直供 <strong>¥" + fmtMoney(ov.cFromExternal) + "</strong> · 盈利分流 <strong>¥" + fmtMoney(ov.cFromShunt) + "</strong></span>" +
+            "<span>单向阀已锁：资金与分红永不回流 A / B</span>" +
+          "</div>" +
+        "</div>";
+
       return (
-        '<div class="pf-lg-flow">' +
-          '<div class="pf-lg-flow-grid">' +
-            /* 1. 场外活水节点 */
-            '<button type="button" class="pf-lg-node pf-lg-node--ext' + (bookFilter === "external" ? " is-active" : "") + '" data-book-filter="external" title="点击筛选外部注入与提现流水">' +
-              '<div class="pf-lg-node-hd"><span>场外活水</span><span class="pf-lg-node-tag">' + (ov.bCapTriggered ? "护栏改道" : extRatioTxt) + "</span></div>" +
-              '<div class="pf-lg-node-val">¥' + fmtMoney(ov.totalExternalNet) + "</div>" +
-              '<div class="pf-lg-node-sub">' + (ov.bCapTriggered
-                ? ('<span class="pf-lg-warn-txt">B已达' + bCapStr + "上限 → " + Math.round((p.externalA + p.externalB) * 100) + "A/" + Math.round(p.externalC * 100) + "C</span>")
-                : ("按 A " + Math.round(p.externalA * 100) + "% · B " + Math.round(p.externalB * 100) + "% · C " + Math.round(p.externalC * 100) + "%")) + "</div>" +
-            "</button>" +
-
-            '<div class="pf-lg-arrow" aria-hidden="true">' +
-              '<svg viewBox="0 0 32 48" width="28" height="44"><path d="M2,24 L26,24 M20,18 L26,24 L20,30" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-              '<span>自动切分</span>' +
+        '<div class="pf-lg-hub">' +
+          /* 1. 外部结余注入直出条 */
+          '<div class="pf-lg-inject">' +
+            '<div class="pf-lg-inject-left">' +
+              '<span class="pf-lg-inject-title">外部结余注入</span>' +
+              '<label class="pf-lg-amt-wrap">¥<input type="number" step="1000" min="0" data-f="extAmt" value="' + extDraftAmt + '" aria-label="外部结余金额" /></label>' +
+              '<input type="text" class="pf-lg-note-inp" data-f="extNote" value="' + escapeHtml(extDraftNote) + '" placeholder="备注（如 12月结余）" />' +
+              '<span data-role="ext-preview">' + buildSplitPreviewHtml(extPrev) + "</span>" +
             "</div>" +
-
-            /* 2. 进攻阵营（账本 A + 账本 B 独立双卡） */
-            '<div class="pf-lg-offense">' +
-              '<button type="button" class="pf-lg-node pf-lg-node--a' + (bookFilter === "rotation" ? " is-active" : "") + '" data-book-filter="rotation" title="点击筛选账本 A 相关资金流水">' +
-                '<div class="pf-lg-node-line">' +
-                  '<span class="pf-lg-node-name">账本 A · 轮动</span>' +
-                  '<span class="pf-lg-node-num">权益 <strong>¥' + fmtMoney(bA.totalAssets) + "</strong></span>" +
-                "</div>" +
-                '<div class="pf-lg-node-meta">' +
-                  "<span>现金池 ¥" + fmtMoney(bA.idlePool) + "（活¥" + fmtMoney(bA.liquidCash) + "）</span>" +
-                  (bA.aboveHwm > 0
-                    ? '<span class="pf-lg-hwm-chip">超HWM +¥' + fmtMoney(bA.aboveHwm) + "</span>"
-                    : "<span>年末" + Math.round(p.aYearToC * 100) + "%→C</span>") +
-                "</div>" +
-              "</button>" +
-
-              '<button type="button" class="pf-lg-node pf-lg-node--b' + (bookFilter === "breakout" ? " is-active" : "") + '" data-book-filter="breakout" title="点击筛选账本 B 相关资金流水">' +
-                '<div class="pf-lg-node-line">' +
-                  '<span class="pf-lg-node-name">账本 B · 奇兵</span>' +
-                  '<span class="pf-lg-node-num">权益 <strong>¥' + fmtMoney(bB.totalAssets) + "</strong></span>" +
-                "</div>" +
-                '<div class="pf-lg-node-meta">' +
-                  '<span class="pf-lg-cap-wrap">' +
-                    '<span class="pf-lg-cap-track"><span class="pf-lg-cap-fill' + (ov.bCapTriggered ? " is-full" : "") + '" style="width:' + bBarW.toFixed(0) + '%;"></span></span>' +
-                    '<span class="' + (ov.bCapTriggered ? "pf-lg-warn-txt" : "") + '">进攻 ' + bPctStr + "/" + bCapStr + "</span>" +
-                  "</span>" +
-                  (bB.aboveHwm > 0
-                    ? '<span class="pf-lg-hwm-chip">超HWM +¥' + fmtMoney(bB.aboveHwm) + "</span>"
-                    : "<span>季末" + Math.round(p.bQuarterToC * 100) + "C/" + Math.round(p.bQuarterToA * 100) + "A</span>") +
-                "</div>" +
-              "</button>" +
-            "</div>" +
-
-            '<div class="pf-lg-arrow" aria-hidden="true">' +
-              '<svg viewBox="0 0 32 48" width="28" height="44"><path d="M2,14 C14,14 14,24 26,24 M2,34 C14,34 14,24 26,24 M20,18 L26,24 L20,30" fill="none" stroke="#3b82f6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-              '<span>高水位分流</span>' +
-            "</div>" +
-
-            /* 3. 终局沉淀池：账本 C */
-            '<button type="button" class="pf-lg-node pf-lg-node--c' + (bookFilter === "dividend" ? " is-active" : "") + '" data-book-filter="dividend" title="点击筛选账本 C 沉淀流水">' +
-              '<div class="pf-lg-node-hd"><span>账本 C · 红利沉淀池</span><span class="pf-lg-lock-tag">' + (p.lockCNoOutflow ? "🔒 只进不出" : "未锁") + "</span></div>" +
-              '<div class="pf-lg-node-val">¥' + fmtMoney(bC.totalAssets) + "</div>" +
-              '<div class="pf-lg-node-sub">直供 ¥' + fmtMoney(ov.cFromExternal) + " · 盈利分流 ¥" + fmtMoney(ov.cFromShunt) + "</div>" +
-            "</button>" +
-          "</div>" +
-
-          '<div class="pf-lg-flow-foot">' +
-            '<div class="pf-lg-flow-rules">' +
-              "<span>规则：外部 <strong>" + extRatioTxt + "</strong></span>" +
-              "<span>· B上限 <strong>" + bCapStr + "</strong></span>" +
-              "<span>· B季末 <strong>" + Math.round(p.bQuarterToC * 100) + "C/" + Math.round(p.bQuarterToA * 100) + "A</strong></span>" +
-              "<span>· A年末 <strong>" + Math.round(p.aYearToC * 100) + "C</strong></span>" +
-              "<span>· " + valvesTxt + "</span>" +
-            "</div>" +
-            '<div class="pf-lg-flow-actions">' +
-              (bookFilter
-                ? '<button type="button" class="pf-lg-filter-chip" data-role="clear-book-filter">筛选：' + escapeHtml(filterLabelMap[bookFilter] || bookFilter) + " ×</button>"
-                : '<span class="pf-lg-flow-hint">点节点筛流水</span>') +
-              '<button type="button" class="pf-lg-mini-btn' + (policyOpen ? " is-open" : "") + '" data-role="toggle-policy">⚙ 调参数</button>' +
-              '<button type="button" class="pf-lg-mini-btn" data-role="toggle-flow">收起 ▴</button>' +
+            '<div class="pf-lg-inject-right">' +
+              '<button type="button" class="pf-lg-btn pf-lg-btn--primary" data-role="do-inject">确认注入分配</button>' +
             "</div>" +
           "</div>" +
-        "</div>"
-      );
-    }
 
-    /* 可配置资金参数浮层（预留与 06 系统设置同源，支持实时修改验证） */
-    function renderPolicyPanel(ov) {
-      if (!policyOpen || !ov || activeTab !== "transfers") return "";
-      const p = ov.policy;
-      return (
-        '<div class="pf-lg-policy-bar">' +
-          '<div class="pf-lg-policy-row">' +
-            "<strong>资金规则参数（可配置 · 预留对接 06 系统设置）</strong>" +
-            '<div class="pf-lg-policy-fields">' +
-              '<label>外部A% <input type="number" step="5" min="0" max="100" data-pf="externalA" value="' + Math.round(p.externalA * 100) + '" /></label>' +
-              '<label>外部B% <input type="number" step="5" min="0" max="100" data-pf="externalB" value="' + Math.round(p.externalB * 100) + '" /></label>' +
-              '<label>C直供% <input type="number" step="5" min="0" max="100" data-pf="externalC" value="' + Math.round(p.externalC * 100) + '" /></label>' +
-              '<label>B上限% <input type="number" step="5" min="10" max="60" data-pf="bCapOfOffense" value="' + Math.round(p.bCapOfOffense * 100) + '" /></label>' +
-              '<label>B季→C% <input type="number" step="5" min="0" max="100" data-pf="bQuarterToC" value="' + Math.round(p.bQuarterToC * 100) + '" /></label>' +
-              '<label>B季→A% <input type="number" step="5" min="0" max="100" data-pf="bQuarterToA" value="' + Math.round(p.bQuarterToA * 100) + '" /></label>' +
-              '<label>A年→C% <input type="number" step="5" min="0" max="100" data-pf="aYearToC" value="' + Math.round(p.aYearToC * 100) + '" /></label>' +
+          /* 2. 三账本并排大卡（直出资金水位 + 精确分流金额） */
+          '<div class="pf-lg-books">' +
+            '<div class="pf-lg-book' + (scope === "rotation" ? " is-active" : "") + '" data-book-pick="rotation" title="点击按账本 A 筛选下方流水">' +
+              '<div class="pf-lg-book-hd">' +
+                '<span class="pf-lg-book-name">账本 A · 周期轮动</span>' +
+                '<span class="pf-lg-book-role">进攻主力 · 本期分入 ¥' + fmtMoney(bA.periodInflow) + "</span>" +
+              "</div>" +
+              '<div class="pf-lg-book-main">' +
+                '<span class="pf-lg-book-eq">¥' + fmtMoney(bA.totalAssets) + "</span>" +
+                '<span class="pf-lg-book-pool">可用池 <strong>¥' + fmtMoney(bA.idlePool) + "</strong></span>" +
+              "</div>" +
+              '<div class="pf-lg-book-sub">' +
+                "<span>活期 ¥" + fmtMoney(bA.liquidCash) + " + 停泊债 ¥" + fmtMoney(bA.parkingMv) + "</span>" +
+                "<span>持仓 ¥" + fmtMoney(bA.strategyMv) + "</span>" +
+              "</div>" +
+              aShuntHtml +
             "</div>" +
-          "</div>" +
-          '<div class="pf-lg-policy-row">' +
-            '<div class="pf-lg-policy-checks">' +
-              '<label><input type="checkbox" data-pf="lockCNoOutflow" ' + (p.lockCNoOutflow ? "checked" : "") + " /> 🔒 单向阀一（C 仓只进不出）</label>" +
-              '<label><input type="checkbox" data-pf="lockNoBailoutB" ' + (p.lockNoBailoutB ? "checked" : "") + " /> 🔒 单向阀二（禁止 A/C 给 B 补亏）</label>" +
+
+            '<div class="pf-lg-book' + (scope === "breakout" ? " is-active" : "") + '" data-book-pick="breakout" title="点击按账本 B 筛选下方流水">' +
+              '<div class="pf-lg-book-hd">' +
+                '<span class="pf-lg-book-name">账本 B · 趋势突破</span>' +
+                '<span class="pf-lg-book-role">独立专户 · 上限 ' + bCapStr + "</span>" +
+              "</div>" +
+              '<div class="pf-lg-book-main">' +
+                '<span class="pf-lg-book-eq">¥' + fmtMoney(bB.totalAssets) + "</span>" +
+                '<span class="pf-lg-book-pool">可用池 <strong>¥' + fmtMoney(bB.idlePool) + "</strong></span>" +
+              "</div>" +
+              '<div class="pf-lg-book-sub">' +
+                '<span class="pf-lg-cap-wrap">' +
+                  '<span class="pf-lg-cap-track"><span class="pf-lg-cap-fill' + (ov.bCapTriggered ? " is-full" : "") + '" style="width:' + bBarW.toFixed(0) + '%;"></span></span>' +
+                  '<span class="' + (ov.bCapTriggered ? "pf-lg-warn-txt" : "") + '">占进攻盘 ' + bPctStr + " / " + bCapStr + "</span>" +
+                "</span>" +
+                "<span>本期分入 ¥" + fmtMoney(bB.periodInflow) + "</span>" +
+              "</div>" +
+              bShuntHtml +
             "</div>" +
-            '<div style="display:flex;gap:6px;">' +
-              '<button type="button" class="pf-lg-btn pf-lg-btn--primary" data-role="save-policy">应用参数</button>' +
-              '<button type="button" class="pf-lg-btn" data-role="reset-policy">恢复框架默认</button>' +
-              '<button type="button" class="pf-lg-btn" data-role="close-policy">取消</button>' +
+
+            '<div class="pf-lg-book pf-lg-book--c' + (scope === "dividend" ? " is-active" : "") + '" data-book-pick="dividend" title="点击按账本 C 筛选下方流水">' +
+              '<div class="pf-lg-book-hd">' +
+                '<span class="pf-lg-book-name">账本 C · 红利沉淀池</span>' +
+                '<span class="pf-lg-lock-tag">' + (p.lockCNoOutflow ? "🔒 只进不出" : "未锁") + "</span>" +
+              "</div>" +
+              '<div class="pf-lg-book-main">' +
+                '<span class="pf-lg-book-eq">¥' + fmtMoney(bC.totalAssets) + "</span>" +
+                '<span class="pf-lg-book-pool">待投池 <strong>¥' + fmtMoney(bC.idlePool) + "</strong></span>" +
+              "</div>" +
+              '<div class="pf-lg-book-sub">' +
+                "<span>占三账本总权益 " + (ov.grandTotal > 0 ? ((bC.totalAssets / ov.grandTotal) * 100).toFixed(1) : "0.0") + "%</span>" +
+                "<span>本期分入 ¥" + fmtMoney(bC.periodInflow) + "</span>" +
+              "</div>" +
+              cBoxHtml +
             "</div>" +
           "</div>" +
         "</div>"
@@ -263,113 +302,75 @@
     }
 
     function renderEntryForm(ov) {
-      if (!entryOpen || mode === "empty") return "";
+      if (!entryOpen || mode === "empty" || activeTab === "trades") return "";
+      const p = ov ? ov.policy : store.getFundingPolicy();
+      const defSid = scope === "all" ? "rotation" : scope;
       const stratOpts =
-        '<option value="rotation" selected>策略 A · 轮动</option>' +
-        '<option value="breakout" disabled>策略 B（待设计）</option>' +
-        '<option value="dividend" disabled>策略 C（待设计）</option>';
-
-      if (activeTab === "trades") {
-        return (
-          '<div class="pf-lg-entry-bar">' +
-            "<strong>手工补录成交</strong>" +
-            '<select data-f="strategyId">' + stratOpts + "</select>" +
-            '<select data-f="type"><option value="buy">买入</option><option value="sell">卖出</option></select>' +
-            '<input type="text" data-f="name" value="银行" style="width:78px;" placeholder="标的名称" />' +
-            '<input type="text" data-f="code" value="516310.SH" style="width:82px;" placeholder="代码" />' +
-            '<input type="number" step="0.001" data-f="price" value="1.494" style="width:68px;text-align:right;" title="成交价" />' +
-            '<input type="number" step="100" data-f="shares" value="1000" style="width:70px;text-align:right;" title="股数" />' +
-            '<input type="number" step="0.1" data-f="fee" value="0.20" style="width:58px;text-align:right;" title="手续费" />' +
-            '<input type="text" data-f="note" placeholder="备注（选填）" style="width:120px;" />' +
-            '<button type="button" class="pf-lg-btn pf-lg-btn--primary" data-role="save-entry">保存入账</button>' +
-            '<button type="button" class="pf-lg-btn" data-role="close-entry">取消</button>' +
-          "</div>"
-        );
-      }
+        '<option value="rotation"' + (defSid === "rotation" ? " selected" : "") + ">策略 A · 周期轮动</option>" +
+        '<option value="breakout"' + (defSid === "breakout" ? " selected" : "") + ">策略 B · 趋势突破</option>" +
+        '<option value="dividend"' + (defSid === "dividend" ? " selected" : "") + ">策略 C · 稳健收息</option>";
 
       if (activeTab === "dividends") {
         return (
           '<div class="pf-lg-entry-bar">' +
-            "<strong>记一笔股息分红</strong>" +
-            '<select data-f="strategyId">' + stratOpts + "</select>" +
-            '<input type="text" data-f="name" value="央企红利" style="width:82px;" placeholder="标的名称" />' +
-            '<input type="text" data-f="code" value="561580.SH" style="width:82px;" placeholder="代码" />' +
-            '<input type="number" step="100" data-f="shares" value="6000" style="width:70px;text-align:right;" title="分红持股数" />' +
-            '<input type="number" step="0.001" data-f="dps" value="0.050" style="width:64px;text-align:right;" title="每股派息" />' +
-            '<input type="number" step="10" data-f="netAmt" value="300" style="width:72px;text-align:right;" title="实到金额(¥)" />' +
-            '<input type="number" step="1" data-f="tax" value="0" style="width:54px;text-align:right;" title="红利税(¥)" />' +
-            '<button type="button" class="pf-lg-btn pf-lg-btn--primary" data-role="save-entry">确认入账</button>' +
-            '<button type="button" class="pf-lg-btn" data-role="close-entry">取消</button>' +
+            '<div class="pf-lg-entry-head">' +
+              '<div style="display:flex;align-items:center;gap:8px;">' +
+                '<span class="pf-lg-pop-badge">统一录入股息分红</span>' +
+                '<span class="pf-lg-entry-hint">全站唯一分红录入入口 · 按归属策略自动计入对应现金池并同步 05 决策页</span>' +
+              "</div>" +
+            "</div>" +
+            '<div class="pf-lg-form-row">' +
+              '<label class="pf-lg-field"><span>归属策略</span><select data-f="strategyId">' + stratOpts + "</select></label>" +
+              '<label class="pf-lg-field"><span>标的名称</span><input type="text" data-f="name" value="央企红利" style="width:86px;" placeholder="名称" /></label>' +
+              '<label class="pf-lg-field"><span>标的代码</span><input type="text" data-f="code" value="561580.SH" style="width:86px;" placeholder="代码" /></label>' +
+              '<label class="pf-lg-field"><span>分红持股数</span><input type="number" step="100" min="0" data-f="shares" value="6000" style="width:78px;text-align:right;" /></label>' +
+              '<label class="pf-lg-field"><span>每股派息 (¥)</span><input type="number" step="0.001" min="0" data-f="dps" value="0.050" style="width:76px;text-align:right;" /></label>' +
+              '<label class="pf-lg-field"><span>红利税 (¥)</span><input type="number" step="1" min="0" data-f="tax" value="0" style="width:66px;text-align:right;" /></label>' +
+              '<label class="pf-lg-field"><span>实到金额 (¥)</span><input type="number" step="1" min="0" data-f="netAmt" value="300" style="width:84px;text-align:right;font-weight:600;" /></label>' +
+              '<div class="pf-lg-form-acts">' +
+                '<button type="button" class="pf-lg-btn pf-lg-btn--sm pf-lg-btn--primary" data-role="save-entry">确认入账</button>' +
+                '<button type="button" class="pf-lg-btn pf-lg-btn--sm" data-role="close-entry">取消</button>' +
+              "</div>" +
+            "</div>" +
           "</div>"
         );
       }
 
-      /* 资金流向 / 划转：3 种规则化入账动作 */
-      const p = ov ? ov.policy : store.getFundingPolicy();
-      const modeTabs =
-        '<div class="pf-lg-seg" role="group" aria-label="资金流转模式">' +
-          '<button type="button" class="pf-lg-seg-btn" data-fmode="ext_split" aria-pressed="' + (fundingEntryMode === "ext_split") + '">外部结余自动切分</button>' +
-          '<button type="button" class="pf-lg-seg-btn" data-fmode="hwm" aria-pressed="' + (fundingEntryMode === "hwm") + '">高水位盈利分流</button>' +
-          '<button type="button" class="pf-lg-seg-btn" data-fmode="manual" aria-pressed="' + (fundingEntryMode === "manual") + '">提现 / 常规划转</button>' +
-        "</div>";
-
-      let body = "";
-      if (fundingEntryMode === "ext_split") {
-        const prev = store.previewExternalDeposit(extDraftAmt);
-        const splitPreview = prev.capTriggered
-          ? '<span class="pf-lg-prev-pill pf-lg-prev-pill--warn">⚠ B 已达 ' + Math.round(prev.bCap * 100) + "% 上限，自动改道 → A ¥" + fmtMoney(prev.toA) + " (" + Math.round(prev.pctA * 100) + "%) · C ¥" + fmtMoney(prev.toC) + " (" + Math.round(prev.pctC * 100) + "%)</span>"
-          : '<span class="pf-lg-prev-pill">实时切分：→ A <strong>¥' + fmtMoney(prev.toA) + "</strong> (" + Math.round(prev.pctA * 100) + "%) · → B <strong>¥" + fmtMoney(prev.toB) + "</strong> (" + Math.round(prev.pctB * 100) + "%) · → C <strong>¥" + fmtMoney(prev.toC) + "</strong> (" + Math.round(prev.pctC * 100) + "%)</span>";
-        body =
-          '<label>转入总额 ¥ <input type="number" step="1000" min="100" data-f="extAmt" value="' + extDraftAmt + '" style="width:92px;text-align:right;" /></label>' +
-          '<input type="text" data-f="note" placeholder="备注（如 12 月薪资结余）" style="width:140px;" />' +
-          '<span data-role="ext-preview">' + splitPreview + "</span>" +
-          '<button type="button" class="pf-lg-btn pf-lg-btn--primary" data-role="save-entry">确认切分入账</button>';
-      } else if (fundingEntryMode === "hwm") {
-        const prev = store.previewHwmShunt(hwmDraftKind);
-        const legTxt = prev.legs.map((l) => l.label + " ¥" + fmtMoney(l.amt)).join(" · ");
-        const prevHtml = prev.canRun
-          ? '<span class="pf-lg-prev-pill">超前高 ¥' + fmtMoney(prev.excess) + " → " + legTxt + " · " + prev.keepLabel + "</span>"
-          : '<span class="pf-lg-prev-pill pf-lg-prev-pill--warn">🔒 ' + escapeHtml(prev.blockReason) + "</span>";
-        body =
-          '<select data-f="hwmKind">' +
-            '<option value="b_quarter"' + (hwmDraftKind === "b_quarter" ? " selected" : "") + ">账本 B 季末高水位分流 (" + Math.round(p.bQuarterToC * 100) + "C/" + Math.round(p.bQuarterToA * 100) + "A)</option>" +
-            '<option value="a_year"' + (hwmDraftKind === "a_year" ? " selected" : "") + ">账本 A 年末高水位分流 (" + Math.round(p.aYearToC * 100) + "C)</option>" +
-            '<option value="b_shave"' + (hwmDraftKind === "b_shave" ? " selected" : "") + ">账本 B 年末超 " + Math.round(p.bCapOfOffense * 100) + "% 上限削峰</option>" +
-          "</select>" +
-          prevHtml +
-          '<button type="button" class="pf-lg-btn pf-lg-btn--primary" data-role="save-entry" ' + (prev.canRun ? "" : "disabled") + ">执行分流入账</button>";
-      } else {
-        body =
-          '<select data-f="type"><option value="withdraw">外部提现（出金）</option><option value="transfer">跨账本划转</option><option value="deposit">单账本定向转入</option></select>' +
-          '<select data-f="strategyId" title="主/转出账本">' +
-            '<option value="rotation">账本 A · 轮动</option>' +
-            '<option value="breakout">账本 B · 奇兵</option>' +
-            '<option value="dividend"' + (p.lockCNoOutflow ? " disabled" : "") + ">账本 C · 红利" + (p.lockCNoOutflow ? "（🔒只进不出）" : "") + "</option>" +
-          "</select>" +
-          '<select data-f="toStrategyId" title="划转目标账本（仅跨账本划转生效）">' +
-            '<option value="dividend">→ 账本 C · 红利</option>' +
-            '<option value="rotation">→ 账本 A · 轮动</option>' +
-            '<option value="breakout"' + (p.lockNoBailoutB ? " disabled" : "") + ">→ 账本 B · 奇兵" + (p.lockNoBailoutB ? "（🔒禁补亏）" : "") + "</option>" +
-          "</select>" +
-          '<input type="number" step="500" data-f="amount" value="2000" style="width:82px;text-align:right;" title="金额(¥)" />' +
-          '<input type="text" data-f="note" placeholder="说明（选填）" style="width:128px;" />' +
-          '<button type="button" class="pf-lg-btn pf-lg-btn--primary" data-role="save-entry">确认入账</button>';
-      }
-
+      /* 资金页的次级浮框：提现 / 手动划转（带双单向阀硬约束 + 清晰表头 + 0px 跳动） */
       return (
-        '<div class="pf-lg-entry-bar pf-lg-entry-bar--funding">' +
-          '<div class="pf-lg-entry-line">' +
-            modeTabs +
-            '<button type="button" class="pf-lg-btn" data-role="close-entry" style="margin-left:auto;">取消</button>' +
+        '<div class="pf-lg-entry-bar">' +
+          '<div class="pf-lg-entry-head">' +
+            '<div style="display:flex;align-items:center;gap:8px;">' +
+              '<span class="pf-lg-pop-badge">提现 / 跨账本划转</span>' +
+              '<span class="pf-lg-entry-hint">受双单向阀保护：账本 C 只进不出 · 禁止 A/C 向 B 补亏</span>' +
+            "</div>" +
           "</div>" +
-          '<div class="pf-lg-entry-line">' + body + "</div>" +
+          '<div class="pf-lg-form-row">' +
+            '<label class="pf-lg-field"><span>操作类型</span><select data-f="type"><option value="withdraw">外部提现（出金）</option><option value="transfer">跨账本划转</option><option value="deposit">单账本定向转入</option></select></label>' +
+            '<label class="pf-lg-field"><span>主 / 转出账本</span><select data-f="strategyId">' +
+              '<option value="rotation">账本 A · 周期轮动</option>' +
+              '<option value="breakout">账本 B · 趋势突破</option>' +
+              '<option value="dividend"' + (p.lockCNoOutflow ? " disabled" : "") + ">账本 C · 红利" + (p.lockCNoOutflow ? "（🔒只进不出）" : "") + "</option>" +
+            "</select></label>" +
+            '<label class="pf-lg-field"><span>转入目标（划转时生效）</span><select data-f="toStrategyId">' +
+              '<option value="dividend">→ 账本 C · 红利</option>' +
+              '<option value="rotation">→ 账本 A · 周期轮动</option>' +
+              '<option value="breakout"' + (p.lockNoBailoutB ? " disabled" : "") + ">→ 账本 B · 趋势突破" + (p.lockNoBailoutB ? "（🔒禁补亏）" : "") + "</option>" +
+            "</select></label>" +
+            '<label class="pf-lg-field"><span>金额 (¥)</span><input type="number" step="500" min="0" data-f="amount" value="2000" style="width:86px;text-align:right;font-weight:600;" /></label>' +
+            '<label class="pf-lg-field"><span>说明（选填）</span><input type="text" data-f="note" placeholder="如：临时提现" style="width:130px;" /></label>' +
+            '<div class="pf-lg-form-acts">' +
+              '<button type="button" class="pf-lg-btn pf-lg-btn--sm pf-lg-btn--primary" data-role="save-entry">确认入账</button>' +
+              '<button type="button" class="pf-lg-btn pf-lg-btn--sm" data-role="close-entry">取消</button>' +
+            "</div>" +
+          "</div>" +
           (entryError ? '<div class="pf-lg-entry-err">⚠ ' + escapeHtml(entryError) + "</div>" : "") +
         "</div>"
       );
     }
 
     function renderTradesTable(list) {
-      if (!list.length) return '<div class="pf-lg-empty"><strong>暂无匹配成交流水</strong><span>在「05 决策工作」确认买入/卖出，或点击上方「+ 补录成交」写入首笔记录</span></div>';
+      if (!list.length) return '<div class="pf-lg-empty"><strong>暂无匹配成交流水</strong><span>所有买卖与债券调配成交均由各策略决策页确认执行后自动沉淀至此</span></div>';
       const showStratCol = scope === "all";
       const typePill = (t) => {
         if (t === "buy") return '<span class="pf-lg-pill pf-lg-pill--buy">买入</span>';
@@ -389,14 +390,14 @@
               "<td>" + escapeHtml(t.date) + "</td>" +
               "<td>" + typePill(t.type) + "</td>" +
               (showStratCol ? "<td>" + escapeHtml(t.strategyLabel) + "</td>" : "") +
-              "<td><strong>" + escapeHtml(t.name) + '</strong> <span class="pf-lg-muted" style="font-size:11px;">' + escapeHtml(t.lotId) + "</span></td>" +
+              "<td><strong>" + escapeHtml(t.name) + '</strong> <span class="pf-lg-muted" style="font-size:10.5px;">' + escapeHtml(t.lotId) + "</span></td>" +
               '<td class="pf-lg-num">' + fmtPrice(t.price) + "</td>" +
               '<td class="pf-lg-num">' + t.shares.toLocaleString("zh-CN") + "</td>" +
               '<td class="pf-lg-num">' + fmtMoney(t.grossAmt) + "</td>" +
               '<td class="pf-lg-num">' + fmtFee(t.fee) + "</td>" +
               '<td class="pf-lg-num ' + cfCls + '">' + fmtSigned(t.netCashflow) + "</td>" +
               '<td class="pf-lg-num">' + pnlHtml + "</td>" +
-              '<td style="color:var(--text-secondary);max-width:170px;overflow:hidden;text-overflow:ellipsis;" title="' + escapeHtml(t.note) + '">' + escapeHtml(t.note) + "</td>" +
+              '<td style="color:var(--text-secondary);max-width:160px;overflow:hidden;text-overflow:ellipsis;" title="' + escapeHtml(t.note) + '">' + escapeHtml(t.note) + "</td>" +
               '<td class="pf-lg-num">' + renderReverseCell(t.id, t.reversed, t.reversalOf, null) + "</td>" +
             "</tr>"
           );
@@ -406,20 +407,16 @@
       return (
         '<table class="pf-lg-table">' +
           "<thead><tr>" +
-            "<th>日期</th><th>类型</th>" +
-            (showStratCol ? "<th>策略</th>" : "") +
-            "<th>标的 / 批次</th>" +
+            "<th>日期</th><th>类型</th>" + (showStratCol ? "<th>策略</th>" : "") + "<th>标的 / 批次</th>" +
             '<th class="pf-lg-num">成交价</th><th class="pf-lg-num">股数</th><th class="pf-lg-num">成交额</th>' +
             '<th class="pf-lg-num">手续费</th><th class="pf-lg-num">净现金流</th><th class="pf-lg-num">已实现盈亏</th>' +
             '<th>备注</th><th class="pf-lg-num">操作</th>' +
-          "</tr></thead>" +
-          "<tbody>" + rowsHtml + "</tbody>" +
-        "</table>"
+          "</tr></thead><tbody>" + rowsHtml + "</tbody></table>"
       );
     }
 
     function renderDividendsTable(list) {
-      if (!list.length) return '<div class="pf-lg-empty"><strong>暂无股息分红记录</strong><span>点击右上角「+ 记一笔分红」或在「05 决策工作」补录分红后将自动沉淀至此</span></div>';
+      if (!list.length) return '<div class="pf-lg-empty"><strong>暂无股息分红记录</strong><span>点击「+ 记一笔分红」或在「05 决策工作」补录分红后将沉淀至此</span></div>';
       const showStratCol = scope === "all";
       const rowsHtml = list
         .map((d) =>
@@ -427,7 +424,7 @@
             "<td>" + escapeHtml(d.date) + "</td>" +
             '<td><span class="pf-lg-pill pf-lg-pill--div">分红到账</span></td>' +
             (showStratCol ? "<td>" + escapeHtml(d.strategyLabel) + "</td>" : "") +
-            "<td><strong>" + escapeHtml(d.name) + '</strong> <span class="pf-lg-muted" style="font-size:11px;">' + escapeHtml(d.code) + "</span></td>" +
+            "<td><strong>" + escapeHtml(d.name) + '</strong> <span class="pf-lg-muted" style="font-size:10.5px;">' + escapeHtml(d.code) + "</span></td>" +
             '<td class="pf-lg-num">' + (d.shares ? d.shares.toLocaleString("zh-CN") : "—") + "</td>" +
             '<td class="pf-lg-num">' + (d.dps ? d.dps.toFixed(3) : "—") + "</td>" +
             '<td class="pf-lg-num">' + fmtFee(d.tax) + "</td>" +
@@ -442,19 +439,15 @@
       return (
         '<table class="pf-lg-table">' +
           "<thead><tr>" +
-            "<th>派息日</th><th>类型</th>" +
-            (showStratCol ? "<th>策略</th>" : "") +
-            "<th>标的</th>" +
+            "<th>派息日</th><th>类型</th>" + (showStratCol ? "<th>策略</th>" : "") + "<th>标的</th>" +
             '<th class="pf-lg-num">持股数</th><th class="pf-lg-num">每股派息</th><th class="pf-lg-num">红利税</th>' +
             '<th class="pf-lg-num">实到金额</th><th>入账去向</th><th>备注</th><th class="pf-lg-num">操作</th>' +
-          "</tr></thead>" +
-          "<tbody>" + rowsHtml + "</tbody>" +
-        "</table>"
+          "</tr></thead><tbody>" + rowsHtml + "</tbody></table>"
       );
     }
 
     function renderTransfersTable(list) {
-      if (!list.length) return '<div class="pf-lg-empty"><strong>暂无资金流向 / 划转记录</strong><span>点击右上角「+ 记资金流转」执行外部结余切分或高水位盈利分流</span></div>';
+      if (!list.length) return '<div class="pf-lg-empty"><strong>暂无资金流转流水</strong><span>在上方输入外部结余金额确认注入，或执行账本高水位分流</span></div>';
       const rulePill = (x) => {
         if (x.ruleTag === "ext_split") return '<span class="pf-lg-pill pf-lg-pill--ext">外部切分</span>';
         if (x.ruleTag === "ext_cap_redirect") return '<span class="pf-lg-pill pf-lg-pill--sell">护栏改道</span>';
@@ -474,10 +467,9 @@
             '<tr data-reversed="' + (x.reversed ? "true" : "false") + '" data-contra="' + (x.reversalOf ? "true" : "false") + '">' +
               "<td>" + escapeHtml(x.date) + batchHtml + "</td>" +
               "<td>" + rulePill(x) + "</td>" +
-              "<td>" + escapeHtml(x.fromAccount) + "</td>" +
-              "<td>→ <strong>" + escapeHtml(x.toAccount) + "</strong></td>" +
+              "<td>" + escapeHtml(x.fromAccount) + " → <strong>" + escapeHtml(x.toAccount) + "</strong></td>" +
               '<td class="pf-lg-num ' + amtCls + '">¥' + (x.type === "transfer" ? fmtMoney(Math.abs(x.amount)) : fmtSigned(x.amount)) + "</td>" +
-              '<td style="color:var(--text-secondary);max-width:250px;overflow:hidden;text-overflow:ellipsis;" title="' + escapeHtml(x.note) + '">' + escapeHtml(x.note) + "</td>" +
+              '<td style="color:var(--text-secondary);max-width:260px;overflow:hidden;text-overflow:ellipsis;" title="' + escapeHtml(x.note) + '">' + escapeHtml(x.note) + "</td>" +
               '<td class="pf-lg-num">' + renderReverseCell(x.id, x.reversed, x.reversalOf, x.batchId) + "</td>" +
             "</tr>"
           );
@@ -487,26 +479,20 @@
       return (
         '<table class="pf-lg-table">' +
           "<thead><tr>" +
-            "<th>日期 / 批次</th><th>规则类型</th><th>转出账户</th><th>转入账户</th>" +
+            "<th>日期 / 批次</th><th>规则类型</th><th>资金流向</th>" +
             '<th class="pf-lg-num">金额</th><th>说明</th><th class="pf-lg-num">操作</th>' +
-          "</tr></thead>" +
-          "<tbody>" + rowsHtml + "</tbody>" +
-        "</table>"
+          "</tr></thead><tbody>" + rowsHtml + "</tbody></table>"
       );
     }
 
     function render(preserveScroll) {
-      if (!store) {
-        container.innerHTML = "";
-        return;
-      }
+      if (!store) { container.innerHTML = ""; return; }
       const prevBody = preserveScroll ? container.querySelector(".pf-lg-body") : null;
       const savedScroll = prevBody ? prevBody.scrollTop : 0;
       const isAbs = viewMode === "abstract";
       const isEmpty = mode === "empty";
       const isStale = mode === "stale";
       const scopeMeta = store.getStrategyMeta ? store.getStrategyMeta(scope) : { id: scope, planned: false };
-      /* 资金流向总账对 A/B/C 三本账全量开放；成交/分红页签仍保留 B/C 待设计态 */
       const isPlanned = Boolean(scopeMeta.planned) && activeTab !== "transfers";
       const isBlank = isEmpty || isPlanned;
 
@@ -514,97 +500,142 @@
       const ov = store.getFundingOverview ? store.getFundingOverview() : null;
       const trades = isBlank ? [] : store.getTrades(scope, { typeFilter, query });
       const divs = isBlank ? [] : store.getDividends(scope, { query });
-      const xfers = isEmpty ? [] : store.getTransfers(scope, { typeFilter, bookFilter, query });
+      const xfers = isEmpty ? [] : store.getTransfers(scope, { typeFilter, query });
 
-      const allTradesCnt = (isEmpty || scopeMeta.planned) ? 0 : store.getTrades(scope, {}).length;
-      const allDivsCnt = (isEmpty || scopeMeta.planned) ? 0 : store.getDividends(scope, {}).length;
-      const allXfersCnt = isEmpty ? 0 : store.getTransfers(scope, {}).length;
+      const allTradesCnt = isEmpty ? 0 : store.getTrades("all", {}).length;
+      const allDivsCnt = isEmpty ? 0 : store.getDividends("all", {}).length;
+      const allXfersCnt = isEmpty ? 0 : store.getTransfers("all", {}).length;
 
-      const scopeTabsHtml = store.STRATEGIES
-        .map((st) =>
-          '<button type="button" class="pf-lg-tab" data-scope="' + st.id + '" aria-selected="' + (scope === st.id ? "true" : "false") + '">' +
-            escapeHtml(isAbs ? st.labelAbs : st.labelEx) +
-            (st.planned && activeTab !== "transfers" ? '<span class="pf-lg-tab-tag">待设计</span>' : "") +
-          "</button>"
-        )
-        .join("");
-
-      const topStatsHtml = isPlanned
-        ? "<span>持仓与成交待接入（可切至「资金流向」查看现金池）</span>"
-        : isEmpty
-          ? "<span>等待账本同步</span>"
+      const headRightStats = isEmpty
+        ? "<span>等待账本同步</span>"
+        : activeTab === "transfers"
+          ? (ov ? '<span>三账本总权益 <strong>¥' + fmtMoney(ov.grandTotal) + '</strong></span><span>· 场外净入 <strong class="pf-lg-pos">¥' + fmtSigned(ov.totalExternalNet) + "</strong></span>" : "")
           : activeTab === "trades"
-            ? '<span>累计手续费 <strong>¥' + fmtFee(sum.totalFees) + '</strong></span><span>已实现盈亏 <strong class="' + (sum.realizedPnl >= 0 ? "pf-lg-pos" : "pf-lg-neg") + '">¥' + fmtSigned(sum.realizedPnl) + "</strong></span>"
-            : activeTab === "dividends"
-              ? '<span>累计实到分红 <strong class="pf-lg-pos">¥' + fmtMoney(sum.totalDividends) + '</strong></span><span style="color:var(--text-muted);">按归属策略独立计入</span>'
-              : ov
-                ? '<span>三账本总权益 <strong>¥' + fmtMoney(ov.grandTotal) + '</strong></span><span>场外累计净入 <strong class="pf-lg-pos">¥' + fmtSigned(ov.totalExternalNet) + "</strong></span>"
-                : '<span>外部净转入 <strong>¥' + fmtSigned(sum.netExternal) + "</strong></span>";
+            ? '<span>累计手续费 <strong>¥' + fmtFee(sum.totalFees) + '</strong></span><span>· 已实现盈亏 <strong class="' + (sum.realizedPnl >= 0 ? "pf-lg-pos" : "pf-lg-neg") + '">¥' + fmtSigned(sum.realizedPnl) + "</strong></span>"
+            : '<span>累计实到分红 <strong class="pf-lg-pos">¥' + fmtMoney(sum.totalDividends) + "</strong></span>";
 
-      let segHtml = "";
-      if (!isBlank && activeTab === "trades") {
-        segHtml =
-          '<div class="pf-lg-seg">' +
-            '<button type="button" class="pf-lg-seg-btn" data-tf="all" aria-pressed="' + (typeFilter === "all") + '">全部</button>' +
-            '<button type="button" class="pf-lg-seg-btn" data-tf="buy" aria-pressed="' + (typeFilter === "buy") + '">买入</button>' +
-            '<button type="button" class="pf-lg-seg-btn" data-tf="sell" aria-pressed="' + (typeFilter === "sell") + '">卖出</button>' +
-            '<button type="button" class="pf-lg-seg-btn" data-tf="bond" aria-pressed="' + (typeFilter === "bond") + '">债券</button>' +
+      /* 次级工具条（资金页放精简流水筛选 + 提现划转；成交/分红页放策略筛选 + 补录） */
+      const bookNames = { rotation: "账本 A", breakout: "账本 B", dividend: "账本 C" };
+      let subLeftHtml = "";
+      if (activeTab === "transfers") {
+        subLeftHtml =
+          '<span class="pf-lg-subbar-label">资金流水</span>' +
+          (scope !== "all"
+            ? '<button type="button" class="pf-lg-filter-chip" data-role="clear-scope">仅看 ' + escapeHtml(bookNames[scope] || scope) + " ×</button>"
+            : "") +
+          (!isEmpty
+            ? '<div class="pf-lg-seg">' +
+                '<button type="button" class="pf-lg-seg-btn" data-tf="all" aria-pressed="' + (typeFilter === "all") + '">全部</button>' +
+                '<button type="button" class="pf-lg-seg-btn" data-tf="deposit" aria-pressed="' + (typeFilter === "deposit") + '">注入</button>' +
+                '<button type="button" class="pf-lg-seg-btn" data-tf="hwm" aria-pressed="' + (typeFilter === "hwm") + '">分流</button>' +
+                '<button type="button" class="pf-lg-seg-btn" data-tf="withdraw" aria-pressed="' + (typeFilter === "withdraw") + '">提现</button>' +
+              "</div>"
+            : "");
+      } else {
+        const stratSeg =
+          '<div class="pf-lg-seg" role="group" aria-label="策略筛选">' +
+            store.STRATEGIES.map((st) =>
+              '<button type="button" class="pf-lg-seg-btn" data-scope="' + st.id + '" aria-pressed="' + (scope === st.id) + '">' +
+                escapeHtml(st.id === "all" ? "全部" : (isAbs ? st.labelAbs : (store.STRATEGY_SHORT[st.id] || st.labelEx))) +
+                (st.planned ? "(待设计)" : "") +
+              "</button>"
+            ).join("") +
           "</div>";
-      } else if (!isEmpty && activeTab === "transfers") {
-        segHtml =
-          '<div class="pf-lg-seg">' +
-            '<button type="button" class="pf-lg-seg-btn" data-tf="all" aria-pressed="' + (typeFilter === "all") + '">全部</button>' +
-            '<button type="button" class="pf-lg-seg-btn" data-tf="deposit" aria-pressed="' + (typeFilter === "deposit") + '">注入</button>' +
-            '<button type="button" class="pf-lg-seg-btn" data-tf="hwm" aria-pressed="' + (typeFilter === "hwm") + '">高水位分流</button>' +
-            '<button type="button" class="pf-lg-seg-btn" data-tf="withdraw" aria-pressed="' + (typeFilter === "withdraw") + '">提现</button>' +
-          "</div>";
+        const tradeTypeSeg = activeTab === "trades" && !isBlank
+          ? '<div class="pf-lg-seg">' +
+              '<button type="button" class="pf-lg-seg-btn" data-tf="all" aria-pressed="' + (typeFilter === "all") + '">全部</button>' +
+              '<button type="button" class="pf-lg-seg-btn" data-tf="buy" aria-pressed="' + (typeFilter === "buy") + '">买入</button>' +
+              '<button type="button" class="pf-lg-seg-btn" data-tf="sell" aria-pressed="' + (typeFilter === "sell") + '">卖出</button>' +
+              '<button type="button" class="pf-lg-seg-btn" data-tf="bond" aria-pressed="' + (typeFilter === "bond") + '">债券</button>' +
+            "</div>"
+          : "";
+        subLeftHtml = stratSeg + tradeTypeSeg;
       }
 
-      const addLabel = activeTab === "trades" ? "+ 补录成交" : activeTab === "dividends" ? "+ 记一笔分红" : "+ 记资金流转";
+      const subActionHtml = activeTab === "trades"
+        ? '<span class="pf-lg-readonly-hint">由策略决策页执行后自动沉淀</span>'
+        : '<button type="button" class="pf-lg-btn pf-lg-btn--sm' + (activeTab === "dividends" ? " pf-lg-btn--primary" : "") + '" data-role="open-entry" ' + (isBlank ? "disabled" : "") + ">" +
+            (activeTab === "dividends" ? "+ 记一笔分红" : "提现 / 划转") +
+          "</button>";
 
       const bodyHtml = isPlanned
         ? '<div class="pf-lg-empty">' +
-            "<strong>" + escapeHtml(isAbs ? scopeMeta.labelAbs : scopeMeta.labelEx) + " · 提单与成交待接入</strong>" +
-            "<span>" + escapeHtml(scopeMeta.assetNote || "策略规则待后续独立设计") + "；其独立现金池与跨账本资金流转已在「资金流向 / 划转」页签就绪</span>" +
+            "<strong>" + escapeHtml(isAbs ? scopeMeta.labelAbs : scopeMeta.labelEx) + " · 成交与分红待接入</strong>" +
+            "<span>" + escapeHtml(scopeMeta.assetNote || "策略规则待后续独立设计") + "；其独立资金池已在「资金分配与流向」就绪</span>" +
             '<div style="display:flex;gap:8px;margin-top:4px;">' +
-              '<button type="button" class="pf-lg-btn pf-lg-btn--primary" data-role="goto-transfers">查看本账本资金流向</button>' +
-              '<button type="button" class="pf-lg-btn" data-role="goto-rot">切到策略 A 看成交</button>' +
+              '<button type="button" class="pf-lg-btn pf-lg-btn--sm pf-lg-btn--primary" data-role="goto-transfers">查看本账本资金</button>' +
+              '<button type="button" class="pf-lg-btn pf-lg-btn--sm" data-role="goto-rot">切到策略 A</button>' +
             "</div>" +
           "</div>"
         : isEmpty
-          ? '<div class="pf-lg-empty"><strong>台账尚无流水记录</strong><span>系统采用不可变红冲账本：所有买卖成交、股息到账与三账本资金流转均在此永久留痕</span></div>'
+          ? '<div class="pf-lg-empty"><strong>台账尚无流水记录</strong><span>系统采用不可变红冲账本：所有资金注入、高水位分流与买卖成交均在此留痕</span></div>'
           : activeTab === "trades"
             ? renderTradesTable(trades)
             : activeTab === "dividends"
               ? renderDividendsTable(divs)
               : renderTransfersTable(xfers);
 
+      const undoToastHtml = lastUndoAction
+        ? '<div class="pf-lg-undo-toast" role="status">' +
+            "<span>✓ " + escapeHtml(lastUndoAction.summary) + "</span>" +
+            '<div class="pf-lg-undo-actions">' +
+              '<button type="button" class="pf-lg-undo-btn" data-role="undo-last">撤销本次操作</button>' +
+              '<button type="button" class="pf-lg-undo-btn" data-role="dismiss-undo" style="opacity:0.75;">✕</button>' +
+            "</div>" +
+          "</div>"
+        : "";
+
+      const curWin = (ov && ov.settlementWindow) || "normal";
+      const winSwitchHtml = activeTab === "transfers" && !isEmpty
+        ? '<span class="pf-lg-win-wrap" title="演示切换结算窗口：平时仅展示预估分流金额并锁定执行；季末窗解锁 B 分流；年末窗解锁 A/B 分流与削峰">' +
+            "<span>窗口</span>" +
+            '<span class="pf-lg-seg" role="group" aria-label="演示结算时间窗口">' +
+              '<button type="button" class="pf-lg-seg-btn" data-win="normal" aria-pressed="' + (curWin === "normal") + '">平时</button>' +
+              '<button type="button" class="pf-lg-seg-btn" data-win="quarter_end" aria-pressed="' + (curWin === "quarter_end") + '">季末窗</button>' +
+              '<button type="button" class="pf-lg-seg-btn" data-win="year_end" aria-pressed="' + (curWin === "year_end") + '">年末窗</button>' +
+            "</span>" +
+          "</span>"
+        : "";
+
       container.innerHTML =
         '<div class="pf-lg' + (fixedHeight ? " pf-lg--fixed" : "") + '" data-stale="' + (isStale ? "true" : "false") + '">' +
-          '<div class="pf-lg-top">' +
-            '<div class="pf-lg-tabs" role="tablist">' + scopeTabsHtml + "</div>" +
-            '<div class="pf-lg-top-right">' + topStatsHtml + "</div>" +
-          "</div>" +
-
-          '<div class="pf-lg-card' + (expanded ? " is-expanded" : "") + '">' +
-            '<div class="pf-lg-bar">' +
+          '<div class="pf-lg-card">' +
+            /* 唯一顶栏：三页签 + 摘要 + 演示窗口切换 + 06设置外链（无无效放大按钮） */
+            '<div class="pf-lg-head">' +
               '<div class="pf-lg-tabs" role="tablist">' +
+                '<button type="button" class="pf-lg-tab" data-ltab="transfers" aria-selected="' + (activeTab === "transfers") + '">' +
+                  (isAbs ? "跨账本资金分配" : "资金分配与流向") + ' <span class="pf-lg-cnt">(' + allXfersCnt + ")</span>" +
+                "</button>" +
                 '<button type="button" class="pf-lg-tab" data-ltab="trades" aria-selected="' + (activeTab === "trades") + '">成交台账 <span class="pf-lg-cnt">(' + allTradesCnt + ")</span></button>" +
                 '<button type="button" class="pf-lg-tab" data-ltab="dividends" aria-selected="' + (activeTab === "dividends") + '">股息分红 <span class="pf-lg-cnt">(' + allDivsCnt + ")</span></button>" +
-                '<button type="button" class="pf-lg-tab" data-ltab="transfers" aria-selected="' + (activeTab === "transfers") + '">资金流向 / 划转 <span class="pf-lg-cnt">(' + allXfersCnt + ")</span></button>" +
               "</div>" +
-              '<div class="pf-lg-bar-right">' +
-                segHtml +
-                '<input type="search" class="pf-lg-search" data-role="search" placeholder="搜标的 / 批次 / 备注…" value="' + escapeHtml(query) + '" />' +
-                '<button type="button" class="pf-lg-btn pf-lg-btn--primary" data-role="open-entry" ' + (isBlank ? "disabled" : "") + ">" + addLabel + "</button>" +
-                '<button type="button" class="pf-lg-btn" data-role="export-csv" ' + (isBlank ? "disabled" : "") + ">CSV</button>" +
-                (fixedHeight ? '<button type="button" class="pf-lg-btn" data-role="toggle-expand">' + (expanded ? "✕ 还原" : "⛶ 放大") + "</button>" : "") +
+              '<div class="pf-lg-head-right">' +
+                headRightStats +
+                winSwitchHtml +
+                (activeTab === "transfers"
+                  ? '<button type="button" class="pf-lg-rule-link" data-role="jump-settings" title="切分比例、B上限与双单向阀规则统一在「06 系统设置」维护（年度复盘窗口修改）">规则 60/25/15 · 设置 ↗</button>'
+                  : "") +
               "</div>" +
             "</div>" +
-            renderFundingTopology(ov) +
-            renderPolicyPanel(ov) +
-            (isBlank ? "" : renderEntryForm(ov)) +
-            '<div class="pf-lg-body">' + bodyHtml + "</div>" +
+
+            /* 主角区（仅资金分配页签） */
+            renderFundingHub(ov) +
+
+            /* 次级精简工具条 */
+            '<div class="pf-lg-subbar">' +
+              '<div class="pf-lg-subbar-left">' + subLeftHtml + "</div>" +
+              '<div class="pf-lg-subbar-right">' +
+                '<input type="search" class="pf-lg-search" data-role="search" placeholder="搜流水 / 批次 / 备注…" value="' + escapeHtml(query) + '" />' +
+                subActionHtml +
+                '<button type="button" class="pf-lg-btn pf-lg-btn--sm" data-role="export-csv" ' + (isBlank ? "disabled" : "") + ">CSV</button>" +
+              "</div>" +
+            "</div>" +
+
+            '<div class="pf-lg-body-wrap">' +
+              (isBlank ? "" : renderEntryForm(ov)) +
+              '<div class="pf-lg-body">' + bodyHtml + "</div>" +
+            "</div>" +
+            undoToastHtml +
           "</div>" +
         "</div>";
 
@@ -613,94 +644,113 @@
         if (nb) nb.scrollTop = savedScroll;
       }
 
-      /* 绑定事件 */
+      /* ===== 绑定事件 ===== */
+      container.querySelectorAll("[data-ltab]").forEach((b) => {
+        b.addEventListener("click", () => {
+          activeTab = b.getAttribute("data-ltab");
+          typeFilter = "all";
+          entryOpen = false;
+          entryError = "";
+          confirmReverseId = null;
+          render(false);
+        });
+      });
+
       container.querySelectorAll("[data-scope]").forEach((b) => {
         b.addEventListener("click", () => {
           scope = b.getAttribute("data-scope");
-          bookFilter = null;
           entryOpen = false;
-          entryError = "";
           confirmReverseId = null;
           render(false);
           if (opts.onScopeChange) opts.onScopeChange(scope);
         });
       });
 
-      container.querySelectorAll("[data-ltab]").forEach((b) => {
-        b.addEventListener("click", () => {
-          activeTab = b.getAttribute("data-ltab");
-          typeFilter = "all";
-          bookFilter = null;
-          entryOpen = false;
-          policyOpen = false;
-          entryError = "";
-          confirmReverseId = null;
-          render(false);
-        });
-      });
-
       container.querySelectorAll("[data-tf]").forEach((b) => {
+        b.addEventListener("click", () => { typeFilter = b.getAttribute("data-tf"); render(false); });
+      });
+
+      const jumpSet = container.querySelector('[data-role="jump-settings"]');
+      if (jumpSet) jumpSet.addEventListener("click", () => { if (opts.onJumpSettings) opts.onJumpSettings(); });
+
+      container.querySelectorAll("[data-win]").forEach((b) => {
         b.addEventListener("click", () => {
-          typeFilter = b.getAttribute("data-tf");
+          if (store.setSettlementWindow) store.setSettlementWindow(b.getAttribute("data-win"));
+        });
+      });
+
+      /* 外部结余金额实时试算（不重建 input，保焦点） */
+      const extAmtInp = container.querySelector('[data-f="extAmt"]');
+      if (extAmtInp) {
+        extAmtInp.addEventListener("input", () => {
+          extDraftAmt = Math.max(0, Number(extAmtInp.value) || 0);
+          const slot = container.querySelector('[data-role="ext-preview"]');
+          if (slot) slot.innerHTML = buildSplitPreviewHtml(store.previewExternalDeposit(extDraftAmt));
+        });
+      }
+      const extNoteInp = container.querySelector('[data-f="extNote"]');
+      if (extNoteInp) {
+        extNoteInp.addEventListener("input", () => { extDraftNote = extNoteInp.value; });
+      }
+
+      /* 确认注入外部结余（带即时撤销条） */
+      const doInject = container.querySelector('[data-role="do-inject"]');
+      if (doInject) {
+        doInject.addEventListener("click", () => {
+          const res = store.recordExternalDeposit(extDraftAmt, "2026-12-01", extDraftNote);
+          if (!res) return;
+          extDraftNote = "";
+          lastUndoAction = {
+            batchId: res.batchId,
+            summary: "已注入 ¥" + fmtMoney(res.amount) + "（A +¥" + fmtMoney(res.toA) + " · B +¥" + fmtMoney(res.toB) + " · C +¥" + fmtMoney(res.toC) + "），策略 A 月度决策「本期分入」已同步更新"
+          };
+          if (opts.onLedgerMutate) opts.onLedgerMutate(lastUndoAction.summary + "。");
+          render(false);
+        });
+      }
+
+      /* 一键执行高水位分流 / 削峰（带即时撤销条） */
+      container.querySelectorAll("[data-run-shunt]").forEach((b) => {
+        b.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const kind = b.getAttribute("data-run-shunt");
+          const res = store.recordHwmShunt(kind, "2026-12-01", "");
+          if (!res || !res.ok) return;
+          lastUndoAction = {
+            batchId: res.batchId,
+            summary: "已完成「" + res.preview.title + "」（分流 ¥" + fmtMoney(res.totalOut) + "），各账本现金池与高水位线已同步刷新"
+          };
+          if (opts.onLedgerMutate) opts.onLedgerMutate(lastUndoAction.summary + "。");
           render(false);
         });
       });
 
-      container.querySelectorAll("[data-book-filter]").forEach((b) => {
-        b.addEventListener("click", () => {
-          const bf = b.getAttribute("data-book-filter");
-          bookFilter = bookFilter === bf ? null : bf;
+      /* 撤销最近一次注入 / 分流 */
+      const undoBtn = container.querySelector('[data-role="undo-last"]');
+      if (undoBtn) {
+        undoBtn.addEventListener("click", () => {
+          if (!lastUndoAction) return;
+          const bid = lastUndoAction.batchId;
+          lastUndoAction = null;
+          if (store.reverseBatch) store.reverseBatch(bid);
+          if (opts.onLedgerMutate) opts.onLedgerMutate("已撤销批次 " + bid + "，三账本现金池、高水位线与策略 A 本期分入已同步回退。");
+          render(false);
+        });
+      }
+      const dismissUndo = container.querySelector('[data-role="dismiss-undo"]');
+      if (dismissUndo) dismissUndo.addEventListener("click", () => { lastUndoAction = null; render(true); });
+
+      /* 点三账本卡片联动筛选下方流水 */
+      container.querySelectorAll("[data-book-pick]").forEach((card) => {
+        card.addEventListener("click", () => {
+          const bk = card.getAttribute("data-book-pick");
+          scope = scope === bk ? "all" : bk;
           render(false);
         });
       });
 
-      const clearBf = container.querySelector('[data-role="clear-book-filter"]');
-      if (clearBf) clearBf.addEventListener("click", () => { bookFilter = null; render(false); });
-
-      const togFlow = container.querySelector('[data-role="toggle-flow"]');
-      if (togFlow) togFlow.addEventListener("click", () => { flowCollapsed = !flowCollapsed; render(true); });
-
-      const togPol = container.querySelector('[data-role="toggle-policy"]');
-      if (togPol) togPol.addEventListener("click", () => { policyOpen = !policyOpen; if (policyOpen) entryOpen = false; render(true); });
-
-      const closePol = container.querySelector('[data-role="close-policy"]');
-      if (closePol) closePol.addEventListener("click", () => { policyOpen = false; render(true); });
-
-      const resetPol = container.querySelector('[data-role="reset-policy"]');
-      if (resetPol) {
-        resetPol.addEventListener("click", () => {
-          store.resetFundingPolicy();
-          policyOpen = false;
-          if (opts.onLedgerMutate) opts.onLedgerMutate("已恢复资金规则参数为框架默认值（60/25/15 · B上限 30% · 双单向阀）。");
-        });
-      }
-
-      const savePol = container.querySelector('[data-role="save-policy"]');
-      if (savePol) {
-        savePol.addEventListener("click", () => {
-          const pNum = (k) => {
-            const el = container.querySelector('[data-pf="' + k + '"]');
-            return el ? (Number(el.value) || 0) / 100 : 0;
-          };
-          const pChk = (k) => {
-            const el = container.querySelector('[data-pf="' + k + '"]');
-            return el ? el.checked : false;
-          };
-          store.setFundingPolicy({
-            externalA: pNum("externalA"),
-            externalB: pNum("externalB"),
-            externalC: pNum("externalC"),
-            bCapOfOffense: pNum("bCapOfOffense"),
-            bQuarterToC: pNum("bQuarterToC"),
-            bQuarterToA: pNum("bQuarterToA"),
-            aYearToC: pNum("aYearToC"),
-            lockCNoOutflow: pChk("lockCNoOutflow"),
-            lockNoBailoutB: pChk("lockNoBailoutB")
-          });
-          policyOpen = false;
-          if (opts.onLedgerMutate) opts.onLedgerMutate("已更新三账本资金流转规则参数，外部切分与高水位分流已按新口径生效。");
-        });
-      }
+      const clearSc = container.querySelector('[data-role="clear-scope"]');
+      if (clearSc) clearSc.addEventListener("click", () => { scope = "all"; render(false); });
 
       const sInp = container.querySelector('[data-role="search"]');
       if (sInp) {
@@ -714,104 +764,46 @@
       }
 
       const openEntry = container.querySelector('[data-role="open-entry"]');
-      if (openEntry) {
-        openEntry.addEventListener("click", () => {
-          entryOpen = !entryOpen;
-          entryError = "";
-          if (entryOpen) policyOpen = false;
-          render(true);
-        });
-      }
+      if (openEntry) openEntry.addEventListener("click", () => { entryOpen = !entryOpen; entryError = ""; render(true); });
 
       const closeEntry = container.querySelector('[data-role="close-entry"]');
       if (closeEntry) closeEntry.addEventListener("click", () => { entryOpen = false; entryError = ""; render(true); });
 
-      container.querySelectorAll("[data-fmode]").forEach((b) => {
-        b.addEventListener("click", () => {
-          fundingEntryMode = b.getAttribute("data-fmode");
-          entryError = "";
-          render(true);
-        });
-      });
-
-      const extAmtInp = container.querySelector('[data-f="extAmt"]');
-      if (extAmtInp) {
-        extAmtInp.addEventListener("input", () => {
-          extDraftAmt = Math.max(0, Number(extAmtInp.value) || 0);
-          const prev = store.previewExternalDeposit(extDraftAmt);
-          const slot = container.querySelector('[data-role="ext-preview"]');
-          if (slot) {
-            slot.innerHTML = prev.capTriggered
-              ? '<span class="pf-lg-prev-pill pf-lg-prev-pill--warn">⚠ B 已达 ' + Math.round(prev.bCap * 100) + "% 上限，自动改道 → A ¥" + fmtMoney(prev.toA) + " (" + Math.round(prev.pctA * 100) + "%) · C ¥" + fmtMoney(prev.toC) + " (" + Math.round(prev.pctC * 100) + "%)</span>"
-              : '<span class="pf-lg-prev-pill">实时切分：→ A <strong>¥' + fmtMoney(prev.toA) + "</strong> (" + Math.round(prev.pctA * 100) + "%) · → B <strong>¥" + fmtMoney(prev.toB) + "</strong> (" + Math.round(prev.pctB * 100) + "%) · → C <strong>¥" + fmtMoney(prev.toC) + "</strong> (" + Math.round(prev.pctC * 100) + "%)</span>";
+      /* 分红浮框内修改持股数 / 每股派息 / 红利税时自动推算实到金额（仍可手动改实到） */
+      if (activeTab === "dividends" && entryOpen) {
+        const recalcDiv = () => {
+          const sh = Number((container.querySelector('[data-f="shares"]') || {}).value) || 0;
+          const dps = Number((container.querySelector('[data-f="dps"]') || {}).value) || 0;
+          const tax = Number((container.querySelector('[data-f="tax"]') || {}).value) || 0;
+          const netEl = container.querySelector('[data-f="netAmt"]');
+          if (netEl && sh > 0 && dps > 0) {
+            netEl.value = Math.max(0, Number((sh * dps - tax).toFixed(2)));
           }
-        });
-      }
-
-      const hwmSel = container.querySelector('[data-f="hwmKind"]');
-      if (hwmSel) {
-        hwmSel.addEventListener("change", () => {
-          hwmDraftKind = hwmSel.value;
-          entryError = "";
-          render(true);
+        };
+        ["shares", "dps", "tax"].forEach((k) => {
+          const el = container.querySelector('[data-f="' + k + '"]');
+          if (el) el.addEventListener("input", recalcDiv);
         });
       }
 
       const saveEntry = container.querySelector('[data-role="save-entry"]');
       if (saveEntry) {
         saveEntry.addEventListener("click", () => {
-          const val = (k) => {
-            const el = container.querySelector('[data-f="' + k + '"]');
-            return el ? el.value : "";
-          };
+          const val = (k) => { const el = container.querySelector('[data-f="' + k + '"]'); return el ? el.value : ""; };
           entryError = "";
-          if (activeTab === "trades") {
-            store.addManualTrade({
-              strategyId: val("strategyId"),
-              type: val("type"),
-              name: val("name"),
-              code: val("code"),
-              price: val("price"),
-              shares: val("shares"),
-              fee: val("fee"),
-              note: val("note")
-            });
-            if (opts.onLedgerMutate) opts.onLedgerMutate("已手工补录成交记录至成交台账。");
-          } else if (activeTab === "dividends") {
+          if (activeTab === "dividends") {
             store.recordDividend({
-              strategyId: val("strategyId"),
-              name: val("name"),
-              code: val("code"),
-              shares: val("shares"),
-              dps: val("dps"),
-              netAmt: val("netAmt"),
-              tax: val("tax")
+              strategyId: val("strategyId"), name: val("name"), code: val("code"),
+              shares: val("shares"), dps: val("dps"), netAmt: val("netAmt"), tax: val("tax")
             });
-            if (opts.onLedgerMutate) opts.onLedgerMutate("已记录一笔股息分红并同步更新对应策略现金池。");
-          } else if (fundingEntryMode === "ext_split") {
-            const res = store.recordExternalDeposit(val("extAmt"), "2026-12-01", val("note"));
-            if (!res) { entryError = "转入总额需大于 0"; render(true); return; }
-            if (opts.onLedgerMutate) {
-              opts.onLedgerMutate(
-                "已按规则切分入账 ¥" + fmtMoney(res.amount) + "（A +¥" + fmtMoney(res.toA) + " · B +¥" + fmtMoney(res.toB) + " · C +¥" + fmtMoney(res.toC) + "），策略 A 月度决策预算已同步更新。"
-              );
-            }
-          } else if (fundingEntryMode === "hwm") {
-            const res = store.recordHwmShunt(hwmDraftKind, "2026-12-01", "");
-            if (!res.ok) { entryError = res.reason || "当前不满足高水位分流条件"; render(true); return; }
-            if (opts.onLedgerMutate) {
-              opts.onLedgerMutate("已完成「" + res.preview.title + "」，合计分流 ¥" + fmtMoney(res.totalOut) + " 并刷新历史高水位线。");
-            }
-          } else {
+            if (opts.onLedgerMutate) opts.onLedgerMutate("已记录股息分红并同步更新对应策略现金池（策略 A 月度决策已自动刷新）。");
+          } else if (activeTab === "transfers") {
             const res = store.addTransfer({
-              type: val("type"),
-              strategyId: val("strategyId"),
-              toStrategyId: val("toStrategyId"),
-              amount: val("amount"),
-              note: val("note")
+              type: val("type"), strategyId: val("strategyId"), toStrategyId: val("toStrategyId"),
+              amount: val("amount"), note: val("note")
             });
             if (res && !res.ok) { entryError = res.reason; render(true); return; }
-            if (opts.onLedgerMutate) opts.onLedgerMutate("已记录资金流转并同步更新账本现金池余额。");
+            if (opts.onLedgerMutate) opts.onLedgerMutate("已记录提现 / 划转并更新账本现金池。");
           }
           entryOpen = false;
           render(false);
@@ -820,9 +812,6 @@
 
       const csvBtn = container.querySelector('[data-role="export-csv"]');
       if (csvBtn) csvBtn.addEventListener("click", exportCsv);
-
-      const expBtn = container.querySelector('[data-role="toggle-expand"]');
-      if (expBtn) expBtn.addEventListener("click", () => { expanded = !expanded; render(true); });
 
       const toRot = container.querySelector('[data-role="goto-rot"]');
       if (toRot) toRot.addEventListener("click", () => { scope = "rotation"; entryOpen = false; render(false); });
@@ -833,17 +822,15 @@
       container.querySelectorAll("[data-ask-rev]").forEach((b) => {
         b.addEventListener("click", () => { confirmReverseId = b.getAttribute("data-ask-rev"); render(true); });
       });
-
       container.querySelectorAll("[data-cancel-rev]").forEach((b) => {
         b.addEventListener("click", () => { confirmReverseId = null; render(true); });
       });
-
       container.querySelectorAll("[data-do-rev]").forEach((b) => {
         b.addEventListener("click", () => {
           const id = b.getAttribute("data-do-rev");
           confirmReverseId = null;
           store.reverseEntry(activeTab, id);
-          if (opts.onLedgerMutate) opts.onLedgerMutate("已对流水 " + id + " 执行红冲留痕（同批资金已联动冲正）。");
+          if (opts.onLedgerMutate) opts.onLedgerMutate("已撤销/红冲流水 " + id + "（同批资金已同步回退）。");
           render(true);
         });
       });
@@ -854,25 +841,28 @@
     return {
       setScope(nextScope) {
         scope = nextScope || "all";
-        bookFilter = null;
         render(false);
       },
       setTab(tab) {
-        if (["trades", "dividends", "transfers"].includes(tab)) {
+        if (["transfers", "trades", "dividends"].includes(tab)) {
           activeTab = tab;
           typeFilter = "all";
-          bookFilter = null;
           entryOpen = false;
-          policyOpen = false;
           render(false);
         }
       },
-      openFundingEntry(fMode) {
+      openFundingEntry() {
         activeTab = "transfers";
         typeFilter = "all";
-        bookFilter = null;
-        policyOpen = false;
-        fundingEntryMode = fMode || "ext_split";
+        entryOpen = false;
+        render(false);
+        const inp = container.querySelector('[data-f="extAmt"]');
+        if (inp) { inp.focus(); inp.select(); }
+      },
+      openDividendEntry(targetScope) {
+        activeTab = "dividends";
+        scope = targetScope || "all";
+        typeFilter = "all";
         entryOpen = true;
         entryError = "";
         render(false);

@@ -637,7 +637,7 @@
             '<button type="button" class="pf-hd-btn" data-role="goto-rot" style="margin-top:4px;">切到策略 A 查看当前持仓</button>' +
           "</div>"
         : isEmpty
-          ? '<div class="pf-hd-empty"><strong>尚无在途持仓数据</strong><span>在「05 决策工作」确认首笔买入或于「交易台账」补录历史成交后，此处自动派生实时持仓</span></div>'
+          ? '<div class="pf-hd-empty"><strong>尚无在途持仓数据</strong><span>在「05 决策工作」确认首笔买入或于「资金台账」补录历史成交后，此处自动派生实时持仓</span></div>'
           : effectiveGroupBy === "lots"
             ? renderLotsTable(lotsList, isAbs, hasFilter)
             : renderSymbolTable(symList, isAbs, hasFilter);
@@ -686,9 +686,6 @@
                     '<button type="button" class="pf-hd-btn" data-role="toggle-parking" aria-pressed="' + (showParking ? "true" : "false") + '" title="显示或隐藏现金停泊类债券">' +
                       (showParking ? "✓ 含停泊(" + sum.parkingCount + ")" : "不含停泊") +
                     "</button>"
-                  : "") +
-                (fixedHeight
-                  ? '<button type="button" class="pf-hd-btn" data-role="toggle-expand">' + (expanded ? "✕ 还原" : "⛶ 放大") + "</button>"
                   : "") +
               "</div>" +
             "</div>" +

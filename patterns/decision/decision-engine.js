@@ -425,6 +425,9 @@
         if (snap.bondCash !== undefined) {
           state.bondCash = Math.max(0, Number(snap.bondCash) || 0);
         }
+        if (snap.dividends !== undefined) {
+          state.dividendReturn = Math.max(0, Number(snap.dividends) || 0);
+        }
         return compute();
       },
       resetCashflowToLedger() {

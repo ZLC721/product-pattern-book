@@ -23,8 +23,17 @@
     let viewMode = opts.viewMode || "example";
     let mode = opts.mode || "normal";
     let manualPopOpen = false;
+    let expanded = false;
     let pickedLotId = "";
     let pickedMode = "all"; // all | partial
+
+    function onDocKeydown(e) {
+      if (e.key === "Escape") {
+        if (manualPopOpen) { manualPopOpen = false; render(); }
+        else if (expanded) { expanded = false; render(); }
+      }
+    }
+    document.addEventListener("keydown", onDocKeydown);
 
     function fmtMoney(v) { return ENG ? ENG.fmtMoney(v) : String(v); }
     function fmtFee(v) { return ENG ? ENG.fmtFee(v) : String(v); }
@@ -76,19 +85,21 @@
 
       return (
         '<div class="dc-st-manual-pop">' +
-          '<span style="font-weight:600;color:var(--text-primary);">主动清仓 / 减仓</span>' +
-          '<select data-role="pop-lot">' + optionsHtml + "</select>" +
-          '<select data-role="pop-mode">' +
+          '<span class="dc-st-pop-badge">主动清仓 / 减仓</span>' +
+          '<label class="dc-st-pop-field"><span>选择持仓批次</span><select data-role="pop-lot">' + optionsHtml + "</select></label>" +
+          '<label class="dc-st-pop-field"><span>卖出方式</span><select data-role="pop-mode">' +
             '<option value="all" ' + (pickedMode === "all" ? "selected" : "") + '>全部清仓（' + curLot.totalShares.toLocaleString("zh-CN") + " 股）</option>" +
             '<option value="partial" ' + (pickedMode === "partial" ? "selected" : "") + ">手动减仓（填股数）</option>" +
-          "</select>" +
+          "</select></label>" +
           (pickedMode === "partial"
-            ? '<label style="display:inline-flex;align-items:center;gap:4px;color:var(--text-secondary);">卖出' +
-                '<input type="number" step="100" min="100" max="' + curLot.totalShares + '" value="' + partialVal + '" data-role="pop-shares" />股' +
+            ? '<label class="dc-st-pop-field"><span>卖出股数（100 整数倍）</span>' +
+                '<input type="number" step="100" min="100" max="' + curLot.totalShares + '" value="' + partialVal + '" data-role="pop-shares" />' +
               "</label>"
             : "") +
-          '<button type="button" class="dc-st-pop-confirm" data-role="pop-add">加入卖出队列</button>' +
-          '<button type="button" class="dc-st-pop-cancel" data-role="pop-cancel">取消</button>' +
+          '<div class="dc-st-pop-acts">' +
+            '<button type="button" class="dc-st-pop-confirm" data-role="pop-add">加入卖出队列</button>' +
+            '<button type="button" class="dc-st-pop-cancel" data-role="pop-cancel">取消</button>' +
+          "</div>" +
         "</div>"
       );
     }
@@ -98,6 +109,13 @@
       if (addBtn) {
         addBtn.addEventListener("click", () => {
           manualPopOpen = !manualPopOpen;
+          render();
+        });
+      }
+      const expBtn = container.querySelector('[data-role="toggle-expand"]');
+      if (expBtn) {
+        expBtn.addEventListener("click", () => {
+          expanded = !expanded;
           render();
         });
       }
@@ -145,27 +163,37 @@
         container.innerHTML = "";
         return;
       }
+      /* 重渲染前保存滚动位置，点击底部确认卖出/撤销时绝不跳回顶部 */
+      const prevList = container.querySelector(".dc-st-list");
+      const savedScroll = prevList ? prevList.scrollTop : 0;
+
       const isAbs = viewMode === "abstract";
       const isEmpty = mode === "empty";
       const alerts = isEmpty ? [] : (data.riskAlerts || []);
       const canAddManual = !isEmpty && !data.committed && (data.availableHoldingLots || []).length > 0;
+      const expBtnHtml = '<button type="button" class="dc-st-add-btn" data-role="toggle-expand">' + (expanded ? "✕ 还原" : "⛶ 放大") + "</button>";
 
       if (!alerts.length) {
         const sf = data.safeSummary || { holdingCount: 0, minMarginPct: 0, closestLot: "" };
         container.innerHTML =
-          '<div class="dc-st">' +
-            '<div class="dc-st-calm">' +
-              '<div class="dc-st-calm-left">' +
-                '<span class="dc-st-ok">✓</span>' +
-                (isEmpty
-                  ? "<span>风控状态待同步 · 每日收盘后自动巡检移动风控线</span>"
-                  : isAbs
-                    ? ("<span>在途 " + sf.holdingCount + " 个执行批次均在风控安全区内（最近余量 " + (sf.minMarginPct * 100).toFixed(1) + "%）· 无强制退出信号</span>")
-                    : ("<span>在途 <strong>" + sf.holdingCount + "</strong> 批持仓均在安全区内（最近距预警线 " + (sf.minMarginPct * 100).toFixed(1) + "% · " + escapeHtml(sf.closestLot) + "）· 无待处置风控信号</span>")) +
+          '<div class="dc-st' + (expanded ? " is-expanded" : "") + '">' +
+            '<div class="dc-st-calm-card">' +
+              '<div class="dc-st-head">' +
+                '<span><strong>清仓 / 减仓处置</strong>（<span class="dc-st-ok">✓ 0 笔待处理</span> · ' + (isAbs ? "示例风控线 −10%" : "移动风控线 −10%") + "）</span>" +
+                '<div class="dc-st-head-acts">' +
+                  '<button type="button" class="dc-st-add-btn" data-role="open-manual-exit" ' + (canAddManual ? "" : "disabled") + ">+ 手动清仓 / 减仓</button>" +
+                  expBtnHtml +
+                "</div>" +
               "</div>" +
-              '<div class="dc-st-calm-right">' +
-                '<span class="dc-st-muted">' + (isAbs ? "示例风控线 −10%" : "移动风控线 −10%") + "</span>" +
-                '<button type="button" class="dc-st-add-btn" data-role="open-manual-exit" ' + (canAddManual ? "" : "disabled") + ">+ 手动清仓</button>" +
+              '<div class="dc-st-calm-body">' +
+                '<div class="dc-st-calm-left">' +
+                  '<span class="dc-st-ok">✓</span>' +
+                  (isEmpty
+                    ? "<span>风控状态待同步 · 每日收盘后自动巡检移动风控线</span>"
+                    : isAbs
+                      ? ("<span>在途 " + sf.holdingCount + " 个执行批次均在风控安全区内（最近余量 " + (sf.minMarginPct * 100).toFixed(1) + "%）· 无强制退出信号</span>")
+                      : ("<span>在途 <strong>" + sf.holdingCount + "</strong> 批持仓均在安全区内（最近距预警线 " + (sf.minMarginPct * 100).toFixed(1) + "% · " + escapeHtml(sf.closestLot) + "）· 无待处置风控信号</span>")) +
+                "</div>" +
               "</div>" +
             "</div>" +
             renderManualPop() +
@@ -226,16 +254,24 @@
         .join("");
 
       container.innerHTML =
-        '<div class="dc-st">' +
+        '<div class="dc-st' + (expanded ? " is-expanded" : "") + '">' +
           '<div class="dc-st-alert" data-all-done="' + (allDone ? "true" : "false") + '">' +
             '<div class="dc-st-head">' +
               "<span><strong>清仓 / 减仓处置</strong>（" + (pendingCnt > 0 ? ("待确认 " + pendingCnt + " 笔") : ("全部 " + alerts.length + " 笔已确认")) + " · 含卖出手续费净回流）</span>" +
-              '<button type="button" class="dc-st-add-btn" data-role="open-manual-exit" ' + (canAddManual ? "" : "disabled") + ">+ 手动清仓</button>" +
+              '<div class="dc-st-head-acts">' +
+                '<button type="button" class="dc-st-add-btn" data-role="open-manual-exit" ' + (canAddManual ? "" : "disabled") + ">+ 手动清仓 / 减仓</button>" +
+                expBtnHtml +
+              "</div>" +
             "</div>" +
-            rowsHtml +
+            '<div class="dc-st-list">' + rowsHtml + "</div>" +
           "</div>" +
           renderManualPop() +
         "</div>";
+
+      if (savedScroll > 0) {
+        const nextList = container.querySelector(".dc-st-list");
+        if (nextList) nextList.scrollTop = savedScroll;
+      }
 
       bindPopEvents();
 
@@ -302,6 +338,7 @@
         render();
       },
       destroy() {
+        document.removeEventListener("keydown", onDocKeydown);
         container.innerHTML = "";
       }
     };

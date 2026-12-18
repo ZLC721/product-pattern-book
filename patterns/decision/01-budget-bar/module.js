@@ -23,7 +23,7 @@
     let backContext = opts.backContext || null;
     let viewMode = opts.viewMode || "example";
     let mode = opts.mode || "normal"; // normal | stale | empty
-    let activePop = null; // null | "div" | "bond"
+    let activePop = null; // null | "bond"
     let bondDir = "redeem"; // redeem | park
 
     function fmtMoney(v) {
@@ -44,6 +44,7 @@
         el.textContent = txt;
         if (cls !== undefined) el.className = cls;
       };
+      setVal("cashflowVal", isEmpty ? "—" : ("¥" + fmtMoney(data.cashflow)));
       setVal("prevReturn", isEmpty ? "—" : fmtMoney(data.prevReturn));
       setVal("idleCash", isEmpty ? "—" : fmtMoney(data.idleCash));
       setVal("bondTag", !isEmpty && data.bondCash > 0 ? ("债" + fmtMoney(data.bondCash)) : "");
@@ -83,10 +84,7 @@
 
     function buildCashflowSyncHtml(isEmpty) {
       if (isEmpty || !data || !data.ledgerSynced) return "";
-      if (data.cashflowOverridden) {
-        return '<button type="button" class="dc-bd-mini-btn dc-bd-mini-btn--warn" data-role="reset-cf" title="当前为临时试算值，点击还原为资金总账实收 ¥' + fmtMoney(data.ledgerCashflow) + '">试算·还原</button>';
-      }
-      return '<button type="button" class="dc-bd-mini-btn dc-bd-mini-btn--sync" data-role="open-funding" title="已自动同步「交易台账 → 资金流向」本周期切分进策略 A 的流入；点击可去资金总账记一笔外部结余注入">+入金</button>';
+      return '<button type="button" class="dc-bd-mini-btn dc-bd-mini-btn--sync" data-role="open-funding" title="严格只读同步「资金台账」本周期分给策略 A 的到账金额，杜绝账本不一致；若需追加资金请前往资金台账统一注入">去注入 ↗</button>';
     }
 
     function bindCashflowSyncBtns() {
@@ -153,28 +151,11 @@
       const returnTip =
         "含退出回流 ¥" + fmtMoney(data.exitReturnTotal || 0) +
         " + 期间分红 ¥" + fmtMoney(data.dividendTotal || 0) +
-        "（完整股息明细归档于 03 集合列表「股息分红」台账）。";
+        "（所有策略分红统一在「资金台账 → 股息分红」录入，避免重复记账）。";
 
       const idleTip =
         "待配现金池总计 ¥" + fmtMoney(data.idleCash) +
         " = 活期现金 ¥" + fmtMoney(data.liquidCash) + "（立即可买）+ 停泊债券 ¥" + fmtMoney(data.bondCash) + "（需提前变现）。点击「调配」可记一笔债券赎回或闲钱转债。";
-
-      const divPopHtml = activePop === "div" && !isEmpty && !data.committed
-        ? '<div class="dc-bd-div-pop" data-role="div-pop">' +
-            '<span style="font-weight:600;color:var(--text-primary);">快速补录分红</span>' +
-            '<select data-role="div-etf">' +
-              '<option value="央企红利 (561580)">央企红利 (561580)</option>' +
-              '<option value="银行 (516310)">银行 (516310)</option>' +
-              '<option value="纳指 (159696)">纳指 (159696)</option>' +
-              '<option value="医药龙头 (512010)">医药龙头 (512010)</option>' +
-            "</select>" +
-            '<label style="display:inline-flex;align-items:center;gap:4px;color:var(--text-secondary);">实到 ¥' +
-              '<input type="number" step="10" min="1" value="300" data-role="div-amt" />' +
-            "</label>" +
-            '<button type="button" class="dc-bd-div-submit" data-role="div-save">入账并入预算</button>' +
-            '<button type="button" class="dc-bd-div-cancel" data-role="pop-cancel">取消</button>' +
-          "</div>"
-        : "";
 
       let bondPopHtml = "";
       if (activePop === "bond" && !isEmpty && !data.committed) {
@@ -184,25 +165,29 @@
         const maxAmt = bondDir === "redeem" ? data.bondCash : data.liquidCash;
         bondPopHtml =
           '<div class="dc-bd-div-pop dc-bd-div-pop--bond" data-role="bond-pop">' +
-            '<span style="font-weight:600;color:var(--text-primary);">现金池流动性调配</span>' +
-            '<span class="dc-bd-pop-meta">活期 ¥' + fmtMoney(data.liquidCash) + " · 债券 ¥" + fmtMoney(data.bondCash) + "</span>" +
-            '<select data-role="bond-dir">' +
-              '<option value="redeem" ' + (bondDir === "redeem" ? "selected" : "") + ">债券变现 → 活期</option>" +
-              '<option value="park" ' + (bondDir === "park" ? "selected" : "") + ">活期转入 → 停泊债券</option>" +
-            "</select>" +
-            '<select data-role="bond-name">' +
-              '<option value="低波债券 A">低波债券 A</option>' +
-              '<option value="国债指数 B">国债指数 B</option>' +
-              '<option value="货币增强 C">货币增强 C</option>' +
-            "</select>" +
-            '<label style="display:inline-flex;align-items:center;gap:4px;color:var(--text-secondary);">金额 ¥' +
-              '<input type="number" step="100" min="0" max="' + maxAmt + '" value="' + (maxAmt > 0 ? defAmt : 0) + '" data-role="bond-amt" />' +
-            "</label>" +
-            '<label style="display:inline-flex;align-items:center;gap:4px;color:var(--text-secondary);">费 ¥' +
-              '<input type="number" step="0.1" min="0" value="0.20" style="width:58px;" data-role="bond-fee" />' +
-            "</label>" +
-            '<button type="button" class="dc-bd-div-submit" data-role="bond-save" ' + (maxAmt <= 0 ? "disabled" : "") + ">确认记账</button>" +
-            '<button type="button" class="dc-bd-div-cancel" data-role="pop-cancel">取消</button>' +
+            '<div class="dc-bd-pop-head">' +
+              '<span class="dc-bd-pop-badge">现金池调配</span>' +
+              '<span class="dc-bd-pop-meta">当前活期 ¥' + fmtMoney(data.liquidCash) + " · 停泊债券 ¥" + fmtMoney(data.bondCash) + "</span>" +
+            "</div>" +
+            '<div class="dc-bd-pop-row">' +
+              '<label class="dc-bd-pop-field"><span>调配方向</span><select data-role="bond-dir">' +
+                '<option value="redeem" ' + (bondDir === "redeem" ? "selected" : "") + ">债券变现 → 活期</option>" +
+                '<option value="park" ' + (bondDir === "park" ? "selected" : "") + ">活期转入 → 停泊债券</option>" +
+              "</select></label>" +
+              '<label class="dc-bd-pop-field"><span>停泊标的</span><select data-role="bond-name">' +
+                '<option value="低波债券 A">低波债券 A</option>' +
+                '<option value="国债指数 B">国债指数 B</option>' +
+                '<option value="货币增强 C">货币增强 C</option>' +
+              "</select></label>" +
+              '<label class="dc-bd-pop-field"><span>调配金额 (¥)</span>' +
+                '<input type="number" step="100" min="0" max="' + maxAmt + '" value="' + (maxAmt > 0 ? defAmt : 0) + '" data-role="bond-amt" />' +
+              "</label>" +
+              '<label class="dc-bd-pop-field"><span>手续费 (¥)</span>' +
+                '<input type="number" step="0.1" min="0" value="0.20" style="width:62px;" data-role="bond-fee" />' +
+              "</label>" +
+              '<button type="button" class="dc-bd-div-submit" data-role="bond-save" ' + (maxAmt <= 0 ? "disabled" : "") + ">确认记账</button>" +
+              '<button type="button" class="dc-bd-div-cancel" data-role="pop-cancel">取消</button>' +
+            "</div>" +
           "</div>";
       }
 
@@ -229,15 +214,25 @@
           "</div>" +
 
           '<div class="dc-bd-grid">' +
-            '<div class="dc-bd-cell dc-bd-cell--input" title="' + (data.ledgerSynced ? "已实时联动三账本资金总账（直接改数仅作预算试算，实际入金走「+入金↗」）" : "手填项：本期新增投入资金，修改后全表实时重算") + '">' +
-              '<span class="dc-bd-k-row"><span class="dc-bd-k">本期新增</span><span data-role="cf-sync-slot">' + buildCashflowSyncHtml(isEmpty) + "</span></span>" +
-              '<input type="number" step="1000" min="0" class="dc-bd-input" data-role="cashflow-input" value="' + (isEmpty ? 0 : data.cashflow) + '" ' + (isEmpty || data.committed ? "disabled" : "") + " />" +
-            "</div>" +
+            (data.ledgerSynced
+              ? '<div class="dc-bd-cell dc-bd-cell--locked" title="来自「资金台账」统一分配给策略 A 的本周期到账资金（只读锁账，避免上下游对不上账；如需少买可在下方配额表取消勾选或调低个股配置额）">' +
+                  '<span class="dc-bd-k">本期分入 🔒</span>' +
+                  '<span class="dc-bd-v-wrap">' +
+                    '<span class="dc-bd-v" data-val="cashflowVal">' + (isEmpty ? "—" : ("¥" + fmtMoney(data.cashflow))) + "</span>" +
+                    '<span data-role="cf-sync-slot">' + buildCashflowSyncHtml(isEmpty) + "</span>" +
+                  "</span>" +
+                "</div>"
+              : '<div class="dc-bd-cell dc-bd-cell--input" title="手填项：本期新增投入资金，修改后全表实时重算">' +
+                  '<span class="dc-bd-k">本期新增</span>' +
+                  '<input type="number" step="1000" min="0" class="dc-bd-input" data-role="cashflow-input" value="' + (isEmpty ? 0 : data.cashflow) + '" ' + (isEmpty || data.committed ? "disabled" : "") + " />" +
+                "</div>") +
             '<div class="dc-bd-cell" title="' + escapeHtml(returnTip) + '">' +
               '<span class="dc-bd-k">' + (isAbs ? "退出 / 分红 ⓘ" : "退出/分红回流 ⓘ") + "</span>" +
               '<span class="dc-bd-v-wrap">' +
                 '<span class="dc-bd-v" data-val="prevReturn">' + (isEmpty ? "—" : fmtMoney(data.prevReturn)) + "</span>" +
-                '<button type="button" class="dc-bd-mini-btn" data-role="open-div" title="记录一笔到账股息并实时并入本期可用资金" ' + (isEmpty || data.committed ? "disabled" : "") + ">+分红</button>" +
+                (typeof opts.onOpenDividendLedger === "function"
+                  ? '<button type="button" class="dc-bd-mini-btn dc-bd-mini-btn--sync" data-role="open-div-ledger" title="全站分红统一在「资金台账 → 股息分红」录入，杜绝重复记账" ' + (isEmpty ? "disabled" : "") + ">记分红 ↗</button>"
+                  : "") +
               "</span>" +
             "</div>" +
             '<div class="dc-bd-cell" title="' + escapeHtml(idleTip) + '">' +
@@ -278,7 +273,6 @@
               '<span class="dc-bd-v ' + (!isEmpty && data.adjCoef < 0.99 ? "dc-bd-v--warn" : "") + '" data-val="adjCoef">' + (isEmpty ? "—" : data.adjCoef.toFixed(2)) + "</span>" +
             "</div>" +
           "</div>" +
-          divPopHtml +
           bondPopHtml +
         "</div>";
 
@@ -291,11 +285,10 @@
       bindGapPillBtn();
       bindCashflowSyncBtns();
 
-      const openDivBtn = container.querySelector('[data-role="open-div"]');
-      if (openDivBtn) {
-        openDivBtn.addEventListener("click", () => {
-          activePop = activePop === "div" ? null : "div";
-          render();
+      const openDivLedger = container.querySelector('[data-role="open-div-ledger"]');
+      if (openDivLedger) {
+        openDivLedger.addEventListener("click", () => {
+          if (opts.onOpenDividendLedger) opts.onOpenDividendLedger();
         });
       }
 
@@ -305,19 +298,6 @@
           bondDir = data.cashGap > 0 && data.bondCash > 0 ? "redeem" : (data.bondCash > 0 ? "redeem" : "park");
           activePop = activePop === "bond" ? null : "bond";
           render();
-        });
-      }
-
-      const divSave = container.querySelector('[data-role="div-save"]');
-      if (divSave) {
-        divSave.addEventListener("click", () => {
-          const etfEl = container.querySelector('[data-role="div-etf"]');
-          const amtEl = container.querySelector('[data-role="div-amt"]');
-          const amt = Number(amtEl && amtEl.value);
-          if (amt > 0 && opts.onAddDividend) {
-            activePop = null;
-            opts.onAddDividend(etfEl ? etfEl.value : "ETF 分红", amt);
-          }
         });
       }
 

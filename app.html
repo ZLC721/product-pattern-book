@@ -792,7 +792,7 @@
       flex-direction: column;
     }
 
-    /* ========== 03 派生只读持仓 & 三联不可变交易台账（固定高度 628px 工作台） ========== */
+    /* ========== 03 派生只读持仓 & 三账本资金台账（固定高度 628px 工作台） ========== */
     .pf-view {
       position: relative;
       height: 628px;
@@ -1085,7 +1085,7 @@
     <section class="intro">
       <h1>个人决策驾驶舱 · 全站统一总装（切页零刷新 · 24 块单一事实源积木合体）</h1>
       <p>
-        顶层投资准则、中层独立「个人投资系统」窗口（左栏 + 顶栏 + 六类业务页面）与底层全局实时纪要 &amp; AI Agent <strong>全局只挂载一次</strong>。在左侧导航或工作台入口间无缝切换 <strong>01 工作台</strong>、<strong>02 分析洞察</strong>、<strong>03 当前持仓 / 交易台账</strong>、<strong>04 趋势划分</strong> 与 <strong>05 月度决策</strong>，其中 05 确认买入/清仓/分红/债券调配实时回写至当前持仓与三联台账。
+        顶层投资准则、中层独立「个人投资系统」窗口（左栏 + 顶栏 + 六类业务页面）与底层全局实时纪要 &amp; AI Agent <strong>全局只挂载一次</strong>。在左侧导航或工作台入口间无缝切换 <strong>01 工作台</strong>、<strong>02 分析洞察</strong>、<strong>03 当前持仓 / 资金台账</strong>、<strong>04 趋势划分</strong> 与 <strong>05 月度决策</strong>，资金台账统一负责跨账本分水，05 专注账本内可用资金执行并双向闭环。
       </p>
     </section>
 
@@ -1202,8 +1202,8 @@
                 <div id="pf-slot-holdings" style="height:100%;"></div>
               </section>
 
-              <!-- 页面 03-C：真实交易台账（三联不可变台账：成交台账 | 股息分红 | 出入金/划转 + 红冲留痕） -->
-              <section id="page-ledger" class="pf-view" aria-label="03 交易台账" hidden>
+              <!-- 页面 03-C：真实资金台账（默认首屏：三账本资金流向与分配调度台 | 成交台账 | 股息分红 + 不可变红冲） -->
+              <section id="page-ledger" class="pf-view" aria-label="03 资金台账" hidden>
                 <div id="pf-slot-ledger" style="height:100%;"></div>
               </section>
 
@@ -1217,11 +1217,11 @@
                 </div>
               </section>
 
-              <!-- 页面 05：真实决策工作（策略 A · 月度决策 · 固定高度 628px 批量配额执行单） -->
+              <!-- 页面 05：真实决策工作（策略 A · 月度决策 · 上预算 / 中配额买单 / 下弹性风控与清仓） -->
               <section id="page-decision" class="dc-view" aria-label="05 决策工作 · 月度决策" hidden>
                 <div id="dc-slot-budget"></div>
-                <div id="dc-slot-stop"></div>
                 <div id="dc-slot-sheet" class="dc-sheet-slot"></div>
+                <div id="dc-slot-stop"></div>
               </section>
 
               <!-- 专题页 / 待建二级页统一回流视图（等高 628px） -->
@@ -1290,8 +1290,8 @@
           <tr><td>外环 · 顶层准则 &amp; 底层 AI Agent</td><td><strong>已接入（全局常驻）</strong></td><td><code>.cockpit-motto</code> + <code>06-ai-copilot</code></td><td>切页不刷新；连续记录跨页纪要；报告一键回写《决策复盘》</td></tr>
           <tr><td>01 工作台</td><td><strong>已接入（全功能）</strong></td><td><code>01 状态</code> / <code>02 态势</code> / <code>03 触发</code> / <code>04 定期</code> / <code>05 快捷</code></td><td>点 02「进入指标体系页 ↗」与 05「策略 A 归因」直接切至真实 02 分析洞察</td></tr>
           <tr><td>02 分析洞察</td><td><strong>已接入（全功能）</strong></td><td><code>01 口径壳</code> / <code>02 逻辑骨架</code> / <code>03 横向切</code> / <code>04 纵向拉</code> / <code>05 对照比</code></td><td>默认收起二级分析保 708px 等高；纵向拉全宽自适应 + 加高附图槽；证据直跳复盘</td></tr>
-          <tr><td>03 当前持仓（全局资产 · 派生只读）</td><td><strong>已接入（全功能）</strong></td><td><code>portfolio-store</code> + <code>04-holdings-view</code></td><td>按独立批次（风控视角）/ 按标的汇总（仓位视角）双粒度切换 + [现金停泊] 债券标贴；只读抽屉直通 04 看图、05 卖出/减仓与交易台账</td></tr>
-          <tr><td>03 交易台账（全局资产 · 三联不可变）</td><td><strong>已接入（全功能）</strong></td><td><code>portfolio-store</code> + <code>05-ledger-view</code></td><td>成交台账 / 股息分红 / 出入金与划转三页签；实时接收 05 决策回写；手工补录、CSV 导出与不可变红冲纠错</td></tr>
+          <tr><td>03 当前持仓（全局资产 · 派生只读）</td><td><strong>已接入（全功能）</strong></td><td><code>portfolio-store</code> + <code>04-holdings-view</code></td><td>按独立批次（风控视角）/ 按标的汇总（仓位视角）双粒度切换 + [现金停泊] 债券标贴；只读抽屉直通 04 看图、05 卖出/减仓与资金台账</td></tr>
+          <tr><td>03 资金台账（全局资产 · 资金总账中枢）</td><td><strong>已接入（全功能）</strong></td><td><code>portfolio-store</code> + <code>05-ledger-view</code></td><td>默认首屏「资金流向与分配」调度台（外部切分 / 高水位盈利分流 / 双单向阀），统一跨账本分水并同步 05；另含成交台账 / 股息分红与整批红冲</td></tr>
           <tr><td>03 集合列表（通用观察池范式）</td><td><strong>已接入（⌘K 可达）</strong></td><td><code>01 视图筛选栏</code> / <code>02 多视图舞台</code> / <code>03 快速预览抽屉</code></td><td>表格/看板/卡片/时间轴 4 视图 + 宽表首列冻结；两步搜选入池；软移出 5 秒撤销；抽屉直钻 04 并返回保活</td></tr>
           <tr><td>04 对象详情（策略 A · 趋势划分）</td><td><strong>已接入（全功能）</strong></td><td><code>trend-engine</code> + <code>00 对象池</code> / <code>01 单行顶栏</code> / <code>02 趋势主图</code> / <code>04 内滚明细</code></td><td>固定 628px Master-Detail（不自动缩导航、工作台内放大）；单标固定单一标准口径；全量二维避让顶底数字；波段点击零回弹联动</td></tr>
           <tr><td>05 决策工作（策略 A · 月度决策）</td><td><strong>已接入（全功能）</strong></td><td><code>decision-engine</code> + <code>01 预算带</code> / <code>02 预警带</code> / <code>03 配额执行单</code></td><td>资金预算核算 + 弹性收折风控带 + 10 列配额执行单；手填新增资金/成交价毫秒重算；点标的直跳 04 看图并原路保活返回；回写消解微标</td></tr>
@@ -1510,14 +1510,14 @@
           example: "当前持仓", abstract: "03 派生持仓视图",
           titleExample: "当前持仓", titleAbstract: "03 派生持仓视图（按独立批次 / 按标的汇总）",
           subExample: "跨策略实时持仓 · 按批次看风控线 / 按标的看仓位权重 · 含 [现金停泊] 债券",
-          subAbstract: "由交易台账自动派生的只读持仓视图，严禁原地改股数或删除",
+          subAbstract: "由资金台账自动派生的只读持仓视图，严禁原地改股数或删除",
           route: "/holdings"
         },
         ledger: {
-          example: "交易台账", abstract: "03 不可变三联台账",
-          titleExample: "交易台账", titleAbstract: "03 不可变三联台账（成交 / 股息分红 / 出入金）",
-          subExample: "系统唯一事实来源 · 成交/分红/出入金三页签 · CSV 导出与红冲留痕",
-          subAbstract: "事实流水台账只追加不删除，纠错走反向红冲记录",
+          example: "资金台账", abstract: "03 资金总账与流水",
+          titleExample: "资金台账", titleAbstract: "03 资金总账与流水（资金流向与分配 / 成交 / 股息）",
+          subExample: "三账本统一资金分配中枢 · 外部切分 / 高水位分流 / 双单向阀 + 不可变红冲流水",
+          subAbstract: "上游跨账本资金调度与不可变事实流水台账，纠错走整批红冲",
           route: "/ledger"
         },
         list: {
@@ -1646,7 +1646,7 @@
           headerTitle.textContent = isAbs ? "03 派生持仓视图" : "当前持仓";
           ai.setActivePage({ key: "holdings", label: headerTitle.textContent, route: "/holdings" });
         } else if (currentRoute === "ledger") {
-          headerTitle.textContent = isAbs ? "03 不可变交易台账" : "交易台账";
+          headerTitle.textContent = isAbs ? "03 资金总账与流水" : "资金台账";
           ai.setActivePage({ key: "ledger", label: headerTitle.textContent, route: "/ledger" });
         } else if (currentRoute === "list") {
           headerTitle.textContent = isAbs ? "03 集合列表（观察池）" : "观察池";
@@ -1771,22 +1771,25 @@
         setNavActive("ledger");
 
         if (pfLedger) {
-          if (opts && opts.scope) pfLedger.setScope(opts.scope);
-          if (opts && opts.openEntry && pfLedger.openFundingEntry) {
+          if (opts && opts.openDividendEntry && pfLedger.openDividendEntry) {
+            pfLedger.openDividendEntry(opts.scope || "rotation");
+          } else if (opts && opts.openEntry && pfLedger.openFundingEntry) {
+            if (opts && opts.scope) pfLedger.setScope(opts.scope);
             pfLedger.openFundingEntry(opts.fundingMode || "ext_split");
           } else {
+            if (opts && opts.scope) pfLedger.setScope(opts.scope);
             if (opts && opts.tab) pfLedger.setTab(opts.tab);
             if (opts && opts.query !== undefined) pfLedger.setQuery(opts.query);
             else pfLedger.refresh();
           }
         }
 
-        const title = currentView === "abstract" ? "03 不可变交易台账" : "交易台账";
+        const title = currentView === "abstract" ? "03 资金总账与流水" : "资金台账";
         headerTitle.textContent = title;
         ai.setActivePage({ key: "ledger", label: title, route: "/ledger" });
 
         if (!opts || !opts.silentLog) {
-          ai.logEvent("已切至「" + title + "」——支持成交 / 股息分红 / 出入金三联核对、手工补录、CSV 导出与不可变红冲。");
+          ai.logEvent("已切至「" + title + "」——默认展示三账本资金流向与分配调度台，支持外部结余切分、高水位分流与不可变红冲。");
         }
       }
 
@@ -1883,7 +1886,7 @@
         const isAbs = currentView === "abstract";
         if (route === "analytics") return isAbs ? "返回 02 分析洞察" : "返回分析洞察";
         if (route === "holdings") return isAbs ? "返回 03 派生持仓" : "返回当前持仓";
-        if (route === "ledger") return isAbs ? "返回 03 交易台账" : "返回交易台账";
+        if (route === "ledger") return isAbs ? "返回 03 资金台账" : "返回资金台账";
         if (route === "list") return isAbs ? "返回 03 集合列表" : "返回观察池";
         if (route === "detail") return isAbs ? "返回 04 对象详情" : "返回趋势划分";
         if (route === "decision") return isAbs ? "返回 05 决策工作" : "返回月度决策";
@@ -1905,7 +1908,7 @@
         }
         if (target === "ledger") {
           showLedger({ silentLog: true });
-          if (back) ai.logEvent("已从「" + back.title + "」返回交易台账。");
+          if (back) ai.logEvent("已从「" + back.title + "」返回资金台账。");
           return;
         }
         if (target === "detail") {
@@ -3042,7 +3045,7 @@
         }
       });
 
-      /* ========== 挂载 03-B 当前持仓 & 03-C 交易台账（共享 portfolioStore，与 05 实时闭环） ========== */
+      /* ========== 挂载 03-B 当前持仓 & 03-C 资金台账（共享 portfolioStore，与 05 实时闭环） ========== */
       pfStore = window.PPBModules.portfolioStore.createStore();
 
       pfHoldings = window.PPBModules.portfolioHoldingsView.mount(document.getElementById("pf-slot-holdings"), {
@@ -3074,10 +3077,13 @@
       pfLedger = window.PPBModules.portfolioLedgerView.mount(document.getElementById("pf-slot-ledger"), {
         store: pfStore,
         scope: "all",
-        activeTab: "trades",
+        activeTab: "transfers",
         fixedHeight: true,
         viewMode: currentView,
         mode: "normal",
+        onJumpSettings() {
+          routeToNavKey("form");
+        },
         onOpenHoldings(sc) {
           showHoldings({ scope: sc || "all" });
         },
@@ -3221,7 +3227,8 @@
           dcStore.syncFromLedger({
             periodInflow: bA.periodInflow,
             liquidCash: bA.liquidCash,
-            bondCash: bA.parkingMv
+            bondCash: bA.parkingMv,
+            dividends: bA.dividends
           });
         }
       }
@@ -3262,25 +3269,23 @@
         },
         onOpenFunding() {
           showLedger({ scope: "all", tab: "transfers", openEntry: true, fundingMode: "ext_split" });
-          ai.logEvent("已从「策略 A · 月度决策」跳转至「交易台账 → 资金流向」，外部结余自动切分入账后将实时回传本期预算。");
+          ai.logEvent("已从「策略 A · 月度决策」跳转至「资金台账 → 资金分配与流向」，外部结余自动切分入账后将实时回传本期分入预算。");
         },
-        onAddDividend(name, amt) {
-          const d = dcStore.addDividend(name, amt);
-          if (pfStore) pfStore.recordDividend({ date: d.decisionDate, strategyId: "rotation", name, netAmt: amt, note: "05 月度决策快速补录" });
-          syncDecisionAll(false);
-          ai.logEvent("已补录分红「" + name + "」实到 ¥" + amt + "，实时并入本期可用资金并同步写入「交易台账 → 股息分红」。");
+        onOpenDividendLedger() {
+          showLedger({ scope: "rotation", openDividendEntry: true });
+          ai.logEvent("已从「策略 A · 月度决策」跳转至「资金台账 → 股息分红」（全站唯一分红录入入口），入账后实时同步回传。");
         },
         onRedeemBond(name, amt, fee) {
           const d = dcStore.redeemBond(name, amt, fee);
           if (pfStore) pfStore.recordBondTransfer({ date: d.decisionDate, strategyId: "rotation", dir: "redeem", name, amount: amt, fee });
           syncDecisionAll(false);
-          ai.logEvent("已记录债券变现「" + name + "」¥" + amt + "（手续费 ¥" + fee.toFixed(2) + "）→ 活期现金增至 ¥" + d.liquidCash.toLocaleString("zh-CN") + "，并同步写入持仓与交易台账。");
+          ai.logEvent("已记录债券变现「" + name + "」¥" + amt + "（手续费 ¥" + fee.toFixed(2) + "）→ 活期现金增至 ¥" + d.liquidCash.toLocaleString("zh-CN") + "，并同步写入持仓与资金台账。");
         },
         onParkToBond(name, amt, fee) {
           const d = dcStore.parkToBond(name, amt, fee);
           if (pfStore) pfStore.recordBondTransfer({ date: d.decisionDate, strategyId: "rotation", dir: "park", name, amount: amt, fee });
           syncDecisionAll(false);
-          ai.logEvent("已记录活期转入「" + name + "」¥" + amt + "（手续费 ¥" + fee.toFixed(2) + "）→ 停泊债券增至 ¥" + d.bondCash.toLocaleString("zh-CN") + "，并同步写入持仓与交易台账。");
+          ai.logEvent("已记录活期转入「" + name + "」¥" + amt + "（手续费 ¥" + fee.toFixed(2) + "）→ 停泊债券增至 ¥" + d.bondCash.toLocaleString("zh-CN") + "，并同步写入持仓与资金台账。");
         },
         onBack() {
           const backRoute = (dcBackContext && dcBackContext.returnRoute) || "workbench";
@@ -3321,7 +3326,7 @@
           const exitRow = (d.riskAlerts || []).find((x) => x.lotId === lotId);
           if (exitRow && pfStore) pfStore.recordDecisionExit(d.execDate, exitRow);
           syncDecisionAll(false);
-          ai.logEvent("已确认卖出「" + lotId + "」，扣费净回流已更新并同步写入「当前持仓」与「交易台账」。");
+          ai.logEvent("已确认卖出「" + lotId + "」，扣费净回流已更新并同步写入「当前持仓」与「资金台账」。");
         },
         onUndoStop(lotId) {
           dcStore.undoStopAlert(lotId);
@@ -3386,7 +3391,7 @@
           syncDecisionAll(false);
           if (shellNav) shellNav.setBadges(currentScene === "calm" || currentScene === "empty" ? {} : { workbench: { count: 1 } });
           ai.logEvent(d.includedCount
-            ? ("月度决策已确认买入 " + d.includedCount + " 只（含费实付 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "，其中手续费 ¥" + d.totalBuyFee.toFixed(2) + "），已实时同步至「当前持仓」与「交易台账」。")
+            ? ("月度决策已确认买入 " + d.includedCount + " 只（含费实付 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "，其中手续费 ¥" + d.totalBuyFee.toFixed(2) + "），已实时同步至「当前持仓」与「资金台账」。")
             : "已归档本期空仓 / 暂不买入记录。");
         },
         onUncommit() {
@@ -3560,7 +3565,7 @@
         syncDecisionAll(false);
 
         const sceneLabel = { warn: "行动态（策略 B 预警）", calm: "静默态（常态稳健）", stale: "数据过期横切态", empty: "冷启动 / 无数据态" }[scene];
-        ai.logEvent("全局场景已切换至「" + sceneLabel + "」，工作台、分析洞察、当前持仓、交易台账与趋势划分已同步刷新。");
+        ai.logEvent("全局场景已切换至「" + sceneLabel + "」，工作台、分析洞察、当前持仓、资金台账与趋势划分已同步刷新。");
       }
 
       function applyShell(shell) {
@@ -3628,9 +3633,9 @@
         { label: "前往 02 分析洞察 · 策略 A 归因", meta: "通道 A 视角 · /analytics/strategy-a", run: () => showAnalytics({ scope: "strategy-a", lens: null }) },
         { label: "前往 03 当前持仓 · 全盘资产（按标的汇总）", meta: "全局资产 · 派生只读 + [现金停泊]", run: () => showHoldings({ scope: "all" }) },
         { label: "前往 03 当前持仓 · 策略 A（按独立批次看风控）", meta: "全局资产 · 批次风控线", run: () => showHoldings({ scope: "rotation" }) },
-        { label: "前往 03 交易台账 · 成交台账", meta: "三联不可变台账 · 红冲留痕", run: () => showLedger({ scope: "all", tab: "trades" }) },
-        { label: "前往 03 交易台账 · 股息分红记录", meta: "三联不可变台账 · 派息入池", run: () => showLedger({ scope: "all", tab: "dividends" }) },
-        { label: "前往 03 交易台账 · 出入金 / 跨策略划转", meta: "三联不可变台账 · 现金流溯源", run: () => showLedger({ scope: "all", tab: "transfers" }) },
+        { label: "前往 03 资金台账 · 资金流向与分配（三账本调度台）", meta: "默认首屏 · 外部切分 / 高水位分流", run: () => showLedger({ scope: "all", tab: "transfers" }) },
+        { label: "前往 03 资金台账 · 成交台账", meta: "不可变台账 · 红冲留痕", run: () => showLedger({ scope: "all", tab: "trades" }) },
+        { label: "前往 03 资金台账 · 股息分红记录", meta: "不可变台账 · 按策略入池", run: () => showLedger({ scope: "all", tab: "dividends" }) },
         { label: "前往 03 集合列表 · 观察池（4 视图通用范式）", meta: "模式展厅 · /lists/watchlist", run: () => showList({ preset: "all", view: "table" }) },
         { label: "前往 03 集合列表 · 今日触发信号", meta: "预置视图 · 2 只已入击球区", run: () => showList({ preset: "triggered", view: "table" }) },
         { label: "前往 03 集合列表 · 研究管线看板", meta: "同级视图 · 4 阶段看板", run: () => showList({ preset: "all", view: "board" }) },

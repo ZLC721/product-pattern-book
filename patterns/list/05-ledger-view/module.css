@@ -1,4 +1,4 @@
-/* 05 交易台账视图（Ledger View · 三联不可变流水与红冲留痕）· 单一事实源样式
+/* 05 资金台账视图（Funds & Ledger Hub · 三账本资金分配中枢 + 精简流水）· 单一事实源样式
  * 命名空间：.pf-lg-*
  */
 
@@ -6,7 +6,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  height: 100%;
   min-width: 0;
 }
 
@@ -20,16 +20,36 @@
   opacity: 0.78;
 }
 
-.pf-lg-top {
+.pf-lg-card {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pf-lg-card.is-expanded {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  z-index: 40;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+/* 唯一顶栏：三联页签 + 右侧轻状态与设置外链（杜绝双层页签堆叠） */
+.pf-lg-head {
+  display: flex;
   align-items: stretch;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 10px;
-  min-height: 38px;
+  padding: 0 12px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
   flex-shrink: 0;
   flex-wrap: wrap;
 }
@@ -37,7 +57,7 @@
 .pf-lg-tabs {
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  gap: 6px;
 }
 
 .pf-lg-tab {
@@ -50,7 +70,7 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -74,79 +94,462 @@
   background: var(--gray-900);
 }
 
-.pf-lg-tab-tag {
-  margin-left: 2px;
-  padding: 0 4px;
-  height: 15px;
-  line-height: 15px;
-  border-radius: 3px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  font-size: 9.5px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
 .pf-lg-cnt {
   font-size: 11px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.pf-lg-top-right {
+.pf-lg-head-right {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
+  padding: 6px 0;
   font-size: 11.5px;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
 }
 
-.pf-lg-top-right strong {
+.pf-lg-head-right strong {
   color: var(--text-primary);
   font-weight: 600;
 }
 
-/* 主三联台账卡 */
-.pf-lg-card {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+.pf-lg-rule-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pf-lg-rule-link:hover {
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+
+/* ========== Tab 1：资金分配与流向主角区 ========== */
+.pf-lg-hub {
+  padding: 12px 14px 10px;
+  background: #f8fafc;
+  border-bottom: 1px solid var(--border);
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* 1. 外部结余注入直出条 */
+.pf-lg-inject {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--gray-300);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.pf-lg-inject-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.pf-lg-inject-title {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.pf-lg-amt-wrap {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--gray-300);
+  background: #ffffff;
+  font-size: 12px;
+  color: var(--text-muted);
+  gap: 3px;
+}
+
+.pf-lg-amt-wrap:focus-within {
+  border-color: var(--gray-900);
+}
+
+.pf-lg-amt-wrap input {
+  width: 78px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-lg-amt-wrap input:focus { outline: none; }
+
+.pf-lg-note-inp {
+  width: 126px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.pf-lg-note-inp:focus {
+  outline: none;
+  border-color: var(--gray-900);
+  background: #ffffff;
+}
+
+.pf-lg-split-prev {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  background: #f1f5f9;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-lg-split-prev strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.pf-lg-split-prev--warn {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+}
+
+.pf-lg-inject-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* 最近一次注入/分流浮动撤销提示（绝对定位浮于底部，0px 布局跳动） */
+.pf-lg-undo-toast {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: calc(100% - 28px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #09090b;
+  background: #18181b;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28);
+}
+
+.pf-lg-undo-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pf-lg-undo-btn {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pf-lg-undo-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* 2. 三账本并排大卡（直出资金水位与精确可分流金额） */
+.pf-lg-books {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pf-lg-book {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  min-width: 0;
+}
+
+.pf-lg-book:hover {
+  border-color: var(--gray-400);
+}
+
+.pf-lg-book.is-active {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+}
+
+.pf-lg-book--c {
+  background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+  border-color: #bfdbfe;
+}
+
+.pf-lg-book-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pf-lg-book-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pf-lg-book-role {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.pf-lg-lock-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pf-lg-book-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-lg-book-eq {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.pf-lg-book-pool {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.pf-lg-book-pool strong {
+  color: var(--text-primary);
+}
+
+.pf-lg-book-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-lg-cap-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pf-lg-cap-track {
+  display: inline-flex;
+  width: 48px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--gray-200);
   overflow: hidden;
 }
 
-.pf-lg-card.is-expanded {
-  position: absolute;
-  inset: 0;
+.pf-lg-cap-fill {
+  display: block;
   height: 100%;
-  z-index: 40;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  background: #3b82f6;
+  border-radius: 99px;
 }
 
-.pf-lg-bar {
+.pf-lg-cap-fill.is-full {
+  background: #d97706;
+}
+
+/* 卡片底部：分流金额直出区（核心视觉焦点） */
+.pf-lg-shunt-box {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 10px;
-  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-lg-shunt-box--ready {
+  border-color: #c4b5fd;
+  background: #f5f3ff;
+  color: #4c1d95;
+}
+
+.pf-lg-shunt-box--warn {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.pf-lg-shunt-box--done {
+  border-color: var(--highlight-light);
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
+}
+
+.pf-lg-shunt-lock {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pf-lg-win-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.pf-lg-shunt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.pf-lg-shunt-text strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.pf-lg-shunt-box--ready .pf-lg-shunt-text strong {
+  color: #5b21b6;
+}
+
+.pf-lg-shunt-btn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: 1px solid #6d28d9;
+  background: #6d28d9;
+  color: #ffffff;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pf-lg-shunt-btn:hover:not(:disabled) {
+  background: #5b21b6;
+}
+
+.pf-lg-shunt-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ========== 次级区域：精简流水工具条与表格 ========== */
+.pf-lg-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--border);
+  background: var(--surface);
   flex-shrink: 0;
   flex-wrap: wrap;
 }
 
-.pf-lg-bar-right {
+.pf-lg-subbar-left,
+.pf-lg-subbar-right {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 0;
   flex-wrap: wrap;
+}
+
+.pf-lg-subbar-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .pf-lg-seg {
@@ -182,7 +585,7 @@
 }
 
 .pf-lg-search {
-  width: 148px;
+  width: 144px;
   height: 24px;
   padding: 0 8px;
   border-radius: var(--radius-sm);
@@ -202,17 +605,23 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
-  padding: 0 8px;
+  height: 26px;
+  padding: 0 9px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.pf-lg-btn--sm {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
 }
 
 .pf-lg-btn:hover:not(:disabled) {
@@ -239,17 +648,106 @@
   font-weight: 600;
 }
 
-/* 悬浮补录条（不挤占表格高度） */
+.pf-lg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pf-lg-filter-chip {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.pf-lg-body-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 悬浮补录/提现划转浮框（绝对定位浮于表格上方，0px 布局跳动 + 高对比立体边界 + 清晰字段表头） */
 .pf-lg-entry-bar {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  right: 12px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #18181b;
+  background: #ffffff;
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.24), 0 0 0 4px rgba(24, 24, 27, 0.06);
+  font-size: 11.5px;
+}
+
+.pf-lg-entry-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pf-lg-entry-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.pf-lg-form-row {
+  display: flex;
+  align-items: flex-end;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--gray-300);
-  background: #fafafa;
-  font-size: 11.5px;
-  flex-shrink: 0;
+}
+
+.pf-lg-field {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pf-lg-field > span {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.pf-lg-form-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.pf-lg-readonly-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.pf-lg-pop-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: #18181b;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .pf-lg-entry-bar select,
@@ -264,6 +762,13 @@
   font-size: 11.5px;
 }
 
+.pf-lg-entry-err {
+  width: 100%;
+  color: #dc2626;
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .pf-lg-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -273,13 +778,13 @@
 .pf-lg-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
 
 .pf-lg-table th,
 .pf-lg-table td {
-  padding: 7px 9px;
+  padding: 6px 10px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
@@ -289,7 +794,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--text-muted);
   background: var(--bg);
@@ -306,7 +811,7 @@
 }
 
 .pf-lg-table tbody tr[data-reversed="true"] {
-  opacity: 0.48;
+  opacity: 0.45;
   text-decoration: line-through;
 }
 
@@ -320,7 +825,7 @@
   height: 18px;
   padding: 0 6px;
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -336,349 +841,11 @@
 
 /* A 股红涨绿跌语义 */
 .pf-lg-pos,
-.pf-lg-top-right strong.pf-lg-pos { color: #dc2626; font-weight: 600; }
+.pf-lg-head-right strong.pf-lg-pos { color: #dc2626; font-weight: 600; }
 .pf-lg-neg,
-.pf-lg-top-right strong.pf-lg-neg { color: #15803d; font-weight: 600; }
+.pf-lg-head-right strong.pf-lg-neg { color: #15803d; font-weight: 600; }
 .pf-lg-muted { color: var(--text-muted); }
-
-/* ========== 三账本资金流向拓扑条（仅资金流向页签展示） ========== */
-.pf-lg-flow {
-  padding: 8px 10px 6px;
-  border-bottom: 1px solid var(--border);
-  background: #f8fafc;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.pf-lg-flow--collapsed {
-  padding: 5px 10px;
-}
-
-.pf-lg-flow-grid {
-  display: grid;
-  grid-template-columns: minmax(145px, 1fr) 46px minmax(230px, 1.55fr) 54px minmax(165px, 1.1fr);
-  align-items: center;
-  gap: 4px;
-}
-
-.pf-lg-offense {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.pf-lg-node {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-primary);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  min-width: 0;
-  transition: border-color 0.12s ease, box-shadow 0.12s ease;
-}
-
-.pf-lg-node:hover {
-  border-color: var(--gray-400);
-}
-
-.pf-lg-node.is-active {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
-}
-
-.pf-lg-node--c {
-  background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
-  border-color: #bfdbfe;
-}
-
-.pf-lg-node-hd,
-.pf-lg-node-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-.pf-lg-node-name {
-  font-weight: 600;
-  color: var(--text-primary);
-  white-space: nowrap;
-}
-
-.pf-lg-node-num {
-  font-size: 11px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.pf-lg-node-num strong {
-  color: var(--text-primary);
-  font-size: 12px;
-}
-
-.pf-lg-node-val {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.25;
-}
-
-.pf-lg-node-sub,
-.pf-lg-node-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 10px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.pf-lg-node-tag {
-  padding: 0 5px;
-  height: 16px;
-  line-height: 16px;
-  border-radius: 3px;
-  background: var(--gray-100);
-  color: var(--text-secondary);
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.pf-lg-lock-tag {
-  padding: 0 5px;
-  height: 16px;
-  line-height: 16px;
-  border-radius: 3px;
-  background: #dbeafe;
-  color: #1d4ed8;
-  font-size: 9.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.pf-lg-hwm-chip {
-  padding: 0 4px;
-  border-radius: 3px;
-  background: #fef2f2;
-  color: #dc2626;
-  font-weight: 600;
-}
-
-.pf-lg-cap-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.pf-lg-cap-track {
-  display: inline-flex;
-  width: 34px;
-  height: 4px;
-  border-radius: 99px;
-  background: var(--gray-200);
-  overflow: hidden;
-}
-
-.pf-lg-cap-fill {
-  display: block;
-  height: 100%;
-  background: #3b82f6;
-  border-radius: 99px;
-}
-
-.pf-lg-cap-fill.is-full {
-  background: #d97706;
-}
-
-.pf-lg-warn-txt {
-  color: #b45309;
-  font-weight: 600;
-}
-
-.pf-lg-arrow {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  font-size: 9.5px;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.pf-lg-flow-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 10.5px;
-  color: var(--text-muted);
-}
-
-.pf-lg-flow-rules {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
-}
-
-.pf-lg-flow-rules strong {
-  color: var(--text-secondary);
-}
-
-.pf-lg-flow-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.pf-lg-flow-hint {
-  font-size: 10px;
-  color: var(--text-muted);
-}
-
-.pf-lg-mini-btn {
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 10.5px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.pf-lg-mini-btn:hover,
-.pf-lg-mini-btn.is-open {
-  border-color: var(--gray-900);
-  color: var(--text-primary);
-}
-
-.pf-lg-filter-chip {
-  height: 20px;
-  padding: 0 7px;
-  border-radius: var(--radius-pill);
-  border: 1px solid #2563eb;
-  background: #2563eb;
-  color: #ffffff;
-  font: inherit;
-  font-size: 10.5px;
-  cursor: pointer;
-}
-
-/* 可配置参数面板 */
-.pf-lg-policy-bar {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--gray-300);
-  background: #fffbeb;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  font-size: 11px;
-  flex-shrink: 0;
-}
-
-.pf-lg-policy-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.pf-lg-policy-fields {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.pf-lg-policy-fields label,
-.pf-lg-policy-checks label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.pf-lg-policy-fields input {
-  width: 44px;
-  height: 22px;
-  padding: 0 4px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  text-align: right;
-  font: inherit;
-  font-size: 11px;
-}
-
-.pf-lg-policy-checks {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-/* 规则化入账区 */
-.pf-lg-entry-bar--funding {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-}
-
-.pf-lg-entry-line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.pf-lg-prev-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 8px;
-  border-radius: 4px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1e40af;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.pf-lg-prev-pill--warn {
-  background: #fffbeb;
-  border-color: #fde68a;
-  color: #b45309;
-  font-weight: 500;
-}
-
-.pf-lg-entry-err {
-  color: #dc2626;
-  font-size: 11px;
-  font-weight: 600;
-}
+.pf-lg-warn-txt { color: #b45309; font-weight: 600; }
 
 .pf-lg-batch-tag {
   display: inline-block;
@@ -711,8 +878,8 @@
 }
 
 .pf-lg-empty {
-  margin: 26px 16px;
-  padding: 28px 20px;
+  margin: 24px 16px;
+  padding: 26px 20px;
   border-radius: var(--radius-md);
   border: 1px dashed var(--gray-300);
   background: var(--bg);
@@ -728,4 +895,10 @@
 .pf-lg-empty strong {
   font-size: 13.5px;
   color: var(--text-primary);
+}
+
+@media (max-width: 960px) {
+  .pf-lg-books {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

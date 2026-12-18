@@ -44,6 +44,8 @@
   function createInitialState() {
     return {
       fundingPolicy: Object.assign({}, DEFAULT_FUNDING_POLICY),
+      settlementWindow: "normal", // normal（日常非结算） | quarter_end（季末窗） | year_end（年末窗）
+      settledBatches: { a_year: null, b_quarter: null, b_shave: null },
       cashByStrategy: {
         rotation: 2000,
         breakout: 11500,
@@ -488,6 +490,7 @@
         totalExternalNet: Number(totalExternalNet.toFixed(2)),
         cFromExternal: Number(cFromExternal.toFixed(2)),
         cFromShunt: Number(cFromShunt.toFixed(2)),
+        settlementWindow: state.settlementWindow || "normal",
         periodInflowByStrategy,
         books: {
           rotation: {
@@ -573,53 +576,87 @@
     function previewHwmShunt(kind) {
       const ov = getFundingOverview();
       const p = ov.policy;
+      const win = state.settlementWindow || "normal";
+      const alreadySettled = Boolean(state.settledBatches && state.settledBatches[kind]);
+
       if (kind === "b_quarter") {
+        const windowOpen = win === "quarter_end" || win === "year_end";
         const excess = ov.books.breakout.aboveHwm;
         const toC = Math.round(excess * p.bQuarterToC);
         const toA = Math.round(excess * p.bQuarterToA);
         const keepB = Math.max(0, Number((excess - toC - toA).toFixed(2)));
         const maxCash = ov.books.breakout.liquidCash;
-        const canRun = excess > 0 && (toC + toA) > 0 && (toC + toA) <= maxCash;
+        const cashOk = (toC + toA) <= maxCash;
+        const canRun = windowOpen && !alreadySettled && excess > 0 && (toC + toA) > 0 && cashOk;
+        const blockReason = alreadySettled
+          ? "本期季末分流已完成"
+          : excess <= 0
+            ? "未突破历史高水位（¥" + fmtMoney(ov.books.breakout.hwm) + "），按规则不抽血"
+            : !windowOpen
+              ? "未到季末结算窗口（仅 3/6/9/12 月末解锁执行）"
+              : !cashOk
+                ? "账本 B 活期现金不足 ¥" + fmtMoney(toC + toA) + "，请先变现停泊债"
+                : "";
         return {
           kind, title: "账本 B 季末高水位分流",
           sourceId: "breakout", equity: ov.books.breakout.totalAssets, hwm: ov.books.breakout.hwm,
-          excess, canRun,
-          blockReason: excess <= 0 ? "账本 B 未突破历史高水位（¥" + fmtMoney(ov.books.breakout.hwm) + "），按规则不抽血" : ((toC + toA) > maxCash ? "账本 B 可用活期不足，需先变现停泊债" : ""),
+          excess, windowOpen, windowTag: "待季末结算", alreadySettled, cashOk, canRun, blockReason,
           legs: [
             { toId: "dividend", label: "→ 账本 C (" + Math.round(p.bQuarterToC * 100) + "%)", amt: toC },
             { toId: "rotation", label: "→ 账本 A (" + Math.round(p.bQuarterToA * 100) + "%)", amt: toA }
           ].filter((x) => x.amt > 0),
+          keepAmt: keepB,
           keepLabel: "留 B 复利 ¥" + fmtMoney(keepB) + " (" + Math.round((1 - p.bQuarterToC - p.bQuarterToA) * 100) + "%)"
         };
       }
       if (kind === "a_year") {
+        const windowOpen = win === "year_end";
         const excess = ov.books.rotation.aboveHwm;
         const toC = Math.round(excess * p.aYearToC);
         const keepA = Math.max(0, Number((excess - toC).toFixed(2)));
         const maxCash = ov.books.rotation.liquidCash;
-        const canRun = excess > 0 && toC > 0 && toC <= maxCash;
+        const cashOk = toC <= maxCash;
+        const canRun = windowOpen && !alreadySettled && excess > 0 && toC > 0 && cashOk;
+        const blockReason = alreadySettled
+          ? "本期年末分流已完成"
+          : excess <= 0
+            ? "未突破历史高水位（¥" + fmtMoney(ov.books.rotation.hwm) + "），按规则不抽血"
+            : !windowOpen
+              ? "未到年末结算窗口（仅每年 12 月末解锁执行）"
+              : !cashOk
+                ? "账本 A 活期现金不足 ¥" + fmtMoney(toC) + "，请先变现停泊债"
+                : "";
         return {
           kind, title: "账本 A 年末高水位分流",
           sourceId: "rotation", equity: ov.books.rotation.totalAssets, hwm: ov.books.rotation.hwm,
-          excess, canRun,
-          blockReason: excess <= 0 ? "账本 A 未突破历史高水位（¥" + fmtMoney(ov.books.rotation.hwm) + "），按规则不抽血" : (toC > maxCash ? "账本 A 活期现金不足 ¥" + fmtMoney(toC) + "，请先变现停泊债" : ""),
+          excess, windowOpen, windowTag: "待年末结算", alreadySettled, cashOk, canRun, blockReason,
           legs: [{ toId: "dividend", label: "→ 账本 C (" + Math.round(p.aYearToC * 100) + "%)", amt: toC }].filter((x) => x.amt > 0),
+          keepAmt: keepA,
           keepLabel: "留 A 复利 ¥" + fmtMoney(keepA) + " (" + Math.round((1 - p.aYearToC) * 100) + "%)"
         };
       }
+      const windowOpen = win === "year_end";
       const excess = ov.bExcessAmt;
       const toC = Math.round(excess * 0.5);
       const toA = Math.max(0, Number((excess - toC).toFixed(2)));
-      const canRun = excess > 0 && excess <= ov.books.breakout.liquidCash;
+      const cashOk = excess <= ov.books.breakout.liquidCash;
+      const canRun = windowOpen && !alreadySettled && excess > 0 && cashOk;
+      const blockReason = alreadySettled
+        ? "本期年末削峰已完成"
+        : excess <= 0
+          ? "账本 B 当前占进攻盘 " + (ov.bOffensePct * 100).toFixed(1) + "%，未超过 " + Math.round(p.bCapOfOffense * 100) + "% 上限"
+          : !windowOpen
+            ? "未到年末核对窗口（仅每年 12 月末执行削峰）"
+            : "账本 B 活期现金不足，请先变现停泊债";
       return {
         kind: "b_shave", title: "账本 B 年末超上限削峰",
         sourceId: "breakout", equity: ov.books.breakout.totalAssets, hwm: ov.books.breakout.hwm,
-        excess, canRun,
-        blockReason: excess <= 0 ? "账本 B 当前占进攻盘 " + (ov.bOffensePct * 100).toFixed(1) + "%，未超过 " + Math.round(p.bCapOfOffense * 100) + "% 上限" : "账本 B 活期现金不足，需先变现停泊债",
+        excess, windowOpen, windowTag: "待年末核对", alreadySettled, cashOk, canRun, blockReason,
         legs: [
           { toId: "dividend", label: "→ 账本 C (50%)", amt: toC },
           { toId: "rotation", label: "→ 账本 A (50%)", amt: toA }
         ].filter((x) => x.amt > 0),
+        keepAmt: 0,
         keepLabel: "削峰后 B 回归 " + Math.round(p.bCapOfOffense * 100) + "% 上限"
       };
     }
@@ -632,6 +669,7 @@
       const src = prev.sourceId;
       let totalOut = 0;
 
+      const prevSrcHwm = state.hwmByStrategy[src];
       prev.legs.forEach((leg) => {
         totalOut += leg.amt;
         state.cashByStrategy[src] = Math.max(0, Number(((state.cashByStrategy[src] || 0) - leg.amt).toFixed(2)));
@@ -643,6 +681,7 @@
           type: "transfer",
           ruleTag: prev.kind,
           batchId,
+          prevSrcHwm,
           strategyId: src,
           fromStrategyId: src,
           toStrategyId: leg.toId,
@@ -656,6 +695,7 @@
       });
 
       state.hwmByStrategy[src] = Number(Math.max(0, prev.equity - totalOut).toFixed(2));
+      if (state.settledBatches) state.settledBatches[kind] = batchId;
       emit();
       return { ok: true, batchId, totalOut, preview: prev };
     }
@@ -947,8 +987,21 @@
             const fromSid = item.fromStrategyId || item.strategyId;
             state.cashByStrategy[fromSid] = Number(((state.cashByStrategy[fromSid] || 0) + Math.abs(item.amount)).toFixed(2));
           } else if (item.type === "transfer") {
-            if (item.fromStrategyId) state.cashByStrategy[item.fromStrategyId] = Number(((state.cashByStrategy[item.fromStrategyId] || 0) + Math.abs(item.amount)).toFixed(2));
-            if (item.toStrategyId) state.cashByStrategy[item.toStrategyId] = Math.max(0, Number(((state.cashByStrategy[item.toStrategyId] || 0) - Math.abs(item.amount)).toFixed(2)));
+            if (item.fromStrategyId) {
+              state.cashByStrategy[item.fromStrategyId] = Number(((state.cashByStrategy[item.fromStrategyId] || 0) + Math.abs(item.amount)).toFixed(2));
+              if (typeof item.prevSrcHwm === "number") {
+                state.hwmByStrategy[item.fromStrategyId] = item.prevSrcHwm;
+              }
+            }
+            if (item.toStrategyId) {
+              state.cashByStrategy[item.toStrategyId] = Math.max(0, Number(((state.cashByStrategy[item.toStrategyId] || 0) - Math.abs(item.amount)).toFixed(2)));
+              if (item.ruleTag === "b_quarter" || item.ruleTag === "a_year" || item.ruleTag === "b_shave") {
+                state.hwmByStrategy[item.toStrategyId] = Math.max(0, Number(((state.hwmByStrategy[item.toStrategyId] || 0) - Math.abs(item.amount)).toFixed(2)));
+                if (state.settledBatches && state.settledBatches[item.ruleTag] === item.batchId) {
+                  state.settledBatches[item.ruleTag] = null;
+                }
+              }
+            }
           }
           arr.unshift(Object.assign({}, item, {
             id: nextId("CF"),
@@ -975,6 +1028,24 @@
       return true;
     }
 
+    function getSettlementWindow() {
+      return state.settlementWindow || "normal";
+    }
+
+    function setSettlementWindow(win) {
+      if (["normal", "quarter_end", "year_end"].includes(win)) {
+        state.settlementWindow = win;
+        emit();
+      }
+    }
+
+    function reverseBatch(batchId) {
+      if (!batchId) return false;
+      const first = state.transfers.find((x) => x.batchId === batchId && !x.reversed && !x.reversalOf);
+      if (!first) return false;
+      return reverseEntry("transfers", first.id);
+    }
+
     return {
       STRATEGIES,
       STRATEGY_SHORT,
@@ -992,6 +1063,8 @@
       getFundingPolicy,
       setFundingPolicy,
       resetFundingPolicy,
+      getSettlementWindow,
+      setSettlementWindow,
       getFundingOverview,
       previewExternalDeposit,
       recordExternalDeposit,
@@ -1008,7 +1081,8 @@
       recordBondTransfer,
       addManualTrade,
       addTransfer,
-      reverseEntry
+      reverseEntry,
+      reverseBatch
     };
   }
 

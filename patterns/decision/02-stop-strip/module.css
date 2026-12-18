@@ -8,6 +8,51 @@
   min-width: 0;
 }
 
+/* 在 05 定高工作台内锁定底部清仓坞固定高度：增删清仓行内部滚动，上方买单执行表 0px 跳动；支持工作台内一键放大 */
+.dc-view .dc-st {
+  height: 136px;
+  display: flex;
+  flex-direction: column;
+}
+
+.dc-view .dc-st.is-expanded {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  z-index: 48;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+}
+
+/* 无触发常态卡（定高态下与有触发态同高，0px 空间抖动） */
+.dc-st-calm-card {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.dc-st-calm-body {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-st-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 /* 无触发常态：极轻 32px 单行安心确认 */
 .dc-st-calm {
   display: flex;
@@ -75,7 +120,7 @@
   cursor: not-allowed;
 }
 
-/* 有触线预警态：紧凑展开风控处置卡 */
+/* 有触线预警态：定高内滚清仓处置卡 */
 .dc-st-alert {
   border-radius: var(--radius-md);
   border: 1px solid #fecaca;
@@ -83,6 +128,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .dc-st-alert[data-all-done="true"] {
@@ -273,22 +320,74 @@
   color: var(--text-primary);
 }
 
-/* 主动清仓 / 手动减仓悬浮选择卡（零高度侵占） */
+/* 主动清仓 / 手动减仓突出式悬浮选择卡（在底部时自动向上弹出，不与底表混淆） */
 .dc-st-manual-pop {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   right: 0;
-  z-index: 45;
+  z-index: 55;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--gray-300);
-  background: var(--surface);
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+  border: 1.5px solid #18181b;
+  background: #ffffff;
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.24), 0 0 0 4px rgba(24, 24, 27, 0.06);
   font-size: 11.5px;
+}
+
+.dc-view .dc-st-manual-pop {
+  top: auto;
+  bottom: calc(100% + 6px);
+  box-shadow: 0 -12px 34px rgba(15, 23, 42, 0.22), 0 0 0 4px rgba(24, 24, 27, 0.06);
+}
+
+.dc-st-pop-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: #18181b;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dc-st-head-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dc-st-pop-field {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dc-st-pop-field > span {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.dc-st-pop-acts {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 6px;
+  align-self: flex-end;
+}
+
+.dc-view .dc-st.is-expanded .dc-st-manual-pop {
+  top: 34px;
+  bottom: auto;
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.24), 0 0 0 4px rgba(24, 24, 27, 0.06);
 }
 
 .dc-st-manual-pop select,

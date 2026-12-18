@@ -181,6 +181,10 @@
   background: #fffaf5;
 }
 
+.dc-bd-cell--locked {
+  background: #f8fafc;
+}
+
 .dc-bd-cell--key {
   background: var(--bg);
 }
@@ -281,22 +285,63 @@
   cursor: not-allowed;
 }
 
-/* 轻量「+ 记分红」悬浮录入条（绝对定位，不撑高 628px 工作台） */
+/* 突出式悬浮录入卡（高对比边框 + 立体阴影，绝不与底表背景混淆） */
 .dc-bd-div-pop {
   position: absolute;
-  top: calc(100% + 4px);
-  left: 20%;
-  z-index: 45;
+  top: calc(100% + 6px);
+  left: 16%;
+  z-index: 55;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--gray-300);
-  background: var(--surface);
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+  border: 1.5px solid #18181b;
+  background: #ffffff;
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.24), 0 0 0 4px rgba(24, 24, 27, 0.06);
   font-size: 11.5px;
+}
+
+.dc-bd-pop-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: #18181b;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dc-bd-pop-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dc-bd-pop-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dc-bd-pop-field {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dc-bd-pop-field > span {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.2;
 }
 
 .dc-bd-div-pop select,

@@ -46,7 +46,7 @@
         onScopeChange(s) { echo.textContent = "切换策略视角 → " + s; },
         onOpenTrend(id) { echo.textContent = "带面包屑跳转 → 04 对象详情（标的 " + id + "）"; },
         onOpenExit(lot) { echo.textContent = "带参跳转 → 05 月度决策（预载入卖出批次 " + lot.lotId + "）"; },
-        onOpenLedger(q, s) { echo.textContent = "带参跳转 → 交易台账（策略=" + s + "，筛选=" + (q || "全部") + "）"; }
+        onOpenLedger(q, s) { echo.textContent = "带参跳转 → 资金台账（策略=" + s + "，筛选=" + (q || "全部") + "）"; }
       });
     })();
   </script>
