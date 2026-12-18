@@ -50,7 +50,7 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -78,7 +78,7 @@
 }
 
 .dt-tb-count {
-  font-size: 11px;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -92,7 +92,7 @@
 }
 
 .dt-tb-hint {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
 }
 
@@ -116,7 +116,7 @@
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -140,7 +140,7 @@
   background: var(--surface);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -165,7 +165,7 @@
 .dt-tb-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -178,7 +178,7 @@
 }
 
 .dt-tb-table th {
-  font-size: 11px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-muted);
   background: var(--bg);
@@ -220,7 +220,7 @@
   border-radius: 3px;
   background: var(--gray-900);
   color: #ffffff;
-  font-size: 9.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   vertical-align: 1px;
 }
@@ -253,7 +253,7 @@
   gap: 3px;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 
@@ -272,7 +272,7 @@
   margin-left: 5px;
   padding: 0 5px;
   border-radius: 3px;
-  font-size: 10px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   background: var(--gray-900);
   color: #ffffff;
@@ -303,7 +303,7 @@
   gap: 3px;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   background: var(--warn-soft);
   color: var(--warn);
@@ -319,7 +319,7 @@
   padding: 8px 12px;
   background: var(--bg);
   border-radius: 0 0 calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -344,7 +344,7 @@
   border: 1px solid #fde68a;
   background: var(--warn-soft);
   color: var(--warn);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -357,7 +357,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 6px;
@@ -365,14 +365,14 @@
 
 .dt-tb-subhead span {
   font-weight: 400;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
 }
 
 .dt-tb-empty {
   padding: 22px 16px;
   text-align: center;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   color: var(--text-muted);
   background: var(--bg);
   border: 1px dashed var(--gray-300);
@@ -422,7 +422,7 @@
 .dt-tb--fixed .dt-tb-tab {
   min-height: 36px;
   padding: 0 7px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .dt-tb--fixed .dt-tb-bar-right {
@@ -433,7 +433,7 @@
 }
 
 .dt-tb--fixed .dt-tb-table {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .dt-tb--fixed .dt-tb-table th,
@@ -491,7 +491,7 @@
   background: rgba(255, 247, 237, 0.95);
   border: 1px solid rgba(249, 115, 22, 0.35);
   color: #c2410c;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 

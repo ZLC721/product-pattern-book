@@ -268,6 +268,10 @@
             '<p class="tt-quote">' +
               '<span data-role="quote-tag" class="tt-quote__tag"></span><span data-role="rationale"></span>' +
             "</p>" +
+            '<div data-role="sop-bar" class="tt-sop" hidden>' +
+              '<span class="tt-sop__tag">操作指引</span>' +
+              '<span data-role="sop-text" class="tt-sop__text"></span>' +
+            "</div>" +
             '<div class="tt-hist-bar">' +
               '<span data-role="history" class="tt-hist-bar__text"></span>' +
               '<button type="button" data-role="open-hist" class="tt-inline-link">明细 ▸</button>' +
@@ -523,6 +527,16 @@
       q("gap").textContent = vCur.gap;
       q("quote-tag").textContent = vCur.quoteTag;
       q("rationale").textContent = vCur.quote;
+      if (vCur.sopSteps && currentViewMode !== "abstract") {
+        q("sop-bar").hidden = false;
+        q("sop-text").textContent = vCur.sopSteps;
+        q("sop-text").title = vCur.sopSteps;
+      } else if (currentViewMode === "abstract") {
+        q("sop-bar").hidden = false;
+        q("sop-text").textContent = "微指引槽：① 进入目标执行页 → ② 核对关键数值 → ③ 原生确认并自动消解";
+      } else {
+        q("sop-bar").hidden = true;
+      }
       q("history").textContent = vCur.historyStat;
       q("open-hist").textContent = "明细 (" + vCur.historyRecords.length + ") ▸";
       q("btn-primary").textContent = vCur.primaryAction;
@@ -857,14 +871,16 @@
       lastLogId = null;
       inspectMode = false;
 
+      const sourcePool = Array.isArray(opts.customItems) && opts.customItems.length ? opts.customItems : SAMPLE_ITEMS;
+
       if (preset === "queue") {
-        items = SAMPLE_ITEMS.map((x) => Object.assign({}, x));
+        items = sourcePool.map((x) => Object.assign({}, x));
         focusedId = items[0].id;
       } else if (preset === "active4") {
-        items = SAMPLE_ITEMS.slice(0, 4).map((x) => Object.assign({}, x));
+        items = sourcePool.slice(0, 4).map((x) => Object.assign({}, x));
         focusedId = items[0].id;
       } else if (preset === "last1") {
-        items = [Object.assign({}, SAMPLE_ITEMS[0])];
+        items = [Object.assign({}, sourcePool[0])];
         focusedId = items[0].id;
       } else if (preset === "firstCalm") {
         items = [];
@@ -896,14 +912,15 @@
       },
       completeFromSpoke(itemId, actionLabel, note) {
         const target = items.find((it) => it.id === itemId);
-        if (!target) return 0;
+        if (!target) return items.length;
         resolveItemById(
           itemId,
           "record",
           actionLabel,
-          "专题页「" + target.targetPage + "」· 备注：" + (note || "按既定规则执行并完成归档"),
+          "目标页「" + (target.targetPage || target.title) + "」· " + (note || "按既定规则执行并完成归档"),
           true
         );
+        render();
         return items.length;
       },
       showReturnedClearToast() {

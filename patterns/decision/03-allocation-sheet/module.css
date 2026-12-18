@@ -61,7 +61,7 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -88,7 +88,7 @@
 }
 
 .dc-as-cnt {
-  font-size: 11px;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -119,7 +119,7 @@
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -143,7 +143,7 @@
   background: var(--surface);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -169,7 +169,7 @@
 .dc-as-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -185,7 +185,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  font-size: 11px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-muted);
   background: var(--bg);
@@ -203,7 +203,7 @@
 
 .dc-as-table tbody tr[data-included="false"] {
   opacity: 0.48;
-  background: #fafafa;
+  background: var(--surface-muted);
 }
 
 .dc-as-table tbody tr[data-included="false"] .dc-as-etf-link,
@@ -235,7 +235,7 @@
 .dc-as-table tfoot td {
   position: sticky;
   bottom: 0;
-  background: #fafafa;
+  background: var(--surface-muted);
   border-top: 1px solid var(--gray-300);
   border-bottom: none;
   font-weight: 600;
@@ -261,13 +261,13 @@
 }
 
 .dc-as-etf-arrow {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 
 .dc-as-code {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
 }
 
@@ -288,7 +288,7 @@
   background: #fffaf5;
   color: var(--text-primary);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -311,7 +311,7 @@
 }
 
 .dc-as-over {
-  color: #b91c1c;
+  color: var(--danger);
   font-weight: 700;
 }
 
@@ -334,7 +334,7 @@
 }
 
 .dc-as-diff {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   color: var(--warn);
   font-weight: 600;
 }
@@ -376,7 +376,7 @@
   height: 19px;
   padding: 0 6px;
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -417,12 +417,12 @@
 }
 
 .dc-as-empty strong {
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   color: var(--text-primary);
 }
 
 .dc-as-empty span {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
   max-width: 560px;
 }
@@ -450,7 +450,7 @@
 }
 
 .dc-as-summary {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -471,7 +471,7 @@
   background: var(--surface);
   color: var(--text-primary);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
 }
 
 .dc-as-note:focus {
@@ -495,7 +495,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--highlight-text);
   white-space: nowrap;
@@ -509,7 +509,7 @@
   background: var(--gray-900);
   color: #ffffff;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;

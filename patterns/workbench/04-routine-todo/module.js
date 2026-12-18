@@ -315,13 +315,17 @@
 
         const info = document.createElement("div");
         info.className = "rt-row__info";
+        const sopLine = (!isAbs && item.sopSteps && !isDone && !isSkipped)
+          ? '<span class="rt-row__sop">' + item.sopSteps + "</span>"
+          : "";
         info.innerHTML =
           '<div class="rt-row__title-line">' +
             '<span class="rt-row__title">' + (isAbs ? item.abstractTitle : item.title) + "</span>" +
             '<span class="rt-tag">' + (isAbs ? item.abstractCadence : item.cadence) + "</span>" +
             '<span class="rt-tag">' + (isAbs ? item.abstractArchetype : item.archetype) + "</span>" +
           "</div>" +
-          '<span class="rt-row__desc">' + (isAbs ? item.abstractDesc : item.desc) + "</span>";
+          '<span class="rt-row__desc">' + (isAbs ? item.abstractDesc : item.desc) + "</span>" +
+          sopLine;
 
         left.appendChild(check);
         left.appendChild(info);
@@ -475,8 +479,9 @@
     document.addEventListener("keydown", onKeyDown);
 
     function reset(allDone) {
-      items = BASE_CURRENT.map((x, idx) => Object.assign({}, x, {
-        status: allDone ? "done" : (idx === 3 ? "done" : "pending")
+      const pool = Array.isArray(opts.customItems) && opts.customItems.length ? opts.customItems : BASE_CURRENT;
+      items = pool.map((x, idx) => Object.assign({}, x, {
+        status: allDone ? "done" : (x.defaultDone ? "done" : (!opts.customItems && idx === 3 ? "done" : "pending"))
       }));
       render();
       notifyState();

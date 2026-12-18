@@ -39,11 +39,59 @@
     lockNoBailoutB: true    // 单向阀二：禁止从 A/C 向 B 补亏划转
   };
 
+  const DEFAULT_SYSTEM_PREFS = {
+    preCloseRemindDays: 2,     // 月底倒数第 N 个交易日提醒停泊债变现
+    quarterWindowRemind: true, // 季末结算窗自动提醒账本 B 分流
+    yearWindowRemind: true,    // 年末结算窗自动提醒账本 A/B 分流
+    staleAlertHours: 24,       // 行情同步超 N 小时标记数据过期
+    /* 策略 A 核心参数（真实配置骨架 · 公开仓库采用通用脱敏口径与占位默认值） */
+    entryThresholdPct: 15,     // 入场判定阈值（%）
+    releaseDivisor: 8,         // 现金池释放分母（释放比例 = 入选组数 / 分母）
+    releaseMinYuan: 5000,      // 单期释放金额下限（元，不超过可用现金池）
+    riskLinePct: 10,           // 单标风控 / 破位线（%）
+    cooldownMonths: 1,         // 触发风控后冷却期（月）
+    parkingBonds: ["低波债券 A", "国债指数 B", "货币增强 C"],
+    /* 策略 A 高级统计参数（默认折叠 · 年度复盘低频调整） */
+    statWinShortDays: 15,      // 短期统计窗口（交易日）
+    statWinWeightDays: 45,     // 权重统计窗口（交易日）
+    scaleFloorPct: 40,         // 仓位缩放下限（%，上限恒为 100% 不加杠杆）
+    minSampleMonths: 6,        // 最小统计样本期（月）
+    baseMetricPresetPct: 12,   // 基准参考预置值（% 年化，留空则样本不足时取 1）
+    evalSampleCount: 8,        // 状态评估样本数（个）
+    evalFloor: 0.0             // 状态系数下限（倍，0 表示不设下限）
+  };
+
   const CURRENT_CYCLE_START = "2026-11-30";
 
   function createInitialState() {
     return {
       fundingPolicy: Object.assign({}, DEFAULT_FUNDING_POLICY),
+      systemPrefs: Object.assign({}, DEFAULT_SYSTEM_PREFS, { parkingBonds: DEFAULT_SYSTEM_PREFS.parkingBonds.slice() }),
+      ruleVersionMinor: 0,
+      ruleRevisions: [
+        {
+          id: "REV-400",
+          version: "v4.0",
+          date: "2026-01-05",
+          domain: "三账本资金规则",
+          summary: "确立 60/25/15 外部注入切分、B 占进攻盘 30% 上限与双单向阀铁律",
+          reason: "2026 年度投资框架定稿，启用三账本物理隔离与净值高水位分流机制",
+          changes: ["外部注入切分 60% / 25% / 15%", "账本 B 占进攻盘上限 30%", "双单向阀启用（只进不出 / 禁补亏）"]
+        },
+        {
+          id: "REV-320",
+          version: "v3.2",
+          date: "2025-07-02",
+          domain: "策略 A · 标的与口径",
+          summary: "锁定 25 只 ETF 各自单一基准口径（指数或复权），取消页面内随意切换",
+          reason: "半年复盘确认同一标的混用双口径会导致波段顶底漂移，改为设置页统一固化",
+          changes: ["固化 25 只标的各自单一基准口径", "默认停泊债清单纳入 3 只低波品种"]
+        }
+      ],
+      openingCalibration: {
+        calibratedAt: "2026-09-01",
+        note: "初始三账本冷启动开账基线（脱敏演示数据）"
+      },
       settlementWindow: "normal", // normal（日常非结算） | quarter_end（季末窗） | year_end（年末窗）
       settledBatches: { a_year: null, b_quarter: null, b_shave: null },
       cashByStrategy: {
@@ -407,7 +455,170 @@
       return Object.assign({}, state.fundingPolicy);
     }
 
-    function setFundingPolicy(patch) {
+    function recordRuleRevision(entry) {
+      const e = entry || {};
+      state.ruleVersionMinor = (state.ruleVersionMinor || 0) + 1;
+      const version = "v4." + state.ruleVersionMinor;
+      const item = {
+        id: nextId("REV"),
+        version,
+        date: e.date || "2026-12-10",
+        domain: e.domain || "系统配置",
+        summary: e.summary || "更新系统参数",
+        reason: String(e.reason || "").trim() || "常规参数调整",
+        changes: Array.isArray(e.changes) ? e.changes.slice() : []
+      };
+      state.ruleRevisions.unshift(item);
+      return item;
+    }
+
+    function getRuleRevisions() {
+      return state.ruleRevisions.map((r) => Object.assign({}, r, { changes: (r.changes || []).slice() }));
+    }
+
+    function getSystemPrefs() {
+      return Object.assign({}, state.systemPrefs, {
+        parkingBonds: (state.systemPrefs.parkingBonds || []).slice()
+      });
+    }
+
+    function setSystemPrefs(patch, meta) {
+      const prev = getSystemPrefs();
+      const next = Object.assign({}, prev, patch || {});
+      next.preCloseRemindDays = Math.max(1, Math.min(5, Math.round(Number(next.preCloseRemindDays) || 2)));
+      next.quarterWindowRemind = Boolean(next.quarterWindowRemind);
+      next.yearWindowRemind = Boolean(next.yearWindowRemind);
+      next.staleAlertHours = Math.max(1, Math.min(168, Math.round(Number(next.staleAlertHours) || 24)));
+
+      next.entryThresholdPct = Math.max(5, Math.min(40, Math.round(Number(next.entryThresholdPct) || 15)));
+      next.releaseDivisor = Math.max(1, Math.min(30, Math.round(Number(next.releaseDivisor) || 8)));
+      next.releaseMinYuan = Math.max(0, Math.round(Number(next.releaseMinYuan) || 0));
+      next.riskLinePct = Math.max(3, Math.min(35, Number(Number(next.riskLinePct || 10).toFixed(1))));
+      next.cooldownMonths = Math.max(0, Math.min(12, Math.round(Number(next.cooldownMonths) || 0)));
+
+      next.statWinShortDays = Math.max(5, Math.min(120, Math.round(Number(next.statWinShortDays) || 15)));
+      next.statWinWeightDays = Math.max(10, Math.min(250, Math.round(Number(next.statWinWeightDays) || 45)));
+      next.scaleFloorPct = Math.max(0, Math.min(100, Math.round(Number(next.scaleFloorPct) || 40)));
+      next.minSampleMonths = Math.max(1, Math.min(36, Math.round(Number(next.minSampleMonths) || 6)));
+      next.baseMetricPresetPct = (next.baseMetricPresetPct === "" || next.baseMetricPresetPct === null || next.baseMetricPresetPct === undefined)
+        ? ""
+        : Math.max(1, Math.min(60, Number(Number(next.baseMetricPresetPct).toFixed(1))));
+      next.evalSampleCount = Math.max(1, Math.min(50, Math.round(Number(next.evalSampleCount) || 8)));
+      next.evalFloor = Math.max(0, Math.min(1, Number(Number(next.evalFloor || 0).toFixed(2))));
+
+      if (Array.isArray(next.parkingBonds)) {
+        next.parkingBonds = next.parkingBonds.map((s) => String(s || "").trim()).filter(Boolean);
+        if (!next.parkingBonds.length) next.parkingBonds = DEFAULT_SYSTEM_PREFS.parkingBonds.slice();
+      }
+      state.systemPrefs = next;
+      if (meta && meta.recordRevision !== false) {
+        const changes = [];
+        if (prev.entryThresholdPct !== next.entryThresholdPct) changes.push("入场阈值 " + prev.entryThresholdPct + "% → " + next.entryThresholdPct + "%");
+        if (prev.releaseDivisor !== next.releaseDivisor) changes.push("释放分母 " + prev.releaseDivisor + " → " + next.releaseDivisor);
+        if (prev.releaseMinYuan !== next.releaseMinYuan) changes.push("释放下限 ¥" + fmtMoney(prev.releaseMinYuan) + " → ¥" + fmtMoney(next.releaseMinYuan));
+        if (prev.riskLinePct !== next.riskLinePct) changes.push("单标风控/破位线 " + prev.riskLinePct + "% → " + next.riskLinePct + "%");
+        if (prev.cooldownMonths !== next.cooldownMonths) changes.push("冷却期 " + prev.cooldownMonths + " → " + next.cooldownMonths + " 月");
+        if (prev.statWinShortDays !== next.statWinShortDays) changes.push("短期统计窗口 " + prev.statWinShortDays + " → " + next.statWinShortDays + " 日");
+        if (prev.statWinWeightDays !== next.statWinWeightDays) changes.push("权重统计窗口 " + prev.statWinWeightDays + " → " + next.statWinWeightDays + " 日");
+        if (prev.scaleFloorPct !== next.scaleFloorPct) changes.push("缩放下限 " + prev.scaleFloorPct + "% → " + next.scaleFloorPct + "%");
+        if (prev.minSampleMonths !== next.minSampleMonths) changes.push("最小样本期 " + prev.minSampleMonths + " → " + next.minSampleMonths + " 月");
+        if (String(prev.baseMetricPresetPct) !== String(next.baseMetricPresetPct)) {
+          changes.push("基准预置值 " + (prev.baseMetricPresetPct === "" ? "留空" : prev.baseMetricPresetPct + "%") + " → " + (next.baseMetricPresetPct === "" ? "留空" : next.baseMetricPresetPct + "%"));
+        }
+        if (prev.evalSampleCount !== next.evalSampleCount) changes.push("评估样本数 " + prev.evalSampleCount + " → " + next.evalSampleCount);
+        if (prev.evalFloor !== next.evalFloor) changes.push("状态系数下限 " + prev.evalFloor.toFixed(2) + " → " + next.evalFloor.toFixed(2));
+        if (prev.preCloseRemindDays !== next.preCloseRemindDays) changes.push("备资提前提醒 倒数第 " + next.preCloseRemindDays + " 交易日");
+        if (prev.quarterWindowRemind !== next.quarterWindowRemind) changes.push("季末窗提醒 " + (next.quarterWindowRemind ? "开启" : "关闭"));
+        if (prev.yearWindowRemind !== next.yearWindowRemind) changes.push("年末窗提醒 " + (next.yearWindowRemind ? "开启" : "关闭"));
+        if (prev.staleAlertHours !== next.staleAlertHours) changes.push("行情过期阈值 " + next.staleAlertHours + "h");
+        if (prev.parkingBonds.join(",") !== next.parkingBonds.join(",")) changes.push("停泊债清单更新为 " + next.parkingBonds.length + " 只");
+        if (changes.length) {
+          recordRuleRevision({
+            domain: (meta && meta.domain) || "策略与提醒偏好",
+            summary: (meta && meta.summary) || ("更新 " + changes.length + " 项配置参数"),
+            reason: (meta && meta.reason) || "参数微调",
+            changes
+          });
+        }
+      }
+      emit();
+      return getSystemPrefs();
+    }
+
+    function getOpeningCalibration() {
+      return {
+        calibratedAt: state.openingCalibration.calibratedAt,
+        note: state.openingCalibration.note,
+        cashByStrategy: Object.assign({}, state.cashByStrategy),
+        hwmByStrategy: Object.assign({}, state.hwmByStrategy),
+        lotCount: state.lots.filter((l) => l.shares > 0).length
+      };
+    }
+
+    function applyOpeningCalibration(payload) {
+      const p = payload || {};
+      const changes = [];
+      ["rotation", "breakout", "dividend"].forEach((sid) => {
+        if (p.cashByStrategy && p.cashByStrategy[sid] !== undefined) {
+          const nv = Math.max(0, Number(Number(p.cashByStrategy[sid]).toFixed(2)) || 0);
+          if (Math.abs((state.cashByStrategy[sid] || 0) - nv) > 0.005) {
+            changes.push(STRATEGY_SHORT[sid] + " 初始活期 ¥" + fmtMoney(state.cashByStrategy[sid]) + " → ¥" + fmtMoney(nv));
+            state.cashByStrategy[sid] = nv;
+          }
+        }
+        if (p.hwmByStrategy && p.hwmByStrategy[sid] !== undefined) {
+          const nh = Math.max(0, Number(Number(p.hwmByStrategy[sid]).toFixed(2)) || 0);
+          if (Math.abs((state.hwmByStrategy[sid] || 0) - nh) > 0.005) {
+            changes.push(STRATEGY_SHORT[sid] + " 初始高水位 ¥" + fmtMoney(state.hwmByStrategy[sid]) + " → ¥" + fmtMoney(nh));
+            state.hwmByStrategy[sid] = nh;
+          }
+        }
+      });
+      if (Array.isArray(p.openingLots) && p.openingLots.length > 0) {
+        p.openingLots.forEach((lot) => {
+          const shares = Math.max(0, Math.round(Number(lot.shares) || 0));
+          const buyPrice = Number(lot.buyPrice) || 0;
+          if (!shares || !buyPrice) return;
+          const curPrice = Number(lot.curPrice) || buyPrice;
+          const sid = lot.strategyId || "rotation";
+          const code = String(lot.code || "").trim() || "516310.SH";
+          const etfId = lot.etfId || code.replace(/\.(SH|SZ)$/i, "");
+          const name = String(lot.name || "").trim() || etfId;
+          const lotId = String(lot.lotId || "").trim() || ((lot.buyDate || "2026-12-01").slice(0, 7) + "-" + name + "-期初");
+          state.lots.push({
+            lotId,
+            strategyId: sid,
+            etfId,
+            name,
+            code,
+            track: lot.track || "期初导入",
+            buyDate: lot.buyDate || "2026-12-01",
+            shares,
+            buyPrice,
+            curPrice,
+            peakPrice: Math.max(buyPrice, curPrice),
+            riskLine: lot.isParking ? null : Number((Math.max(buyPrice, curPrice) * (1 - (state.systemPrefs.riskLinePct || 10) / 100)).toFixed(3)),
+            isParking: Boolean(lot.isParking),
+            openingBaseline: true
+          });
+          changes.push("导入期初批次「" + lotId + "」(" + shares + "股 @ " + buyPrice.toFixed(3) + ")");
+        });
+      }
+      if (!changes.length) return { ok: false, error: "未检测到期初基线变更" };
+      const reason = String(p.reason || "").trim() || "冷启动期初基线校准";
+      state.openingCalibration = { calibratedAt: "2026-12-10", note: reason };
+      const rev = recordRuleRevision({
+        domain: "账本期初校准",
+        summary: "完成冷启动期初现金 / HWM / 批次校准（" + changes.length + " 项）",
+        reason,
+        changes
+      });
+      emit();
+      return { ok: true, revision: rev, changes };
+    }
+
+    function setFundingPolicy(patch, meta) {
+      const prev = getFundingPolicy();
       const p = Object.assign({}, state.fundingPolicy, patch || {});
       const a = Math.max(0, Number(p.externalA) || 0);
       const b = Math.max(0, Number(p.externalB) || 0);
@@ -425,14 +636,39 @@
       p.lockCNoOutflow = Boolean(p.lockCNoOutflow);
       p.lockNoBailoutB = Boolean(p.lockNoBailoutB);
       state.fundingPolicy = p;
+
+      const changes = [];
+      const oldSplit = Math.round(prev.externalA * 100) + "/" + Math.round(prev.externalB * 100) + "/" + Math.round(prev.externalC * 100);
+      const newSplit = Math.round(p.externalA * 100) + "/" + Math.round(p.externalB * 100) + "/" + Math.round(p.externalC * 100);
+      if (oldSplit !== newSplit) changes.push("外部注入切分 " + oldSplit + " → " + newSplit);
+      if (Math.round(prev.bCapOfOffense * 100) !== Math.round(p.bCapOfOffense * 100)) {
+        changes.push("B 占进攻盘上限 " + Math.round(prev.bCapOfOffense * 100) + "% → " + Math.round(p.bCapOfOffense * 100) + "%");
+      }
+      if (Math.round(prev.bQuarterToC * 100) !== Math.round(p.bQuarterToC * 100) || Math.round(prev.bQuarterToA * 100) !== Math.round(p.bQuarterToA * 100)) {
+        changes.push("B 季末分流 " + Math.round(prev.bQuarterToC * 100) + "C/" + Math.round(prev.bQuarterToA * 100) + "A → " + Math.round(p.bQuarterToC * 100) + "C/" + Math.round(p.bQuarterToA * 100) + "A");
+      }
+      if (Math.round(prev.aYearToC * 100) !== Math.round(p.aYearToC * 100)) {
+        changes.push("A 年末分流 " + Math.round(prev.aYearToC * 100) + "%→C → " + Math.round(p.aYearToC * 100) + "%→C");
+      }
+      if (prev.lockCNoOutflow !== p.lockCNoOutflow) changes.push("单向阀一（C只进不出）" + (p.lockCNoOutflow ? "重新锁定" : "已解除"));
+      if (prev.lockNoBailoutB !== p.lockNoBailoutB) changes.push("单向阀二（禁向B补亏）" + (p.lockNoBailoutB ? "重新锁定" : "已解除"));
+
+      if (changes.length && (!meta || meta.recordRevision !== false)) {
+        recordRuleRevision({
+          domain: "三账本资金规则",
+          summary: "调整 " + changes.length + " 项资金规则（仅影响后续注入与分流）",
+          reason: (meta && meta.reason) || "资金规则调整",
+          changes
+        });
+      }
       emit();
       return getFundingPolicy();
     }
 
-    function resetFundingPolicy() {
-      state.fundingPolicy = Object.assign({}, DEFAULT_FUNDING_POLICY);
-      emit();
-      return getFundingPolicy();
+    function resetFundingPolicy(meta) {
+      return setFundingPolicy(DEFAULT_FUNDING_POLICY, {
+        reason: (meta && meta.reason) || "恢复默认三账本资金框架（60/25/15）"
+      });
     }
 
     function getBookAccountName(sid) {
@@ -1050,6 +1286,7 @@
       STRATEGIES,
       STRATEGY_SHORT,
       DEFAULT_FUNDING_POLICY,
+      DEFAULT_SYSTEM_PREFS,
       getStrategyMeta,
       subscribe(fn) {
         if (typeof fn === "function") listeners.push(fn);
@@ -1063,6 +1300,12 @@
       getFundingPolicy,
       setFundingPolicy,
       resetFundingPolicy,
+      getSystemPrefs,
+      setSystemPrefs,
+      getRuleRevisions,
+      recordRuleRevision,
+      getOpeningCalibration,
+      applyOpeningCalibration,
       getSettlementWindow,
       setSettlementWindow,
       getFundingOverview,

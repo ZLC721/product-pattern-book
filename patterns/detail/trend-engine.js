@@ -558,69 +558,168 @@
   }
 
   function createStore() {
+    const catalog = ETF_CATALOG.map((e) => Object.assign({}, e, { enabled: true }));
     const sourceMap = {};
-    ETF_CATALOG.forEach((e) => {
+    catalog.forEach((e) => {
       sourceMap[e.id] = e.defaultSource || "index";
     });
-    const computedCache = {};
+    let threshold = DEFAULT_THRESHOLD;
+    let computedCache = {};
+
+    function resolveStoreId(etfId) {
+      if (!etfId) return (catalog.find((e) => e.enabled) || catalog[0]).id;
+      const mapped = LEGACY_ID_MAP[etfId] || etfId;
+      return catalog.some((e) => e.id === mapped) ? mapped : (catalog.find((e) => e.enabled) || catalog[0]).id;
+    }
+
+    function getThreshold() {
+      return threshold;
+    }
+
+    function setThreshold(pct) {
+      const next = Math.max(0.05, Math.min(0.35, Number(pct) || DEFAULT_THRESHOLD));
+      threshold = Number(next.toFixed(3));
+      computedCache = {};
+      return threshold;
+    }
 
     function getSource(etfId) {
-      const id = resolveId(etfId);
+      const id = resolveStoreId(etfId);
       return sourceMap[id] || "index";
     }
 
     function setSource(etfId, nextSource) {
-      const id = resolveId(etfId);
+      const id = resolveStoreId(etfId);
       const s = nextSource === "nav" ? "nav" : "index";
       sourceMap[id] = s;
+      const target = catalog.find((e) => e.id === id);
+      if (target) target.defaultSource = s;
       delete computedCache[id + ":index"];
       delete computedCache[id + ":nav"];
       return compute(id);
     }
 
+    function getCatalog() {
+      return catalog.map((e) => Object.assign({}, e, { source: sourceMap[e.id] || e.defaultSource || "index" }));
+    }
+
+    function setEtfEnabled(etfId, enabled) {
+      const target = catalog.find((e) => e.id === resolveStoreId(etfId));
+      if (!target) return false;
+      target.enabled = Boolean(enabled);
+      return true;
+    }
+
+    function replaceEtf(etfId, patch) {
+      const idx = catalog.findIndex((e) => e.id === resolveStoreId(etfId));
+      if (idx === -1) return null;
+      const old = catalog[idx];
+      const p = patch || {};
+      const nextCode = String(p.code || old.code).trim().toUpperCase();
+      const nextId = nextCode.replace(/\.(SH|SZ)$/i, "") || old.id;
+      const nextSrc = p.defaultSource === "nav" ? "nav" : (p.defaultSource === "index" ? "index" : (sourceMap[old.id] || old.defaultSource || "index"));
+      const updated = Object.assign({}, old, {
+        id: nextId,
+        code: nextCode.includes(".") ? nextCode : (nextId + (nextId.startsWith("15") ? ".SZ" : ".SH")),
+        nameEx: String(p.nameEx || old.nameEx).trim() || old.nameEx,
+        trackId: TRACKS.some((t) => t.id === p.trackId) ? p.trackId : old.trackId,
+        indexName: String(p.indexName !== undefined ? p.indexName : old.indexName).trim() || old.indexName,
+        defaultSource: nextSrc,
+        enabled: p.enabled !== undefined ? Boolean(p.enabled) : old.enabled
+      });
+      catalog[idx] = updated;
+      delete sourceMap[old.id];
+      sourceMap[updated.id] = nextSrc;
+      computedCache = {};
+      return updated;
+    }
+
+    function addEtf(item) {
+      const p = item || {};
+      const rawCode = String(p.code || "").trim().toUpperCase();
+      const id = rawCode.replace(/\.(SH|SZ)$/i, "");
+      const nameEx = String(p.nameEx || "").trim();
+      if (!id || !nameEx) return { ok: false, error: "请填写 ETF 代码与简称" };
+      if (catalog.some((e) => e.id === id)) return { ok: false, error: "该 ETF 代码已在标的池中" };
+      const code = rawCode.includes(".") ? rawCode : (id + (id.startsWith("15") ? ".SZ" : ".SH"));
+      const trackId = TRACKS.some((t) => t.id === p.trackId) ? p.trackId : "broad";
+      const src = p.defaultSource === "nav" ? "nav" : "index";
+      let seed = 0;
+      for (let i = 0; i < id.length; i += 1) seed = (seed * 31 + id.charCodeAt(i)) % 997;
+      const newObj = {
+        id,
+        code,
+        nameEx,
+        nameAbs: "对象 #" + String(catalog.length + 1).padStart(2, "0") + " · 新增标的",
+        trackId,
+        indexName: String(p.indexName || "").trim() || (nameEx + "跟踪指数"),
+        indexBase: 3200 + (seed % 1800),
+        navBase: Number((0.85 + (seed % 90) / 100).toFixed(3)),
+        defaultSource: src,
+        navStartIdx: 0,
+        noise: 0.016,
+        seed: seed || 317,
+        anchors: [1.00, 0.82, 1.04, 0.78, 0.98, 0.85, 1.16, 0.92, 1.22, 0.96, 1.14],
+        enabled: true
+      };
+      catalog.push(newObj);
+      sourceMap[id] = src;
+      return { ok: true, item: newObj };
+    }
+
     function compute(etfId) {
-      const id = resolveId(etfId);
-      const etf = ETF_CATALOG.find((e) => e.id === id) || ETF_CATALOG[0];
+      const id = resolveStoreId(etfId);
+      const etf = catalog.find((e) => e.id === id) || catalog[0];
       const src = getSource(etf.id);
-      const key = etf.id + ":" + src;
+      const key = etf.id + ":" + src + ":" + threshold;
       if (!computedCache[key]) {
-        computedCache[key] = computeZigZagDemo(etf, src, DEFAULT_THRESHOLD);
+        computedCache[key] = computeZigZagDemo(etf, src, threshold);
       }
       return computedCache[key];
     }
 
-    function getAllSummaries() {
-      return ETF_CATALOG.map((etf, idx) => {
-        const res = compute(etf.id);
-        return {
-          index: idx,
-          id: etf.id,
-          code: etf.code,
-          nameEx: etf.nameEx,
-          nameAbs: etf.nameAbs,
-          trackId: etf.trackId,
-          trackEx: res.track.nameEx,
-          trackAbs: res.track.nameAbs,
-          isRealData: res.isRealData,
-          source: res.source,
-          state: res.current.state,
-          inUpSwing: res.current.inUpSwing,
-          pctFromLow: res.current.pctFromLow,
-          pctFromExt: res.current.pctFromExt,
-          remainToTriggerPct: res.current.remainToTriggerPct,
-          isNearReversal: res.current.isNearReversal
-        };
-      });
+    function getAllSummaries(opts) {
+      const includeDisabled = Boolean(opts && opts.includeDisabled);
+      return catalog
+        .filter((e) => includeDisabled || e.enabled !== false)
+        .map((etf, idx) => {
+          const res = compute(etf.id);
+          return {
+            index: idx,
+            id: etf.id,
+            code: etf.code,
+            nameEx: etf.nameEx,
+            nameAbs: etf.nameAbs,
+            trackId: etf.trackId,
+            trackEx: res.track.nameEx,
+            trackAbs: res.track.nameAbs,
+            isRealData: res.isRealData,
+            source: res.source,
+            enabled: etf.enabled !== false,
+            state: res.current.state,
+            inUpSwing: res.current.inUpSwing,
+            pctFromLow: res.current.pctFromLow,
+            pctFromExt: res.current.pctFromExt,
+            remainToTriggerPct: res.current.remainToTriggerPct,
+            isNearReversal: res.current.isNearReversal
+          };
+        });
     }
 
     return {
       TRACKS,
-      CATALOG: ETF_CATALOG,
+      CATALOG: catalog,
       DATA_AS_OF,
       DEFAULT_THRESHOLD,
-      resolveId,
+      resolveId: resolveStoreId,
+      getThreshold,
+      setThreshold,
       getSource,
       setSource,
+      getCatalog,
+      setEtfEnabled,
+      replaceEtf,
+      addEtf,
       compute,
       getAllSummaries
     };

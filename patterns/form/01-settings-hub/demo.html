@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>06 系统设置（录入与配置）· 组件独立演示</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    body { margin: 0; padding: 24px; background: var(--bg); font-family: var(--font-sans); color: var(--text-primary); }
+    .demo-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .demo-stage { height: 628px; }
+    .demo-echo { font-size: 12px; color: var(--text-muted); padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  </style>
+</head>
+<body>
+  <div class="demo-wrap">
+    <div class="demo-bar">
+      <div>
+        <strong style="font-size:15px;">06 录入与配置 · 系统设置中枢（Settings Hub）</strong>
+        <span style="font-size:12px;color:var(--text-muted);margin-left:8px;">左目录 + 右分段配置 · 脏状态吸底留痕 · 双单向阀二次确认 · 25 只 ETF 固定口径维护</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="fm-st-btn" id="btn-back-sim">模拟带返航跳转</button>
+        <button type="button" class="fm-st-btn" id="btn-empty">切换空态</button>
+      </div>
+    </div>
+    <div id="stage" class="demo-stage"></div>
+    <div id="echo" class="demo-echo">试着修改三账本比例、尝试解除单向阀、新增/替换一只 ETF 或导入期初持仓，然后去「提醒与版本日志」看自动留痕。</div>
+  </div>
+  <script src="../../list/portfolio-store.js"></script>
+  <script src="../../detail/real-etf-data.js"></script>
+  <script src="../../detail/trend-engine.js"></script>
+  <script src="./module.js"></script>
+  <script>
+    const pStore = window.PPBModules.portfolioStore.createStore();
+    const tStore = window.PPBModules.detailTrendEngine.createStore();
+    const echo = document.getElementById("echo");
+    let hasBack = false;
+    let isEmpty = false;
+    const hub = window.PPBModules.settingsHub.mount(document.getElementById("stage"), {
+      portfolioStore: pStore,
+      trendStore: tStore,
+      fixedHeight: true,
+      onBack() {
+        hasBack = false;
+        hub.setBackContext(null);
+        echo.textContent = "已触发返航回调 ← 返回来源页";
+      },
+      onSaved(info) {
+        echo.textContent = "已保存并留痕：" + JSON.stringify(info);
+      }
+    });
+    document.getElementById("btn-back-sim").addEventListener("click", () => {
+      hasBack = !hasBack;
+      hub.setBackContext(hasBack ? { labelExample: "← 返回资金台账", hint: "调整三账本比例后，资金台账顶部规则与切分预览将实时同步" } : null);
+    });
+    document.getElementById("btn-empty").addEventListener("click", () => {
+      isEmpty = !isEmpty;
+      hub.setMode(isEmpty ? "empty" : "normal");
+    });
+  </script>
+</body>
+</html>

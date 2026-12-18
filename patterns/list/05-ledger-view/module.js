@@ -31,6 +31,7 @@
     let entryOpen = false; // 用于「提现/划转」或「补录成交/分红」
     let entryError = "";
     let confirmReverseId = null;
+    let backContext = opts.backContext || null;
     let fixedHeight = Boolean(opts.fixedHeight);
     let viewMode = opts.viewMode || "example";
     let mode = opts.mode || "normal";
@@ -597,10 +598,33 @@
           "</span>"
         : "";
 
+      const backDone = Boolean(backContext && backContext.done);
+      const contextBarHtml = backContext
+        ? '<div class="pf-lg-context-bar">' +
+            '<div class="pf-lg-context-left">' +
+              '<button type="button" class="pf-lg-back' + (backDone ? " pf-lg-back--done" : "") + '" data-role="back-btn">' +
+                escapeHtml(isAbs ? (backContext.labelAbstract || "← 返回工作台") : (backContext.labelExample || "← 返回工作台")) +
+              "</button>" +
+              (backContext.guideText
+                ? (backDone
+                    ? '<span class="pf-lg-guide pf-lg-guide--done" title="' + escapeHtml(backContext.doneText || "已完成并核销待办") + '">✓ ' + escapeHtml(backContext.doneText || "已核销待办") + "</span>"
+                    : '<span class="pf-lg-guide" title="' + escapeHtml(backContext.guideText) + '（悬停可暂停滚动）">' +
+                        '<span class="pf-lg-guide__tag">指引</span>' +
+                        '<span class="pf-lg-guide__view"><span class="pf-lg-guide__rail"><span>' + escapeHtml(backContext.guideText) + '</span><span aria-hidden="true">' + escapeHtml(backContext.guideText) + "</span></span></span>" +
+                      "</span>")
+                : "") +
+            "</div>" +
+            '<span class="pf-lg-context-tag' + (backDone ? " pf-lg-context-tag--done" : "") + '">' +
+              (backDone ? "✓ 待办已核销 · 点击左侧返航" : "来自工作台待办") +
+            "</span>" +
+          "</div>"
+        : "";
+
       container.innerHTML =
         '<div class="pf-lg' + (fixedHeight ? " pf-lg--fixed" : "") + '" data-stale="' + (isStale ? "true" : "false") + '">' +
           '<div class="pf-lg-card">' +
-            /* 唯一顶栏：三页签 + 摘要 + 演示窗口切换 + 06设置外链（无无效放大按钮） */
+            contextBarHtml +
+            /* 唯一顶栏：三页签 + 摘要 + 演示窗口切换 + 06设置外链（单行定高，不换行变形） */
             '<div class="pf-lg-head">' +
               '<div class="pf-lg-tabs" role="tablist">' +
                 '<button type="button" class="pf-lg-tab" data-ltab="transfers" aria-selected="' + (activeTab === "transfers") + '">' +
@@ -613,7 +637,11 @@
                 headRightStats +
                 winSwitchHtml +
                 (activeTab === "transfers"
-                  ? '<button type="button" class="pf-lg-rule-link" data-role="jump-settings" title="切分比例、B上限与双单向阀规则统一在「06 系统设置」维护（年度复盘窗口修改）">规则 60/25/15 · 设置 ↗</button>'
+                  ? '<button type="button" class="pf-lg-rule-link" data-role="jump-settings" title="切分比例、B上限与双单向阀规则统一在「06 系统设置」维护（仅影响后续注入与分流）">规则 ' +
+                      Math.round(((ov && ov.policy.externalA) || 0.6) * 100) + "/" +
+                      Math.round(((ov && ov.policy.externalB) || 0.25) * 100) + "/" +
+                      Math.round(((ov && ov.policy.externalC) || 0.15) * 100) +
+                      " · 设置 ↗</button>"
                   : "") +
               "</div>" +
             "</div>" +
@@ -669,6 +697,9 @@
       container.querySelectorAll("[data-tf]").forEach((b) => {
         b.addEventListener("click", () => { typeFilter = b.getAttribute("data-tf"); render(false); });
       });
+
+      const backBtn = container.querySelector('[data-role="back-btn"]');
+      if (backBtn) backBtn.addEventListener("click", () => { if (opts.onBack) opts.onBack(); });
 
       const jumpSet = container.querySelector('[data-role="jump-settings"]');
       if (jumpSet) jumpSet.addEventListener("click", () => { if (opts.onJumpSettings) opts.onJumpSettings(); });
@@ -870,6 +901,10 @@
       setQuery(q) {
         query = String(q || "");
         render(false);
+      },
+      setBackContext(ctx) {
+        backContext = ctx || null;
+        render(true);
       },
       refresh() {
         render(true);

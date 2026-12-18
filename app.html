@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="./patterns/decision/01-budget-bar/module.css" />
   <link rel="stylesheet" href="./patterns/decision/02-stop-strip/module.css" />
   <link rel="stylesheet" href="./patterns/decision/03-allocation-sheet/module.css" />
+  <link rel="stylesheet" href="./patterns/form/01-settings-hub/module.css" />
   <link rel="stylesheet" href="./patterns/workbench/06-ai-copilot/module.css" />
   <style>
     .page {
@@ -1069,27 +1070,28 @@
       <div class="crumb">
         <a href="./index.html">product-pattern-book</a>
         <span>/</span>
-        <strong>全站三层驾驶舱总装（01 工作台 × 02 分析洞察 × 03 集合列表 × 04 对象详情 × 06 全局 AI Agent）</strong>
+        <strong>全站三层驾驶舱总装（00 壳层 × 01～06 全范式闭环 × 全局 AI Agent）</strong>
       </div>
       <div class="toolbar__group">
         <a class="btn" href="./index.html">返回展厅首页</a>
-        <a class="btn" href="./patterns/navigation/01-sidebar-nav/demo.html">00 壳层与导航</a>
-        <a class="btn" href="./patterns/workbench/demo.html">01 工作台专项页</a>
-        <a class="btn" href="./patterns/analytics/demo.html">02 分析洞察专项页</a>
-        <a class="btn" href="./patterns/list/demo.html">03 集合列表专项页</a>
-        <a class="btn" href="./patterns/detail/demo.html">04 对象详情专项页</a>
-        <a class="btn" href="./patterns/decision/demo.html">05 决策工作专项页</a>
+        <a class="btn" href="./patterns/navigation/01-sidebar-nav/demo.html">00 导航</a>
+        <a class="btn" href="./patterns/workbench/demo.html">01 工作台</a>
+        <a class="btn" href="./patterns/analytics/demo.html">02 分析洞察</a>
+        <a class="btn" href="./patterns/list/demo.html">03 集合列表</a>
+        <a class="btn" href="./patterns/detail/demo.html">04 对象详情</a>
+        <a class="btn" href="./patterns/decision/demo.html">05 决策工作</a>
+        <a class="btn" href="./patterns/form/01-settings-hub/demo.html">06 系统设置</a>
       </div>
     </header>
 
     <section class="intro">
-      <h1>个人决策驾驶舱 · 全站统一总装（切页零刷新 · 24 块单一事实源积木合体）</h1>
+      <h1>个人决策驾驶舱 · 全站统一总装（00～06 六类范式全闭环 · 4 套主题一键换肤）</h1>
       <p>
-        顶层投资准则、中层独立「个人投资系统」窗口（左栏 + 顶栏 + 六类业务页面）与底层全局实时纪要 &amp; AI Agent <strong>全局只挂载一次</strong>。在左侧导航或工作台入口间无缝切换 <strong>01 工作台</strong>、<strong>02 分析洞察</strong>、<strong>03 当前持仓 / 资金台账</strong>、<strong>04 趋势划分</strong> 与 <strong>05 月度决策</strong>，资金台账统一负责跨账本分水，05 专注账本内可用资金执行并双向闭环。
+        顶层投资准则、中层独立业务系统窗口（左栏 + 顶栏 + 01～06 六类完整页面）与底层全局实时纪要 &amp; AI Agent <strong>全局只挂载一次</strong>。所有组件共享统一 6 级字阶与语义 Token，支持零改代码一键切换 <strong>灰阶白模 / 冷静石板蓝 / 温润纸感 / 深邃暗夜</strong> 四套主题。
       </p>
     </section>
 
-    <section class="toolbar" aria-label="全站视角、场景与全屏控制栏">
+    <section class="toolbar" aria-label="全站视角、场景、配色与全屏控制栏">
       <div class="toolbar__group" role="group" aria-label="展示视角">
         <span class="toolbar__label">展示视角</span>
         <button type="button" class="btn" data-view="example" aria-pressed="true">业务示例数据</button>
@@ -1098,15 +1100,23 @@
 
       <div class="toolbar__group" role="group" aria-label="全局业务场景">
         <span class="toolbar__label">全局场景</span>
-        <button type="button" class="btn" data-scene="warn" aria-pressed="true">行动态（策略 B 预警）</button>
-        <button type="button" class="btn" data-scene="calm" aria-pressed="false">静默态（常态稳健）</button>
-        <button type="button" class="btn" data-scene="empty" aria-pressed="false">冷启动 / 无数据</button>
+        <button type="button" class="btn" data-scene="warn" aria-pressed="true">行动态</button>
+        <button type="button" class="btn" data-scene="calm" aria-pressed="false">静默态</button>
+        <button type="button" class="btn" data-scene="empty" aria-pressed="false">冷启动</button>
+      </div>
+
+      <div class="toolbar__group" role="group" aria-label="视觉配色主题">
+        <span class="toolbar__label">配色主题</span>
+        <button type="button" class="btn" data-theme-btn="wireframe" aria-pressed="true">白模</button>
+        <button type="button" class="btn" data-theme-btn="slate" aria-pressed="false">石板蓝</button>
+        <button type="button" class="btn" data-theme-btn="paper" aria-pressed="false">纸感</button>
+        <button type="button" class="btn" data-theme-btn="dark" aria-pressed="false">暗夜</button>
       </div>
 
       <div class="toolbar__group" role="group" aria-label="预览模式">
-        <span class="toolbar__label">预览模式</span>
-        <button type="button" class="btn" data-shell="framed" aria-pressed="true">展厅模式（1400px）</button>
-        <button type="button" class="btn btn--primary" data-shell="live" aria-pressed="false">模拟正式上线（全屏 1440px）</button>
+        <span class="toolbar__label">预览</span>
+        <button type="button" class="btn" data-shell="framed" aria-pressed="true">展厅</button>
+        <button type="button" class="btn btn--primary" data-shell="live" aria-pressed="false">全屏</button>
       </div>
     </section>
 
@@ -1224,6 +1234,11 @@
                 <div id="dc-slot-stop"></div>
               </section>
 
+              <!-- 页面 06：真实系统设置（录入与配置 · 三账本规则 / 策略 A 标的与口径 / 期初校准 / 版本审计） -->
+              <section id="page-form" class="pf-view" aria-label="06 录入与配置 · 系统设置" hidden>
+                <div id="fm-slot-settings" style="height:100%;"></div>
+              </section>
+
               <!-- 专题页 / 待建二级页统一回流视图（等高 628px） -->
               <section id="page-spoke" class="spoke-view" aria-label="业务专题页" hidden>
                 <div id="spoke-bar" class="spoke-bar">
@@ -1295,7 +1310,7 @@
           <tr><td>03 集合列表（通用观察池范式）</td><td><strong>已接入（⌘K 可达）</strong></td><td><code>01 视图筛选栏</code> / <code>02 多视图舞台</code> / <code>03 快速预览抽屉</code></td><td>表格/看板/卡片/时间轴 4 视图 + 宽表首列冻结；两步搜选入池；软移出 5 秒撤销；抽屉直钻 04 并返回保活</td></tr>
           <tr><td>04 对象详情（策略 A · 趋势划分）</td><td><strong>已接入（全功能）</strong></td><td><code>trend-engine</code> + <code>00 对象池</code> / <code>01 单行顶栏</code> / <code>02 趋势主图</code> / <code>04 内滚明细</code></td><td>固定 628px Master-Detail（不自动缩导航、工作台内放大）；单标固定单一标准口径；全量二维避让顶底数字；波段点击零回弹联动</td></tr>
           <tr><td>05 决策工作（策略 A · 月度决策）</td><td><strong>已接入（全功能）</strong></td><td><code>decision-engine</code> + <code>01 预算带</code> / <code>02 预警带</code> / <code>03 配额执行单</code></td><td>资金预算核算 + 弹性收折风控带 + 10 列配额执行单；手填新增资金/成交价毫秒重算；点标的直跳 04 看图并原路保活返回；回写消解微标</td></tr>
-          <tr><td>06 系统设置（参数与执行手册）</td><td>轻占位联调中</td><td>统一等高专题回流视图</td><td>后续承接策略级固定口径与阈值版本管理</td></tr>
+          <tr><td>06 系统设置（录入与配置）</td><td><strong>已接入（全站 6 类范式闭环）</strong></td><td><code>01-settings-hub</code>（左目录 + 右分段配置 + 吸底版本审计）</td><td>改三账本比例实时联动资金台账；维护 25 只 ETF 固定口径/增删替换实时驱动趋势图；冷启动期初校准直写持仓与台账</td></tr>
         </tbody>
       </table>
     </section>
@@ -1376,6 +1391,7 @@
   <script src="./patterns/decision/01-budget-bar/module.js"></script>
   <script src="./patterns/decision/02-stop-strip/module.js"></script>
   <script src="./patterns/decision/03-allocation-sheet/module.js"></script>
+  <script src="./patterns/form/01-settings-hub/module.js"></script>
   <script src="./patterns/workbench/06-ai-copilot/module.js"></script>
 
   <script>
@@ -1393,6 +1409,7 @@
       const pageLedger = document.getElementById("page-ledger");
       const pageDetail = document.getElementById("page-detail");
       const pageDecision = document.getElementById("page-decision");
+      const pageForm = document.getElementById("page-form");
       const pageSpoke = document.getElementById("page-spoke");
 
       const trigNode = document.getElementById("wb-node-trigger");
@@ -1434,11 +1451,14 @@
       let ps = null, co = null, tt = null, rt = null, qa = null;
       let anSb = null, anSpine = null;
       let pfStore = null, pfHoldings = null, pfLedger = null;
+      let lgBackContext = null;
       let dtStore = null, dtRail = null, dtHdr = null, dtChart = null, dtTabs = null;
       let dtCurrentId = "516310"; // 默认展示实盘日频样本：银行 (516310.SH)
       let dtBackContext = null;
       let dcStore = null, dcBudget = null, dcStop = null, dcSheet = null;
       let dcBackContext = null;
+      let fmSettings = null;
+      let fmBackContext = null;
 
       /* ========== 顶层投资准则 ========== */
       const MOTTO_POOL = [
@@ -1657,6 +1677,9 @@
         } else if (currentRoute === "decision") {
           headerTitle.textContent = isAbs ? "05 决策工作（批量配额执行单）" : "策略 A · 月度决策";
           ai.setActivePage({ key: "rot-decision", label: headerTitle.textContent, route: "/strategy-a/decision" });
+        } else if (currentRoute === "form") {
+          headerTitle.textContent = isAbs ? "06 录入与配置" : "系统设置";
+          ai.setActivePage({ key: "form", label: headerTitle.textContent, route: "/settings" });
         } else if (currentRoute === "spoke" && spokeContext) {
           document.getElementById("spoke-back-btn").textContent = "← " + getReturnLabel(spokeContext.returnRoute);
         }
@@ -1670,6 +1693,7 @@
         pageLedger.hidden = true;
         pageDetail.hidden = true;
         pageDecision.hidden = true;
+        pageForm.hidden = true;
         pageSpoke.hidden = true;
         if (dtHdr) dtHdr.closePicker();
         if (lsQd) lsQd.close();
@@ -1770,7 +1794,9 @@
         pageLedger.hidden = false;
         setNavActive("ledger");
 
+        lgBackContext = (opts && opts.backContext) ? opts.backContext : null;
         if (pfLedger) {
+          if (pfLedger.setBackContext) pfLedger.setBackContext(lgBackContext);
           if (opts && opts.openDividendEntry && pfLedger.openDividendEntry) {
             pfLedger.openDividendEntry(opts.scope || "rotation");
           } else if (opts && opts.openEntry && pfLedger.openFundingEntry) {
@@ -1852,6 +1878,7 @@
 
         if (opts && opts.scenario && dcStore) {
           dcStore.loadScenario(opts.scenario);
+          if (typeof pullStrategyACashFromLedger === "function") pullStrategyACashFromLedger();
         }
         dcBackContext = (opts && opts.backContext) ? opts.backContext : null;
 
@@ -1861,10 +1888,37 @@
 
         if (dcBudget) dcBudget.setBackContext(dcBackContext);
         syncDecisionAll(false);
+        if (opts && opts.openBond && dcBudget && dcBudget.openBondPopover) {
+          dcBudget.openBondPopover();
+        }
 
         if (!opts || !opts.silentLog) {
           const d = dcStore.compute();
           ai.logEvent("已切至「" + title + "」· 本期入场 " + d.signalCount + " 只（实付 ¥" + d.totalPaid.toLocaleString("zh-CN") + "），可直接回填实盘成交价。");
+        }
+      }
+
+      function showSettings(opts) {
+        spokeContext = null;
+        currentRoute = "form";
+        lastPrimaryRoute = "form";
+        hideAllPages();
+        pageForm.hidden = false;
+        setNavActive("form");
+
+        fmBackContext = (opts && opts.backContext) ? opts.backContext : null;
+        if (fmSettings) {
+          fmSettings.setBackContext(fmBackContext);
+          if (opts && opts.section) fmSettings.setSection(opts.section);
+          else fmSettings.refresh();
+        }
+
+        const title = currentView === "abstract" ? "06 录入与配置" : "系统设置";
+        headerTitle.textContent = title;
+        ai.setActivePage({ key: "form", label: title, route: "/settings" });
+
+        if (!opts || !opts.silentLog) {
+          ai.logEvent("已切至「" + title + "」——统一维护三账本资金规则、策略 A 标的与固定口径、冷启动期初校准及不可变版本日志。");
         }
       }
 
@@ -2091,13 +2145,192 @@
         }
       });
 
+      const WB_STRATEGY_A_TRIGGERS = [
+        {
+          id: "trig-rot-stop",
+          typeLabel: "防线守卫",
+          pillClass: "tt-pill--p0",
+          icon: "!",
+          title: "策略 A · 批次「2026-10-家电」跌破移动风控线",
+          time: "12-01 收盘",
+          current: "1.372",
+          currentDanger: true,
+          rule: "/ 预警线 1.388",
+          gap: "· 破线 −1.2%",
+          quoteTag: "风控规则",
+          quote: "单一持仓批次跌破移动风控线须及时核对清仓，严禁情绪化死扛转长投。",
+          sopSteps: "① 进月度决策底部清仓坞 → ② 核对卖出价与手续费 → ③ 点「确认卖出」自动核销",
+          historyStat: "历史风控清仓 5 次 · 全部按规执行 · 规避后续均值回撤 −7.4%",
+          historyRecords: [
+            { date: "2026-11-12", choice: "按规清仓 2026-09-日经", outcome: "锁住回撤并释放净现金 ¥5,659 滚入现金池。" },
+            { date: "2026-06-18", choice: "按规清仓 2026-04-资源", outcome: "避开随后 15 日续跌 −9.2%。" }
+          ],
+          mode: "jump",
+          primaryAction: "去 05 清仓并记录 ↗",
+          targetPage: "策略 A · 月度决策（底部清仓坞）",
+          targetSub: "直达月度决策页底部清仓处置坞，确认卖出后自动核销本待办",
+          spokeActions: ["确认风控清仓"]
+        },
+        {
+          id: "trig-rot-gap",
+          typeLabel: "窗口捕捉",
+          pillClass: "tt-pill--p1",
+          icon: "◆",
+          title: "策略 A · T-2 活期备资：需提前变现停泊债券",
+          time: "月末倒数第 2 日",
+          current: "活期缺口",
+          currentDanger: false,
+          rule: "/ 需提前 1 日变现",
+          gap: "· 停泊债 ¥3,000",
+          quoteTag: "备资纪律",
+          quote: "在月末倒数第 2 个交易日核对活期现金缺口并赎回停泊债，确保下月首个交易日开盘资金就位。",
+          sopSteps: "① 进月度决策顶部预算带 → ② 点「调配 / 记赎回」变现停泊债 → ③ 确认记账自动核销",
+          historyStat: "近 6 月备资核对 6 次 · 零开盘缺钱漏单",
+          historyRecords: [
+            { date: "2026-10-30", choice: "提前变现低波债券 A ¥2,000", outcome: "11 月 2 日开盘足额完成全部配额买入。" }
+          ],
+          mode: "jump",
+          primaryAction: "去 05 调配赎回 ↗",
+          targetPage: "策略 A · 月度决策（现金池调配）",
+          targetSub: "直达月度决策页并自动展开现金池调配浮框",
+          spokeActions: ["变现停泊债补足活期"]
+        },
+        {
+          id: "trig-rot-review",
+          typeLabel: "契约重审",
+          pillClass: "tt-pill--review",
+          icon: "◷",
+          title: "策略 A · 观察标的「消费 / 科技」冷静期到期复核",
+          time: "12-01 到期",
+          current: "冷静期满",
+          currentDanger: false,
+          rule: "/ 满 1 个周期",
+          gap: "· 恢复可入选",
+          quoteTag: "冷静期规则",
+          quote: "触发风控退出的标的经 1 个冷静周期后，重新对照趋势阶段与波段位置确认是否恢复跟踪。",
+          sopSteps: "① 进趋势划分查看该标的当前波段 → ② 核对是否重回上行阶段 → ③ 返回工作台确认维持或处理",
+          historyStat: "历史到期复核 4 次 · 均按趋势规则重新纳入",
+          historyRecords: [
+            { date: "2026-09-01", choice: "复核波段位置后恢复跟踪", outcome: "下一周期顺利按规则捕捉上行段。" }
+          ],
+          mode: "jump",
+          primaryAction: "去 04 看趋势图 ↗",
+          secondaryInlineAction: "确认恢复跟踪",
+          targetPage: "策略 A · 趋势划分",
+          targetSub: "直达趋势划分核对波段状态",
+          spokeActions: ["核对趋势后恢复跟踪"]
+        }
+      ];
+
+      const WB_STRATEGY_A_ROUTINES = [
+        {
+          id: "rt-rot-monthly",
+          archetype: "周期执行",
+          abstractArchetype: "原型 1 · 周期执行型",
+          cadence: "每月 1 日",
+          abstractCadence: "月周期窗口",
+          title: "策略 A · 本月配置决策与买入回填",
+          abstractTitle: "周期批量配额执行任务",
+          desc: "核对本期分入、确认入选标的配额并回填实盘成交价与手续费",
+          abstractDesc: "跳 05 决策页原生确认买入并自动联动打勾",
+          sopSteps: "指引：① 核对本期分入与活期 → ② 勾选标的并填成交价/手续费 → ③ 点击「确认买入」",
+          actionLabel: "去 05 执行决策 ↗",
+          abstractAction: "跳 05 决策页 ↗"
+        },
+        {
+          id: "rt-funds-inject",
+          archetype: "资金分配",
+          abstractArchetype: "原型 1 · 资金切分型",
+          cadence: "每月结余",
+          abstractCadence: "月度入金窗口",
+          title: "资金台账 · 外部结余注入与三账本切分",
+          abstractTitle: "上游资金总账统一分水任务",
+          desc: "将场外结余按 60/25/15 切入 A/B/C 三本账，实时同步策略 A 本期分入",
+          abstractDesc: "跳资金台账确认切分入账后自动联动打勾",
+          sopSteps: "指引：① 填外部结余金额 → ② 核对三账本切分预览 → ③ 点「确认注入分配」",
+          actionLabel: "去资金台账注入 ↗",
+          abstractAction: "跳资金台账 ↗"
+        },
+        {
+          id: "rt-funds-div",
+          archetype: "核对补录",
+          abstractArchetype: "原型 1 · 核对补录型",
+          cadence: "每月 1 日",
+          abstractCadence: "月周期窗口",
+          title: "资金台账 · 统一核对并录入到账股息分红",
+          abstractTitle: "全站唯一分红对账补录任务",
+          desc: "核对券商端派息到账，按归属策略统一录入（无分红可直接勾选）",
+          abstractDesc: "跳资金台账股息分红页原生入账后自动打勾",
+          sopSteps: "指引：① 核对券商派息单 → ② 在股息分红浮框选归属策略录入 → ③ 确认入账自动同步",
+          actionLabel: "去记分红 ↗",
+          abstractAction: "跳股息分红页 ↗"
+        },
+        {
+          id: "rt-rot-trend",
+          archetype: "周期巡检",
+          abstractArchetype: "原型 2 · 周期巡检型",
+          cadence: "每周五",
+          abstractCadence: "周周期窗口",
+          title: "策略 A · 巡检 25 只 ETF 趋势阶段变化",
+          abstractTitle: "周期趋势扫盘巡检任务",
+          desc: "扫视 10 大分组上行/下行切换与最新波段顶底位置",
+          abstractDesc: "跳 04 趋势划分扫视对象池",
+          sopSteps: "指引：① 筛选「上行」标的 → ② 扫视波段顶底图 → ③ 返回工作台勾选完成",
+          actionLabel: "去 04 看趋势 ↗",
+          abstractAction: "跳 04 对象详情 ↗",
+          defaultDone: true
+        }
+      ];
+
       tt = window.PPBModules.triggerTodo.mount(trigNode, {
         preset: "queue",
+        customItems: WB_STRATEGY_A_TRIGGERS,
         viewMode: currentView,
         isMain: true,
         onNavigateSpoke(item) {
+          if (item.id === "trig-rot-stop") {
+            showDecision({
+              scenario: "stop",
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "trigger",
+                todoId: "trig-rot-stop",
+                guideText: "在底部清仓坞核对「2026-10-家电」卖出价与手续费并点击「确认卖出」",
+                done: false
+              }
+            });
+            return;
+          }
+          if (item.id === "trig-rot-gap") {
+            showDecision({
+              openBond: true,
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "trigger",
+                todoId: "trig-rot-gap",
+                guideText: "在现金池调配浮框确认变现停泊债以补足活期现金",
+                done: false
+              }
+            });
+            return;
+          }
+          if (item.id === "trig-rot-review") {
+            showDetail({
+              etfId: "159996",
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                guideText: "查看「家电 159996」最新波段顶底与阶段状态，核对是否重回上行后返回工作台处理"
+              }
+            });
+            return;
+          }
           const defaultAct = (item.spokeActions && item.spokeActions[0]) || "按规则处理并记录";
-          const isOpenPos = item.typeLabel === "窗口捕捉" || item.id === "trig-p0" || item.id === "trig-p1";
           openSpoke({
             kind: "trigger",
             itemId: item.id,
@@ -2114,30 +2347,21 @@
             ],
             canComplete: true,
             completeLabel: defaultAct + "（保存并自动核销待办）",
-            placeholder: "记录本次调仓 / 建仓 / 核验的具体决策依据…",
-            riskAuditTarget: isOpenPos ? item.title : null,
+            placeholder: "记录本次处置的具体决策依据…",
             recordAsLastVisited: true,
             parentLabel: "触发待办",
             targetLabel: item.targetPage || item.title
           });
         },
-        onOpenRule(item) {
-          openSpoke({
-            navKey: "form",
-            kind: "rule",
-            title: "哨兵规则配置 · " + item.title,
-            sub: "从 03 触发待办聚焦卡直达规则阈值与触发条件配置",
-            tag: "台账与规则",
-            route: "/rules/" + item.id,
-            barText: "正在查看并微调哨兵规则：" + item.title,
-            contexts: [
-              { k: "规则类型", v: item.typeLabel },
-              { k: "当前阈值与偏差", v: item.current + " " + item.rule + " " + item.gap },
-              { k: "规则提示", v: item.quote }
-            ],
-            recordAsLastVisited: true,
-            parentLabel: "规则中心",
-            targetLabel: item.title
+        onOpenRule() {
+          showSettings({
+            section: "funding",
+            backContext: {
+              labelExample: "← 返回工作台",
+              labelAbstract: "← 返回 01 工作台",
+              returnRoute: "workbench",
+              hint: "规则与参数统一在此维护，保存后写入新版本并仅影响后续操作"
+            }
           });
         },
         onAllCleared(source) {
@@ -2165,9 +2389,68 @@
 
       rt = window.PPBModules.routineTodo.mount(routNode, {
         preset: "hero",
+        customItems: WB_STRATEGY_A_ROUTINES,
         viewMode: currentView,
         isMain: false,
         onNavigateSpoke(item) {
+          if (item.id === "rt-rot-monthly") {
+            showDecision({
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "routine",
+                todoId: "rt-rot-monthly",
+                guideText: "核对本期配额、成交价与手续费后点击「确认买入」自动核销待办",
+                done: false
+              }
+            });
+            return;
+          }
+          if (item.id === "rt-funds-inject") {
+            showLedger({
+              scope: "all",
+              openEntry: true,
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "routine",
+                todoId: "rt-funds-inject",
+                guideText: "核对外部结余切分预览并点击「确认注入分配」自动核销待办",
+                done: false
+              }
+            });
+            return;
+          }
+          if (item.id === "rt-funds-div") {
+            showLedger({
+              scope: "rotation",
+              openDividendEntry: true,
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "routine",
+                todoId: "rt-funds-div",
+                guideText: "核对股息分红金额并点击「确认入账」自动核销待办",
+                done: false
+              }
+            });
+            return;
+          }
+          if (item.id === "rt-rot-trend") {
+            showDetail({
+              etfId: dtCurrentId,
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                guideText: "在左侧筛选「上行」标的并扫视波段顶底图，复核完成后返回工作台勾选完成"
+              }
+            });
+            return;
+          }
           openSpoke({
             navKey: "decision",
             kind: "routine",
@@ -3081,8 +3364,21 @@
         fixedHeight: true,
         viewMode: currentView,
         mode: "normal",
+        onBack() {
+          lgBackContext = null;
+          pfLedger.setBackContext(null);
+          showWorkbench(true);
+        },
         onJumpSettings() {
-          routeToNavKey("form");
+          showSettings({
+            section: "funding",
+            backContext: {
+              labelExample: "← 返回资金台账",
+              labelAbstract: "← 返回 03 资金总账",
+              returnRoute: "ledger",
+              hint: "修改三账本切分比例、B 上限或双单向阀后，资金台账顶部规则与预览将实时更新"
+            }
+          });
         },
         onOpenHoldings(sc) {
           showHoldings({ scope: sc || "all" });
@@ -3091,6 +3387,23 @@
           ai.logEvent("已导出「" + filename + "」（共 " + count + " 条台账流水）。");
         },
         onLedgerMutate(msg) {
+          if (rt && msg) {
+            if (msg.indexOf("已注入") !== -1) {
+              rt.markDone("rt-funds-inject");
+              if (lgBackContext && lgBackContext.todoId === "rt-funds-inject") {
+                lgBackContext.done = true;
+                lgBackContext.doneText = "已注入分配并核销工作台待办";
+                pfLedger.setBackContext(lgBackContext);
+              }
+            } else if (msg.indexOf("股息分红") !== -1) {
+              rt.markDone("rt-funds-div");
+              if (lgBackContext && lgBackContext.todoId === "rt-funds-div") {
+                lgBackContext.done = true;
+                lgBackContext.doneText = "分红已入账并核销工作台待办";
+                pfLedger.setBackContext(lgBackContext);
+              }
+            }
+          }
           ai.logEvent(msg);
         }
       });
@@ -3174,7 +3487,15 @@
           }
         },
         onJumpSettings() {
-          routeToNavKey("form");
+          showSettings({
+            section: "strategy",
+            backContext: {
+              labelExample: "← 返回趋势划分",
+              labelAbstract: "← 返回 04 对象详情",
+              returnRoute: "detail",
+              hint: "维护策略 A 标的池、固定单一基准口径（指数/复权）或周期切换阈值后，趋势图立即重算"
+            }
+          });
         },
         onRetrySync() {
           applyScene("warn");
@@ -3278,8 +3599,17 @@
         onRedeemBond(name, amt, fee) {
           const d = dcStore.redeemBond(name, amt, fee);
           if (pfStore) pfStore.recordBondTransfer({ date: d.decisionDate, strategyId: "rotation", dir: "redeem", name, amount: amt, fee });
+          if (tt) {
+            const remain = tt.completeFromSpoke("trig-rot-gap", "已完成停泊债变现备资", name + " ¥" + amt);
+            if (remain === 0) pendingCalmToastOnReturn = true;
+          }
+          if (dcBackContext && dcBackContext.todoId === "trig-rot-gap") {
+            dcBackContext.done = true;
+            dcBackContext.doneText = "停泊债已变现并核销工作台待办";
+            dcBudget.setBackContext(dcBackContext);
+          }
           syncDecisionAll(false);
-          ai.logEvent("已记录债券变现「" + name + "」¥" + amt + "（手续费 ¥" + fee.toFixed(2) + "）→ 活期现金增至 ¥" + d.liquidCash.toLocaleString("zh-CN") + "，并同步写入持仓与资金台账。");
+          ai.logEvent("已记录债券变现「" + name + "」¥" + amt + "（手续费 ¥" + fee.toFixed(2) + "）→ 活期现金增至 ¥" + d.liquidCash.toLocaleString("zh-CN") + "，并同步核销工作台备资待办。");
         },
         onParkToBond(name, amt, fee) {
           const d = dcStore.parkToBond(name, amt, fee);
@@ -3295,7 +3625,15 @@
           else showWorkbench(true);
         },
         onJumpSettings() {
-          routeToNavKey("form");
+          showSettings({
+            section: "strategy",
+            backContext: {
+              labelExample: "← 返回月度决策",
+              labelAbstract: "← 返回 05 决策工作",
+              returnRoute: "decision",
+              hint: "维护策略 A 信号门槛、现金池释放节奏、风控冷却与高级统计参数（仅影响后续决策）"
+            }
+          });
         }
       });
 
@@ -3325,8 +3663,17 @@
           const d = dcStore.confirmStopAlert(lotId);
           const exitRow = (d.riskAlerts || []).find((x) => x.lotId === lotId);
           if (exitRow && pfStore) pfStore.recordDecisionExit(d.execDate, exitRow);
+          if (tt && (!exitRow || exitRow.kind !== "manual")) {
+            const remain = tt.completeFromSpoke("trig-rot-stop", "已完成风控清仓确认", "批次 " + lotId);
+            if (remain === 0) pendingCalmToastOnReturn = true;
+          }
+          if (dcBackContext && dcBackContext.todoId === "trig-rot-stop") {
+            dcBackContext.done = true;
+            dcBackContext.doneText = "已确认清仓并核销工作台待办";
+            dcBudget.setBackContext(dcBackContext);
+          }
           syncDecisionAll(false);
-          ai.logEvent("已确认卖出「" + lotId + "」，扣费净回流已更新并同步写入「当前持仓」与「资金台账」。");
+          ai.logEvent("已确认卖出「" + lotId + "」，扣费净回流已更新、同步写入持仓与资金台账，并自动核销工作台风控待办。");
         },
         onUndoStop(lotId) {
           dcStore.undoStopAlert(lotId);
@@ -3388,11 +3735,17 @@
         onCommit() {
           const d = dcStore.commitExecution();
           if (pfStore) pfStore.recordDecisionBuys(d.execDate, d.rows, d.note);
+          if (rt) rt.markDone("rt-rot-monthly");
+          if (dcBackContext && dcBackContext.todoId === "rt-rot-monthly") {
+            dcBackContext.done = true;
+            dcBackContext.doneText = "本月决策已执行并核销工作台待办";
+            dcBudget.setBackContext(dcBackContext);
+          }
           syncDecisionAll(false);
           if (shellNav) shellNav.setBadges(currentScene === "calm" || currentScene === "empty" ? {} : { workbench: { count: 1 } });
           ai.logEvent(d.includedCount
-            ? ("月度决策已确认买入 " + d.includedCount + " 只（含费实付 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "，其中手续费 ¥" + d.totalBuyFee.toFixed(2) + "），已实时同步至「当前持仓」与「资金台账」。")
-            : "已归档本期空仓 / 暂不买入记录。");
+            ? ("月度决策已确认买入 " + d.includedCount + " 只（含费实付 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "，其中手续费 ¥" + d.totalBuyFee.toFixed(2) + "），已实时同步至持仓、资金台账并自动核销工作台定期待办。")
+            : "已归档本期空仓 / 暂不买入记录并核销工作台定期待办。");
         },
         onUncommit() {
           dcStore.uncommitExecution();
@@ -3402,6 +3755,32 @@
         },
         onAskAi(d) {
           ai.runAgent("risk-audit", { target: "策略 A " + d.execDate + "（已选 " + d.includedCount + "/" + d.signalCount + " 只 · 含费 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "）" });
+        }
+      });
+
+      /* ========== 06 系统设置（录入与配置 · 三账本规则 / 策略 A 标的与口径 / 期初校准 / 版本日志）挂载 ========== */
+      fmSettings = window.PPBModules.settingsHub.mount(document.getElementById("fm-slot-settings"), {
+        portfolioStore: pfStore,
+        trendStore: dtStore,
+        fixedHeight: true,
+        viewMode: currentView,
+        mode: sceneToDtMode(),
+        onBack() {
+          const backRoute = (fmBackContext && fmBackContext.returnRoute) || "workbench";
+          fmBackContext = null;
+          fmSettings.setBackContext(null);
+          if (backRoute === "ledger") showLedger();
+          else if (backRoute === "detail") showDetail({ etfId: dtCurrentId, backContext: dtBackContext });
+          else if (backRoute === "decision") showDecision({ backContext: dcBackContext });
+          else showWorkbench(false);
+        },
+        onSaved(info) {
+          if (typeof pullStrategyACashFromLedger === "function") pullStrategyACashFromLedger();
+          syncDecisionAll(false);
+          syncDetailAll();
+          if (pfHoldings) pfHoldings.refresh();
+          if (pfLedger) pfLedger.refresh();
+          ai.logEvent("「06 系统设置」变更已保存并留痕（" + (info && (info.version || info.section) || "已生效") + "），相关业务视图已实时同步。");
         }
       });
 
@@ -3487,6 +3866,10 @@
           showDecision({ backContext: null });
           return;
         }
+        if (target === "form") {
+          showSettings({ backContext: null });
+          return;
+        }
         const info = NAV_SCHEMA[target];
         const isAbs = currentView === "abstract";
         if (info) {
@@ -3561,6 +3944,7 @@
         syncListAll();
         if (pfHoldings) pfHoldings.setMode(sceneToDtMode());
         if (pfLedger) pfLedger.setMode(sceneToDtMode());
+        if (fmSettings) fmSettings.setMode(sceneToDtMode());
         syncDetailAll();
         syncDecisionAll(false);
 
@@ -3606,6 +3990,7 @@
           if (dcBudget) dcBudget.setViewMode(currentView);
           if (dcStop) dcStop.setViewMode(currentView);
           if (dcSheet) dcSheet.setViewMode(currentView);
+          if (fmSettings) fmSettings.setViewMode(currentView);
           ai.setViewMode(currentView);
           syncShellLabels();
           renderMotto();
@@ -3619,6 +4004,27 @@
       document.querySelectorAll("button[data-shell]").forEach((b) => {
         b.addEventListener("click", () => applyShell(b.getAttribute("data-shell")));
       });
+
+      /* ========== 4 套全局配色主题切换（持久化至 localStorage） ========== */
+      const THEME_LABELS = { wireframe: "灰阶白模", slate: "冷静石板蓝", paper: "温润纸感", dark: "深邃暗夜" };
+      function applyTheme(themeKey, silent) {
+        const key = THEME_LABELS[themeKey] ? themeKey : "wireframe";
+        document.documentElement.setAttribute("data-theme", key);
+        try { window.localStorage.setItem("ppb_theme", key); } catch (e) {}
+        document.querySelectorAll("button[data-theme-btn]").forEach((x) => {
+          x.setAttribute("aria-pressed", x.getAttribute("data-theme-btn") === key ? "true" : "false");
+        });
+        if (!silent && ai) {
+          ai.logEvent("已一键切换全局配色主题至「" + THEME_LABELS[key] + "」（零改业务代码，全站 Token 同步生效）。");
+        }
+      }
+      document.querySelectorAll("button[data-theme-btn]").forEach((b) => {
+        b.addEventListener("click", () => applyTheme(b.getAttribute("data-theme-btn"), false));
+      });
+      try {
+        const savedTheme = window.localStorage.getItem("ppb_theme");
+        if (savedTheme && THEME_LABELS[savedTheme]) applyTheme(savedTheme, true);
+      } catch (e) {}
 
       liveExitBtn.addEventListener("click", () => applyShell("framed"));
 
@@ -3644,6 +4050,10 @@
         { label: "月度决策 · 仅建仓（风控常态 32px 收折）", meta: "05 决策工作 · 常规建仓态", run: () => showDecision({ scenario: "build", backContext: null }) },
         { label: "月度决策 · 前置备资确认窗口", meta: "05 决策工作 · 资金就绪提醒", run: () => showDecision({ scenario: "prep", backContext: null }) },
         { label: "月度决策 · N = 0 无信号空仓月", meta: "05 决策工作 · 现金流滚入现金池", run: () => showDecision({ scenario: "zero", backContext: null }) },
+        { label: "前往 06 系统设置 · 三账本资金规则", meta: "06 录入与配置 · 60/25/15 & 双单向阀", run: () => showSettings({ section: "funding", backContext: null }) },
+        { label: "前往 06 系统设置 · 策略 A 标的池与固定口径", meta: "06 录入与配置 · 25 只 ETF 增删替换", run: () => showSettings({ section: "strategy", backContext: null }) },
+        { label: "前往 06 系统设置 · 账本期初校准（冷启动）", meta: "06 录入与配置 · 现金 / HWM / 批次导入", run: () => showSettings({ section: "opening", backContext: null }) },
+        { label: "前往 06 系统设置 · 提醒节奏与版本审计日志", meta: "06 录入与配置 · 不可变规则演变史", run: () => showSettings({ section: "audit", backContext: null }) },
         { label: "运行 AI Agent：同日多信号择优选股报告", meta: "底层 AI 副驾 · 全宽报告", run: () => ai.runAgent("multi-signal") },
         { label: "运行 AI Agent：蓝筹样本 A 开仓风险审计", meta: "底层 AI 副驾 · 红黄绿灯风控", run: () => ai.runAgent("risk-audit", { target: "蓝筹样本 A" }) }
       ];
@@ -3702,6 +4112,8 @@
         showDetail({ etfId: dtCurrentId, backContext: null, silentLog: true });
       } else if (window.location.hash === "#rot-decision" || window.location.hash === "#decision") {
         showDecision({ backContext: null, silentLog: true });
+      } else if (window.location.hash === "#form" || window.location.hash === "#settings") {
+        showSettings({ backContext: null, silentLog: true });
       }
     })();
   </script>

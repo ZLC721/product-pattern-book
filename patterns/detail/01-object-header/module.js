@@ -173,10 +173,26 @@
       const downCount = summaries.filter((s) => !s.inUpSwing).length;
       const nearCount = summaries.filter((s) => s.isNearReversal).length;
 
-      const backHtml = backContext
-        ? '<button type="button" class="dt-hd-back" data-role="back-btn">' +
+      const backDone = Boolean(backContext && backContext.done);
+      const hasGuideBar = Boolean(backContext && backContext.guideText);
+      const backBtnHtml = backContext
+        ? '<button type="button" class="dt-hd-back' + (backDone ? " dt-hd-back--done" : "") + '" data-role="back-btn">' +
             escapeHtml(isAbs ? (backContext.labelAbstract || "← 返回来源页") : (backContext.labelExample || "← 返回上一页")) +
-          '</button><span class="dt-hd-sep" aria-hidden="true"></span>'
+          "</button>"
+        : "";
+      const contextBarHtml = hasGuideBar
+        ? '<div class="dt-hd-context-bar">' +
+            '<div class="dt-hd-context-left">' +
+              backBtnHtml +
+              '<span class="dt-hd-guide" title="' + escapeHtml(backContext.guideText) + '（悬停可暂停滚动）">' +
+                '<span class="dt-hd-guide__tag">指引</span>' +
+                '<span class="dt-hd-guide__view"><span class="dt-hd-guide__rail"><span>' + escapeHtml(backContext.guideText) + '</span><span aria-hidden="true">' + escapeHtml(backContext.guideText) + "</span></span></span>" +
+              "</span>" +
+            "</div>" +
+          "</div>"
+        : "";
+      const backHtml = backContext && !hasGuideBar
+        ? backBtnHtml + '<span class="dt-hd-sep" aria-hidden="true"></span>'
         : "";
 
       const nameText = isAbs ? data.etf.nameAbs : data.etf.nameEx;
@@ -233,6 +249,7 @@
           : ("该标的固定采用跟踪指数划分波段：" + (data.etf.indexName || "") + "（单一标准，在系统设置中维护）");
         container.innerHTML =
           '<div class="dt-hd dt-hd--compact">' +
+            contextBarHtml +
             '<div class="dt-hd-c-row">' +
               '<div class="dt-hd-c-id">' +
                 backHtml +
@@ -267,6 +284,7 @@
 
       container.innerHTML =
         '<div class="dt-hd">' +
+          contextBarHtml +
           '<div class="dt-hd-top">' +
             '<div class="dt-hd-left">' +
               backHtml +

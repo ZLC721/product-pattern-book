@@ -138,10 +138,19 @@
       const isEmpty = mode === "empty";
       const isStale = mode === "stale";
 
+      const backDone = Boolean(backContext && backContext.done);
+      const backGuideHtml = backContext && backContext.guideText
+        ? (backDone
+            ? '<span class="dc-bd-guide dc-bd-guide--done" title="' + escapeHtml(backContext.doneText || "已完成并自动核销工作台待办") + '">✓ ' + escapeHtml(backContext.doneText || "已核销工作台待办") + "</span>"
+            : '<span class="dc-bd-guide" title="' + escapeHtml(backContext.guideText) + '（悬停可暂停滚动）">' +
+                '<span class="dc-bd-guide__tag">指引</span>' +
+                '<span class="dc-bd-guide__view"><span class="dc-bd-guide__rail"><span>' + escapeHtml(backContext.guideText) + '</span><span aria-hidden="true">' + escapeHtml(backContext.guideText) + "</span></span></span>" +
+              "</span>")
+        : "";
       const backHtml = backContext
-        ? '<button type="button" class="dc-bd-back" data-role="back-btn">' +
+        ? '<button type="button" class="dc-bd-back' + (backDone ? " dc-bd-back--done" : "") + '" data-role="back-btn">' +
             escapeHtml(isAbs ? (backContext.labelAbstract || "← 返回来源页") : (backContext.labelExample || "← 返回工作台")) +
-          '</button><span class="dc-bd-sep"></span>'
+          "</button>" + backGuideHtml + '<span class="dc-bd-sep"></span>'
         : "";
 
       const formulaTip =
@@ -359,6 +368,12 @@
       },
       setBackContext(ctx) {
         backContext = ctx || null;
+        render();
+      },
+      openBondPopover() {
+        if (!data || mode === "empty" || data.committed) return;
+        bondDir = data.bondCash > 0 ? "redeem" : "park";
+        activePop = "bond";
         render();
       },
       setViewMode(m) {

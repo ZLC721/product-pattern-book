@@ -33,13 +33,13 @@
 }
 
 .dt-rail-title {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .dt-rail-meta {
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -53,7 +53,7 @@
   background: var(--surface);
   color: var(--text-primary);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   outline: none;
 }
 
@@ -76,7 +76,7 @@
   background: var(--surface);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -130,7 +130,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 3px 6px 2px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text-muted);
   letter-spacing: 0.02em;
@@ -154,7 +154,7 @@
   background: transparent;
   color: var(--text-primary);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
   transition: background 0.1s ease, border-color 0.1s ease;
@@ -165,8 +165,8 @@
 }
 
 .dt-rail-item[aria-selected="true"] {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: var(--info-bg);
+  border-color: var(--info-border);
   font-weight: 600;
 }
 
@@ -204,7 +204,7 @@
 }
 
 .dt-rail-tag {
-  font-size: 9.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1;
   padding: 2px 4px;
@@ -214,7 +214,7 @@
 
 .dt-rail-tag--real {
   background: #dbeafe;
-  color: #1d4ed8;
+  color: var(--info-text);
 }
 
 .dt-rail-tag--hold {
@@ -228,7 +228,7 @@
 }
 
 .dt-rail-pct {
-  font-size: 11px;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
@@ -242,6 +242,6 @@
 .dt-rail-empty {
   padding: 24px 8px;
   text-align: center;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
 }

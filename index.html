@@ -395,14 +395,22 @@
       <div class="hero__top">
         <h1>product-pattern-book</h1>
         <div class="hero__links">
-          <a class="btn btn--primary" href="./app.html">打开全站驾驶舱总装（00+01+02+03+04+05）→</a>
+          <a class="btn btn--primary" href="./app.html">打开全站驾驶舱总装（00～06 完整闭环）→</a>
+          <a class="btn" href="https://github.com/ZLC721/product-pattern-book/blob/main/patterns/design-principles.md" target="_blank" rel="noreferrer">普适设计公理</a>
+          <a class="btn" href="https://github.com/ZLC721/product-pattern-book/blob/main/patterns/visual-theming.md" target="_blank" rel="noreferrer">配色与字阶规范</a>
           <a class="btn" href="https://github.com/ZLC721/product-pattern-book" target="_blank" rel="noreferrer">GitHub 仓库</a>
-          <a class="btn" href="https://github.com/ZLC721/product-pattern-book/discussions" target="_blank" rel="noreferrer">去讨论区交流</a>
         </div>
       </div>
       <p class="hero__subtitle">
-        非专业人士的产品设计模式库。每个模块沉淀「设计原则 + 最小数据契约 + 零构建灰阶白模 Demo」，边用边攒，即取即拼。
+        非专业人士的产品设计模式库 v1.0。覆盖工作台全站 6 类页面范式 + 全局壳层 + 4 套主题一键换肤，沉淀「普适设计逻辑 + 最小数据契约 + 零构建单一事实源 Demo」。
       </p>
+      <div class="switcher" role="group" aria-label="全站一键换肤体验" style="align-items:center;">
+        <span style="font-size:12px;color:var(--text-muted);margin-right:4px;">一键换肤体验</span>
+        <button type="button" class="btn" data-theme-btn="wireframe" aria-pressed="true">灰阶白模</button>
+        <button type="button" class="btn" data-theme-btn="slate" aria-pressed="false">冷静石板蓝</button>
+        <button type="button" class="btn" data-theme-btn="paper" aria-pressed="false">温润纸感</button>
+        <button type="button" class="btn" data-theme-btn="dark" aria-pressed="false">深邃暗夜</button>
+      </div>
     </header>
 
     <section class="section" aria-labelledby="page-types-title">
@@ -478,11 +486,11 @@
           <div>
             <div class="module-card__head">
               <h3 class="module-card__title">06 录入与配置</h3>
-              <span class="badge">待建</span>
+              <span class="badge badge--success">已齐备 · 版本审计 × 防手滑</span>
             </div>
-            <p class="module-card__body">写入业务数据，或修改目标、阈值和偏好。分段配置与分步向导共用同一套表单规则，改规则留版本。</p>
+            <p class="module-card__body">左纯标题目录 + 右紧凑键值卡：多业务线二级页签、低频高级参数默认折叠、高危铁律二次确认、脏状态吸底必填理由留版本（只影响之后）与冷启动期初校准。</p>
           </div>
-          <div class="module-card__foot"><span>写入 / 改规则</span><span>Form</span></div>
+          <div class="module-card__foot"><span>写入 / 改规则 · Form</span><a href="./patterns/form/01-settings-hub/demo.html">打开系统设置总装 →</a></div>
         </article>
       </div>
       <p class="section__desc">冷启动、无数据、数据过期、操作结果是横切边界态，嵌在每一类页面里，不单开导航。</p>
@@ -886,6 +894,22 @@
       });
 
       applyState('active', false);
+
+      function applyHomeTheme(key) {
+        const valid = ['wireframe', 'slate', 'paper', 'dark'].includes(key) ? key : 'wireframe';
+        document.documentElement.setAttribute('data-theme', valid);
+        try { window.localStorage.setItem('ppb_theme', valid); } catch (e) {}
+        document.querySelectorAll('button[data-theme-btn]').forEach((b) => {
+          b.setAttribute('aria-pressed', b.getAttribute('data-theme-btn') === valid ? 'true' : 'false');
+        });
+      }
+      document.querySelectorAll('button[data-theme-btn]').forEach((b) => {
+        b.addEventListener('click', () => applyHomeTheme(b.getAttribute('data-theme-btn')));
+      });
+      try {
+        const saved = window.localStorage.getItem('ppb_theme');
+        if (saved) applyHomeTheme(saved);
+      } catch (e) {}
     })();
   </script>
 </body>

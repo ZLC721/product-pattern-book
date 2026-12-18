@@ -46,7 +46,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--fs-base);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -57,7 +57,7 @@
   border-radius: 6px;
   background: var(--gray-900);
   color: #ffffff;
-  font-size: 11px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -125,7 +125,7 @@
 
 .sn-sec__label {
   padding: 0 8px 3px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text-muted);
   letter-spacing: 0.04em;
@@ -148,7 +148,7 @@
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -221,7 +221,7 @@
   border-radius: var(--radius-pill);
   background: var(--warn-soft);
   color: var(--warn);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   display: inline-flex;
@@ -254,7 +254,7 @@
 }
 
 .sn-tag {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   background: var(--surface-subtle);
   border-radius: var(--radius-pill);
@@ -283,7 +283,7 @@
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -321,7 +321,7 @@
 }
 
 .sn-group__chev {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   transition: transform 0.14s ease;
 }
@@ -353,7 +353,7 @@
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -395,7 +395,7 @@
 
 .sn-status {
   padding: 2px 8px 0;
-  font-size: 11px;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   display: flex;
   align-items: center;
