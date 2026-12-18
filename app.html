@@ -103,7 +103,7 @@
       border-radius: 16px;
       background: #eff1f5;
       border: 1px solid var(--border);
-      padding: 14px 18px 20px;
+      padding: 8px 18px 14px;
     }
 
     .cockpit-shell--live {
@@ -114,9 +114,11 @@
       height: 100vh;
       border: none;
       border-radius: 0;
-      background: #eef0f4;
+      background: #eceef2;
       overflow-y: auto;
-      padding: 14px 24px 40px;
+      scrollbar-gutter: stable;
+      overflow-anchor: none;
+      padding: 8px 24px 36px;
     }
 
     .cockpit-canvas {
@@ -124,49 +126,85 @@
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 8px;
     }
 
     .cockpit-shell--live .cockpit-canvas {
       max-width: 1440px;
     }
 
-    /* ① 顶层：投资准则横眉（跨全站页面常驻） */
+    /* ① 顶层：无框极简原则 + 勃艮第酒红直角引号角标（方案 1） */
     .cockpit-motto {
       position: relative;
-      padding: 2px 4px 1px;
-      display: flex;
-      flex-direction: column;
+      height: 36px;
+      padding: 0 2px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      text-align: center;
-      gap: 3px;
+      gap: 12px;
     }
 
-    .cockpit-motto__meta {
+    .cockpit-motto__spacer {
+      min-width: 0;
+    }
+
+    .cockpit-motto__quote {
+      position: relative;
+      justify-self: center;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      font-size: 11px;
-      color: var(--text-muted);
-      letter-spacing: 0.06em;
+      padding: 4px 16px;
+    }
+
+    .cockpit-motto__quote::before,
+    .cockpit-motto__quote::after {
+      content: "";
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border-color: var(--btn-primary-bg);
+      border-style: solid;
+      opacity: 0.85;
+      pointer-events: none;
+    }
+
+    .cockpit-motto__quote::before {
+      top: 1px;
+      left: 0;
+      border-width: 2px 0 0 2px;
+    }
+
+    .cockpit-motto__quote::after {
+      right: 0;
+      bottom: 1px;
+      border-width: 0 2px 2px 0;
     }
 
     .cockpit-motto__title {
       margin: 0;
-      font-size: 20px;
-      font-weight: 600;
-      color: var(--text-primary);
-      letter-spacing: 0.02em;
-      line-height: 1.32;
+      font-family: var(--font-sans);
+      font-size: 19.5px;
+      font-weight: 700;
+      color: #181415;
+      letter-spacing: 0.05em;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .cockpit-motto__right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      justify-self: end;
     }
 
     .cockpit-motto__next {
       background: none;
       border: none;
-      padding: 1px 6px;
+      padding: 2px 7px;
       border-radius: 4px;
       font: inherit;
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--text-muted);
       cursor: pointer;
       opacity: 0;
@@ -177,29 +215,26 @@
     .cockpit-motto__next:focus-visible { opacity: 1; }
 
     .cockpit-motto__next:hover {
-      color: var(--text-primary);
-      background: rgba(0, 0, 0, 0.05);
+      color: var(--btn-primary-bg);
+      background: rgba(124, 45, 54, 0.07);
     }
 
     .cockpit-live-exit {
-      position: absolute;
-      right: 0;
-      top: 50%;
-      transform: translateY(-50%);
-      height: 26px;
-      padding: 0 9px;
+      height: 25px;
+      padding: 0 10px;
       border-radius: var(--radius-sm);
-      border: 1px solid var(--gray-300);
-      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(25, 22, 23, 0.16);
+      background: rgba(255, 255, 255, 0.78);
       color: var(--text-secondary);
       font: inherit;
-      font-size: 11px;
+      font-size: 11.5px;
       cursor: pointer;
+      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
     }
 
     .cockpit-live-exit:hover {
-      border-color: var(--gray-900);
-      color: var(--text-primary);
+      border-color: var(--btn-primary-bg);
+      color: var(--btn-primary-bg);
       background: #ffffff;
     }
 
@@ -1168,14 +1203,16 @@
     <!-- 三层个人决策驾驶舱（全站唯一容器） -->
     <div id="cockpit-shell" class="cockpit-shell">
       <div class="cockpit-canvas">
-        <!-- ① 顶层：跨全站常驻投资准则 -->
+        <!-- ① 顶层：无框极简原则 + 酒红直角引号角标 -->
         <header class="cockpit-motto" aria-label="个人投资准则">
-          <div class="cockpit-motto__meta">
-            <span id="motto-eyebrow">2026-12-01 · 投资准则</span>
-            <button type="button" id="motto-next" class="cockpit-motto__next" title="手动切换下一句（平时静止不自动轮播）">换一句 ↻</button>
+          <span class="cockpit-motto__spacer" aria-hidden="true"></span>
+          <div class="cockpit-motto__quote">
+            <h2 id="motto-text" class="cockpit-motto__title">慢即是快，规则之外不伸手</h2>
           </div>
-          <h2 id="motto-text" class="cockpit-motto__title">慢即是快，规则之外不伸手。</h2>
-          <button type="button" id="live-exit-btn" class="cockpit-live-exit" hidden>退出全屏 (Esc)</button>
+          <div class="cockpit-motto__right">
+            <button type="button" id="motto-next" class="cockpit-motto__next" title="手动切换下一句（平时静止不自动轮播）">换一句 ↻</button>
+            <button type="button" id="live-exit-btn" class="cockpit-live-exit" hidden>退出全屏 (Esc)</button>
+          </div>
         </header>
 
         <!-- ② 中层：独立「个人投资系统」整体窗口 -->
@@ -1486,18 +1523,19 @@
 
       /* ========== 顶层投资准则 ========== */
       const MOTTO_POOL = [
-        "慢即是快，规则之外不伸手。",
-        "先守住不亏的底线，时间自然会站到你这边。",
-        "只在击球区挥棒，平时安心等待就是最好的操作。",
-        "情绪最躁动的时候，往往最需要回到当初写下的原话。"
+        "慢即是快，规则之外不伸手",
+        "先守住不亏的底线，时间自然会站到你这边",
+        "只在击球区挥棒，平时安心等待就是最好的操作",
+        "情绪最躁动的时候，往往最需要回到当初写下的原话"
       ];
       let mottoIdx = 0;
 
       function renderMotto() {
         const isAbs = currentView === "abstract";
-        document.getElementById("motto-eyebrow").textContent = isAbs
-          ? "顶层 · 心智与纪律横眉（全局跨页常驻 · 不自动轮播）"
-          : "2026-12-01 · 投资准则";
+        const eyebrowEl = document.getElementById("motto-eyebrow");
+        if (eyebrowEl) {
+          eyebrowEl.textContent = isAbs ? "顶层 · 个人原则横眉（全局跨页常驻）" : "2026-12-01";
+        }
         document.getElementById("motto-text").textContent = isAbs
           ? "「悬于整个业务系统之上的精神锚点 / 个人核心信念槽」"
           : MOTTO_POOL[mottoIdx];
@@ -2669,31 +2707,12 @@
         },
         onOpenReview(snap) {
           const focus = snap && snap.focusItem;
-          const ctx = [];
-          if (snap && snap.ab) {
-            ctx.push({ k: "当期收益 / 超额 α", v: snap.ab.total + "（市场 β " + snap.ab.beta + " · 体系 α " + snap.ab.alpha + "）" });
-          }
-          if (snap && snap.shadowFormula) {
-            ctx.push({ k: "影子对照（执行 & 判断）", v: "纸面 " + snap.shadowFormula.paper + " · 被动执行 " + snap.shadowFormula.exec + " · 主动判断 " + snap.shadowFormula.judge });
-          }
-          if (focus) {
-            ctx.push({ k: "引用偏离记录", v: focus.date + " · " + focus.target + "（" + (focus.delta >= 0 ? "+" : "−") + Math.abs(focus.delta).toFixed(1) + "%）" });
-          }
-          openSpoke({
-            navKey: "analytics",
-            kind: "eval-review",
-            title: "日复盘草稿 · " + ((snap && snap.title) || "策略评估快照"),
-            sub: "已自动冻结当前策略评估快照（后续将接入独立「日复盘与公众号草稿」页）",
-            tag: "策略评估 → 复盘快照",
-            route: "/review/draft",
-            barText: "正在基于策略评估快照撰写复盘",
-            contexts: ctx,
-            canComplete: true,
-            completeLabel: "保存复盘快照",
-            placeholder: focus
-              ? ("针对 " + focus.date + " " + focus.target + "（" + focus.note + "），记录当时的主观判断依据与改进点…")
-              : "记录今日市场环境、策略有效度观察、执行与主观判断反思…"
-          });
+          const label = focus
+            ? (focus.date + " " + focus.target + "（" + focus.note + "）")
+            : (((snap && snap.title) || "策略评估") + (snap && snap.ab ? (" · " + snap.ab.total + " / α " + snap.ab.alpha) : ""));
+          ai.runAgent("review", { target: label });
+          const dockEl = document.getElementById("ai-copilot-host");
+          if (dockEl && dockEl.scrollIntoView) dockEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
       });
 
