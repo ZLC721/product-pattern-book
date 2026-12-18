@@ -5,21 +5,21 @@
   window.PPBModules = window.PPBModules || {};
 
   const ENTITIES_NORMAL = [
-    { id: "e1", nameEx: "蓝筹样本 A", nameAbs: "对象 01", groupEx: "策略 A · 核心趋势", groupAbs: "分组 A", contrib: 5.4, dd: -3.8, weight: 22, quad: "engine" },
-    { id: "e2", nameEx: "科技样本 D", nameAbs: "对象 02", groupEx: "策略 A · 核心趋势", groupAbs: "分组 A", contrib: 4.0, dd: -6.1, weight: 18, quad: "highvol" },
-    { id: "e3", nameEx: "高息样本 E", nameAbs: "对象 03", groupEx: "策略 C · 红利压舱", groupAbs: "分组 C", contrib: 3.1, dd: -2.1, weight: 24, quad: "engine" },
-    { id: "e4", nameEx: "公用样本 F", nameAbs: "对象 04", groupEx: "策略 C · 红利压舱", groupAbs: "分组 C", contrib: 1.2, dd: -1.9, weight: 12, quad: "idle" },
-    { id: "e5", nameEx: "周期样本 B", nameAbs: "对象 05", groupEx: "策略 B · 波段轮动", groupAbs: "分组 B", contrib: -1.4, dd: -7.6, weight: 13, quad: "drag", alert: "warn" },
-    { id: "e6", nameEx: "消费样本 C", nameAbs: "对象 06", groupEx: "策略 B · 波段轮动", groupAbs: "分组 B", contrib: -0.9, dd: -5.4, weight: 11, quad: "drag", alert: "warn" }
+    { id: "e1", nameEx: "蓝筹样本 A", nameAbs: "对象 01", groupEx: "策略 A · 周期轮动", groupAbs: "分组 A", contrib: 5.4, dd: -3.8, weight: 22, quad: "engine" },
+    { id: "e2", nameEx: "科技样本 D", nameAbs: "对象 02", groupEx: "策略 A · 周期轮动", groupAbs: "分组 A", contrib: 4.0, dd: -6.1, weight: 18, quad: "highvol" },
+    { id: "e3", nameEx: "高息样本 E", nameAbs: "对象 03", groupEx: "策略 C · 永续红利", groupAbs: "分组 C", contrib: 3.1, dd: -2.1, weight: 24, quad: "engine" },
+    { id: "e4", nameEx: "公用样本 F", nameAbs: "对象 04", groupEx: "策略 C · 永续红利", groupAbs: "分组 C", contrib: 1.2, dd: -1.9, weight: 12, quad: "idle" },
+    { id: "e5", nameEx: "周期样本 B", nameAbs: "对象 05", groupEx: "策略 B · 趋势突破", groupAbs: "分组 B", contrib: -1.4, dd: -7.6, weight: 13, quad: "drag", alert: "warn" },
+    { id: "e6", nameEx: "消费样本 C", nameAbs: "对象 06", groupEx: "策略 B · 趋势突破", groupAbs: "分组 B", contrib: -0.9, dd: -5.4, weight: 11, quad: "drag", alert: "warn" }
   ];
 
   const ENTITIES_WARN = [
-    { id: "e1", nameEx: "蓝筹样本 A", nameAbs: "对象 01", groupEx: "策略 A · 核心趋势", groupAbs: "分组 A", contrib: 5.4, dd: -3.8, weight: 22, quad: "engine" },
-    { id: "e2", nameEx: "科技样本 D", nameAbs: "对象 02", groupEx: "策略 A · 核心趋势", groupAbs: "分组 A", contrib: 4.0, dd: -6.1, weight: 18, quad: "highvol" },
-    { id: "e3", nameEx: "高息样本 E", nameAbs: "对象 03", groupEx: "策略 C · 红利压舱", groupAbs: "分组 C", contrib: 3.1, dd: -2.1, weight: 24, quad: "engine" },
-    { id: "e4", nameEx: "公用样本 F", nameAbs: "对象 04", groupEx: "策略 C · 红利压舱", groupAbs: "分组 C", contrib: 1.2, dd: -1.9, weight: 12, quad: "idle" },
-    { id: "e5", nameEx: "周期样本 B", nameAbs: "对象 05", groupEx: "策略 B · 波段轮动", groupAbs: "分组 B", contrib: -3.6, dd: -9.8, weight: 14, quad: "drag", alert: "warn" },
-    { id: "e6", nameEx: "消费样本 C", nameAbs: "对象 06", groupEx: "策略 B · 波段轮动", groupAbs: "分组 B", contrib: -2.1, dd: -7.2, weight: 10, quad: "drag", alert: "warn" }
+    { id: "e1", nameEx: "蓝筹样本 A", nameAbs: "对象 01", groupEx: "策略 A · 周期轮动", groupAbs: "分组 A", contrib: 5.4, dd: -3.8, weight: 22, quad: "engine" },
+    { id: "e2", nameEx: "科技样本 D", nameAbs: "对象 02", groupEx: "策略 A · 周期轮动", groupAbs: "分组 A", contrib: 4.0, dd: -6.1, weight: 18, quad: "highvol" },
+    { id: "e3", nameEx: "高息样本 E", nameAbs: "对象 03", groupEx: "策略 C · 永续红利", groupAbs: "分组 C", contrib: 3.1, dd: -2.1, weight: 24, quad: "engine" },
+    { id: "e4", nameEx: "公用样本 F", nameAbs: "对象 04", groupEx: "策略 C · 永续红利", groupAbs: "分组 C", contrib: 1.2, dd: -1.9, weight: 12, quad: "idle" },
+    { id: "e5", nameEx: "周期样本 B", nameAbs: "对象 05", groupEx: "策略 B · 趋势突破", groupAbs: "分组 B", contrib: -3.6, dd: -9.8, weight: 14, quad: "drag", alert: "warn" },
+    { id: "e6", nameEx: "消费样本 C", nameAbs: "对象 06", groupEx: "策略 B · 趋势突破", groupAbs: "分组 B", contrib: -2.1, dd: -7.2, weight: 10, quad: "drag", alert: "warn" }
   ];
 
   const VIEWS = [

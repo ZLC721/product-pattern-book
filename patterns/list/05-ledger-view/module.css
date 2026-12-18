@@ -1,5 +1,6 @@
 /* 05 资金台账视图（Funds & Ledger Hub · 三账本资金分配中枢 + 精简流水）· 单一事实源样式
  * 命名空间：.pf-lg-*
+ * 视觉规范：严格对齐 Obsidian-Burgundy（深锚瓷白 × 勃艮第酒红 × 暗香槟金 × 冷石青），兼容 Wireframe 线框态
  */
 
 .pf-lg {
@@ -38,10 +39,10 @@
   inset: 0;
   height: 100%;
   z-index: 40;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--shadow-float);
 }
 
-/* 唯一顶栏：三联页签 + 右侧轻状态与设置外链（杜绝双层页签堆叠与换行变形） */
+/* 返航微指引条（来自工作台待办时在顶栏上方独立拉出，杜绝挤压） */
 .pf-lg-context-bar {
   display: flex;
   align-items: center;
@@ -71,29 +72,8 @@
 }
 
 .pf-lg-context-tag--done {
-  color: var(--highlight-text);
+  color: var(--success);
   font-weight: 600;
-}
-
-.pf-lg-head {
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 12px;
-  height: 40px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  flex-shrink: 0;
-  flex-wrap: nowrap;
-  min-width: 0;
-}
-
-.pf-lg-tabs {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-  flex-shrink: 0;
 }
 
 .pf-lg-back {
@@ -104,15 +84,15 @@
   border-radius: var(--radius-sm);
   border: 1px solid var(--btn-primary-bg);
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: var(--btn-primary-fg);
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
-  transition: background 0.14s ease;
+  box-shadow: var(--btn-primary-shadow);
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .pf-lg-back:hover {
@@ -123,8 +103,8 @@
 .pf-lg-back--done {
   border-color: var(--btn-done-bg);
   background: var(--btn-done-bg);
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(21, 128, 61, 0.28);
+  color: var(--btn-done-fg);
+  box-shadow: 0 2px 8px rgba(148, 99, 44, 0.26);
 }
 
 .pf-lg-back--done:hover {
@@ -192,11 +172,33 @@
 
 .pf-lg-guide--done {
   padding: 0 9px;
-  border-color: var(--highlight-light);
-  background: var(--highlight-soft);
-  color: var(--highlight-text);
+  border-color: rgba(140, 93, 40, 0.25);
+  background: var(--success-soft);
+  color: var(--success);
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* 唯一顶栏：三联页签 + 右侧核心指标、轻量化窗口与设置外链 */
+.pf-lg-head {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+  height: 40px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.pf-lg-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .pf-lg-tab {
@@ -213,6 +215,7 @@
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+  transition: color 0.14s ease;
 }
 
 .pf-lg-tab:hover { color: var(--text-primary); }
@@ -230,13 +233,14 @@
   bottom: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--gray-900);
+  background: var(--btn-primary-bg);
 }
 
 .pf-lg-cnt {
   font-size: var(--fs-sm);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  font-weight: 400;
 }
 
 .pf-lg-head-right {
@@ -253,17 +257,52 @@
   overflow: hidden;
 }
 
+.pf-lg-head-kpi {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .pf-lg-head-right strong {
   color: var(--text-primary);
   font-weight: 600;
 }
 
+.pf-lg-head-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+/* 演示结算窗口轻量化切换器（克制低对比，不与核心总权益抢焦点） */
+.pf-lg-win-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.pf-lg-win-wrap .pf-lg-seg {
+  height: 22px;
+  background: var(--surface-muted);
+  border-style: dashed;
+  border-color: var(--gray-300);
+}
+
+.pf-lg-win-wrap .pf-lg-seg-btn {
+  height: 16px;
+  padding: 0 6px;
+  font-size: var(--fs-xs);
+}
+
 .pf-lg-rule-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   height: 24px;
-  padding: 0 8px;
+  padding: 0 7px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
@@ -272,37 +311,37 @@
   font-size: var(--fs-sm);
   cursor: pointer;
   white-space: nowrap;
+  transition: all 0.14s ease;
 }
 
 .pf-lg-rule-link:hover {
-  background: var(--surface-tint);
-  border-color: var(--border);
-  color: var(--text-primary);
+  background: var(--highlight-soft);
+  border-color: var(--highlight-light);
+  color: var(--highlight-text);
 }
 
 /* ========== Tab 1：资金分配与流向主角区 ========== */
 .pf-lg-hub {
-  padding: 12px 14px 10px;
+  padding: 10px 14px 11px;
   background: var(--surface-tint);
   border-bottom: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
   flex-shrink: 0;
 }
 
-/* 1. 外部结余注入直出条 */
+/* 1. 外部结余注入一体化指挥条（去多余硬框，聚焦唯一酒红主钮） */
 .pf-lg-inject {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
-  padding: 9px 12px;
+  padding: 7px 10px 7px 12px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--gray-300);
+  border: 1px solid var(--border);
   background: var(--surface);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .pf-lg-inject-left {
@@ -311,9 +350,11 @@
   flex-wrap: wrap;
   gap: 8px;
   font-size: var(--fs-sm);
+  min-width: 0;
 }
 
 .pf-lg-inject-title {
+  font-size: var(--fs-base);
   font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
@@ -326,14 +367,16 @@
   padding: 0 8px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--gray-300);
-  background: #ffffff;
+  background: var(--surface);
   font-size: var(--fs-sm);
   color: var(--text-muted);
   gap: 3px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .pf-lg-amt-wrap:focus-within {
-  border-color: var(--gray-900);
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 2px rgba(124, 45, 54, 0.10);
 }
 
 .pf-lg-amt-wrap input {
@@ -342,7 +385,7 @@
   background: transparent;
   color: var(--text-primary);
   font: inherit;
-  font-size: var(--fs-base);
+  font-size: var(--fs-md);
   font-weight: 700;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -351,31 +394,37 @@
 .pf-lg-amt-wrap input:focus { outline: none; }
 
 .pf-lg-note-inp {
-  width: 126px;
+  width: 124px;
   height: 28px;
   padding: 0 8px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--surface-tint);
+  background: var(--surface-muted);
   color: var(--text-primary);
   font: inherit;
   font-size: var(--fs-sm);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.pf-lg-note-inp::placeholder {
+  color: var(--text-muted);
 }
 
 .pf-lg-note-inp:focus {
   outline: none;
-  border-color: var(--gray-900);
-  background: #ffffff;
+  border-color: var(--border-strong);
+  background: var(--surface);
 }
 
+/* 清透无硬边微凹切分预览带 */
 .pf-lg-split-prev {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px 9px;
+  gap: 5px;
+  padding: 4px 10px;
   border-radius: var(--radius-sm);
-  background: #f1f5f9;
+  background: var(--surface-muted);
   color: var(--text-secondary);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
@@ -386,10 +435,27 @@
   font-weight: 600;
 }
 
+.pf-lg-split-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  flex-shrink: 0;
+  margin-right: 1px;
+}
+
+.pf-lg-split-dot--a { background: var(--btn-primary-bg); }
+.pf-lg-split-dot--b { background: var(--mkt-down); }
+.pf-lg-split-dot--c { background: var(--success); }
+
 .pf-lg-split-prev--warn {
   background: var(--warn-soft);
-  border: 1px solid #fde68a;
-  color: #b45309;
+  border: 1px solid rgba(180, 83, 9, 0.24);
+  color: var(--warn);
+}
+
+.pf-lg-split-prev--warn strong {
+  color: var(--warn);
 }
 
 .pf-lg-inject-right {
@@ -399,7 +465,7 @@
   margin-left: auto;
 }
 
-/* 最近一次注入/分流浮动撤销提示（绝对定位浮于底部，0px 布局跳动） */
+/* 最近一次注入/分流浮动撤销提示（绝对定位浮于底部，0px 布局跳动，曜墨沉稳底） */
 .pf-lg-undo-toast {
   position: absolute;
   bottom: 14px;
@@ -413,12 +479,12 @@
   gap: 12px;
   padding: 8px 14px;
   border-radius: var(--radius-md);
-  border: 1.5px solid #09090b;
-  background: var(--btn-primary-bg);
-  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--bar-dark-bg);
+  color: var(--bar-dark-fg);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28);
+  box-shadow: var(--shadow-float);
 }
 
 .pf-lg-undo-actions {
@@ -432,20 +498,33 @@
   height: 22px;
   padding: 0 9px;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  border: 1px solid rgba(212, 163, 89, 0.45);
+  background: rgba(212, 163, 89, 0.18);
+  color: #f3d59b;
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.14s ease;
 }
 
 .pf-lg-undo-btn:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(212, 163, 89, 0.30);
 }
 
-/* 2. 三账本并排大卡（直出资金水位与精确可分流金额） */
+.pf-lg-undo-btn--close {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  padding: 0 6px;
+}
+
+.pf-lg-undo-btn--close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+/* 2. 三账本并排大卡（统一四段基线 + 2.5px 角色眉线区分攻防锁三层结构） */
 .pf-lg-books {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -453,31 +532,57 @@
 }
 
 .pf-lg-book {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 7px;
+  padding: 11px 12px 10px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface);
   cursor: pointer;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
   min-width: 0;
+}
+
+.pf-lg-book::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  background: var(--gray-300);
+}
+
+.pf-lg-book--a::before {
+  background: var(--btn-primary-bg);
+}
+
+.pf-lg-book--b::before {
+  background: var(--mkt-down);
+}
+
+.pf-lg-book--c {
+  background: linear-gradient(180deg, var(--surface) 0%, var(--success-soft) 100%);
+  border-color: rgba(140, 93, 40, 0.20);
+}
+
+.pf-lg-book--c::before {
+  background: var(--success);
 }
 
 .pf-lg-book:hover {
   border-color: var(--gray-400);
+  box-shadow: 0 2px 8px rgba(18, 22, 30, 0.05);
 }
 
 .pf-lg-book.is-active {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
-}
-
-.pf-lg-book--c {
-  background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
-  border-color: var(--info-border);
+  border-color: var(--border-strong);
+  background: var(--row-selected-bg);
+  box-shadow: 0 0 0 2px rgba(124, 45, 54, 0.12);
 }
 
 .pf-lg-book-hd {
@@ -487,26 +592,48 @@
   gap: 6px;
 }
 
+.pf-lg-book-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .pf-lg-book-name {
   font-size: var(--fs-base);
   font-weight: 600;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .pf-lg-book-role {
   font-size: var(--fs-xs);
   color: var(--text-muted);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
+/* 暗香槟金只进不出徽章 + SVG 锁图标 */
 .pf-lg-lock-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: #dbeafe;
-  color: var(--info-text);
+  border: 1px solid rgba(140, 93, 40, 0.24);
+  background: var(--success-soft);
+  color: var(--success);
   font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
+}
+
+.pf-lg-ico-lock {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: -1px;
 }
 
 .pf-lg-book-main {
@@ -518,10 +645,11 @@
 }
 
 .pf-lg-book-eq {
-  font-size: 18px;
+  font-size: 19px;
+  line-height: 1.15;
   font-weight: 700;
   color: var(--text-primary);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 .pf-lg-book-pool {
@@ -532,6 +660,7 @@
 
 .pf-lg-book-pool strong {
   color: var(--text-primary);
+  font-weight: 600;
 }
 
 .pf-lg-book-sub {
@@ -544,57 +673,70 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pf-lg-book-inflow {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
 .pf-lg-cap-wrap {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
 }
 
 .pf-lg-cap-track {
   display: inline-flex;
-  width: 48px;
+  width: 44px;
   height: 5px;
   border-radius: 99px;
   background: var(--gray-200);
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .pf-lg-cap-fill {
   display: block;
   height: 100%;
-  background: #3b82f6;
+  background: var(--mkt-down);
   border-radius: 99px;
 }
 
 .pf-lg-cap-fill.is-full {
-  background: #d97706;
+  background: var(--warn);
 }
 
-/* 卡片底部：分流金额直出区（核心视觉焦点） */
+/* 卡片底部：分流金额直出收口条 */
 .pf-lg-shunt-box {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 8px;
+  padding: 6px 9px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--surface-tint);
+  background: var(--surface-muted);
   font-size: var(--fs-sm);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
+.pf-lg-book--c .pf-lg-shunt-box {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(140, 93, 40, 0.16);
+}
+
+/* 就绪可执行态：暗香槟古铜金三元组（克制醒目，不与酒红主钮抢戏） */
 .pf-lg-shunt-box--ready {
-  border-color: #c4b5fd;
-  background: #f5f3ff;
-  color: #4c1d95;
+  border-color: rgba(140, 93, 40, 0.30);
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .pf-lg-shunt-box--warn {
-  border-color: #fde68a;
+  border-color: rgba(180, 83, 9, 0.28);
   background: var(--warn-soft);
-  color: #92400e;
+  color: var(--warn);
 }
 
 .pf-lg-shunt-box--done {
@@ -606,6 +748,7 @@
 .pf-lg-shunt-lock {
   display: inline-flex;
   align-items: center;
+  gap: 3px;
   height: 22px;
   padding: 0 7px;
   border-radius: 4px;
@@ -618,14 +761,6 @@
   flex-shrink: 0;
 }
 
-.pf-lg-win-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
 .pf-lg-shunt-text {
   display: flex;
   flex-direction: column;
@@ -634,32 +769,55 @@
   line-height: 1.35;
 }
 
+.pf-lg-shunt-main {
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pf-lg-shunt-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .pf-lg-shunt-text strong {
   color: var(--text-primary);
   font-weight: 600;
 }
 
+.pf-lg-shunt-box--ready .pf-lg-shunt-main,
 .pf-lg-shunt-box--ready .pf-lg-shunt-text strong {
-  color: #5b21b6;
+  color: var(--success);
+}
+
+.pf-lg-shunt-box--ready .pf-lg-shunt-sub {
+  color: var(--text-secondary);
 }
 
 .pf-lg-shunt-btn {
-  height: 22px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 9px;
   border-radius: 4px;
-  border: 1px solid #6d28d9;
-  background: #6d28d9;
-  color: #ffffff;
+  border: 1px solid var(--btn-done-bg);
+  background: var(--btn-done-bg);
+  color: var(--btn-done-fg);
   font: inherit;
   font-size: var(--fs-xs);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  box-shadow: 0 1px 4px rgba(148, 99, 44, 0.24);
+  transition: background 0.14s ease;
 }
 
 .pf-lg-shunt-btn:hover:not(:disabled) {
-  background: #5b21b6;
+  background: var(--btn-done-hover);
+  border-color: var(--btn-done-hover);
 }
 
 .pf-lg-shunt-btn:disabled {
@@ -673,7 +831,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 12px;
+  padding: 7px 14px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
   flex-shrink: 0;
@@ -689,66 +847,75 @@
 }
 
 .pf-lg-subbar-label {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--text-primary);
+  margin-right: 2px;
 }
 
 .pf-lg-seg {
   display: inline-flex;
   align-items: center;
-  height: 24px;
+  height: 26px;
   padding: 2px;
   border-radius: var(--radius-sm);
-  background: var(--gray-100);
+  background: var(--surface-muted);
   border: 1px solid var(--border);
   gap: 2px;
 }
 
 .pf-lg-seg-btn {
-  height: 18px;
-  padding: 0 7px;
+  height: 20px;
+  padding: 0 8px;
   border: none;
-  border-radius: 3px;
+  border-radius: 4px;
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+
+.pf-lg-seg-btn:hover {
+  color: var(--text-primary);
 }
 
 .pf-lg-seg-btn[aria-pressed="true"] {
   background: var(--surface);
   color: var(--text-primary);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 2px rgba(18, 22, 30, 0.08);
 }
 
 .pf-lg-search {
-  width: 144px;
-  height: 24px;
-  padding: 0 8px;
+  width: 152px;
+  height: 26px;
+  padding: 0 9px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--surface-muted);
   color: var(--text-primary);
   font: inherit;
   font-size: var(--fs-sm);
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 
 .pf-lg-search:focus {
   outline: none;
-  border-color: var(--gray-900);
+  border-color: var(--border-strong);
+  background: var(--surface);
 }
 
 .pf-lg-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  height: 26px;
-  padding: 0 9px;
+  height: 28px;
+  padding: 0 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
@@ -758,36 +925,48 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  transition: all 0.14s ease;
 }
 
 .pf-lg-btn--sm {
-  height: 24px;
-  padding: 0 8px;
+  height: 26px;
+  padding: 0 9px;
   font-size: var(--fs-sm);
 }
 
 .pf-lg-btn:hover:not(:disabled) {
-  border-color: var(--gray-900);
+  border-color: var(--border-strong);
   color: var(--text-primary);
+  background: var(--highlight-soft);
 }
 
+/* 唯一主钮：勃艮第酒红品牌聚焦色 */
 .pf-lg-btn--primary {
-  border-color: var(--gray-900);
-  background: var(--gray-900);
-  color: #ffffff;
+  border-color: var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
   font-weight: 600;
+  box-shadow: var(--btn-primary-shadow);
 }
 
 .pf-lg-btn--primary:hover:not(:disabled) {
-  background: var(--gray-700);
-  color: #ffffff;
+  background: var(--btn-primary-hover);
+  border-color: var(--btn-primary-hover);
+  color: var(--btn-primary-fg);
 }
 
 .pf-lg-btn--danger {
   border-color: var(--danger);
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: var(--danger);
+  color: #ffffff;
   font-weight: 600;
+}
+
+.pf-lg-btn--danger:hover:not(:disabled) {
+  opacity: 0.9;
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
 }
 
 .pf-lg-btn:disabled {
@@ -796,15 +975,22 @@
 }
 
 .pf-lg-filter-chip {
-  height: 22px;
-  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
   border-radius: var(--radius-pill);
-  border: 1px solid #2563eb;
-  background: #2563eb;
-  color: #ffffff;
+  border: 1px solid var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
   font: inherit;
   font-size: var(--fs-xs);
+  font-weight: 600;
   cursor: pointer;
+}
+
+.pf-lg-filter-chip:hover {
+  background: var(--btn-primary-hover);
 }
 
 .pf-lg-body-wrap {
@@ -816,12 +1002,12 @@
   overflow: hidden;
 }
 
-/* 悬浮补录/提现划转浮框（绝对定位浮于表格上方，0px 布局跳动 + 高对比立体边界 + 清晰字段表头） */
+/* 悬浮补录/提现划转浮框（绝对定位浮于表格上方，0px 布局跳动 + 酒红强描边 + 通透投影） */
 .pf-lg-entry-bar {
   position: absolute;
   top: 8px;
-  left: 12px;
-  right: 12px;
+  left: 14px;
+  right: 14px;
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -829,8 +1015,8 @@
   padding: 10px 12px;
   border-radius: var(--radius-md);
   border: 1.5px solid var(--border-strong);
-  background: #ffffff;
-  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.24), 0 0 0 4px rgba(24, 24, 27, 0.06);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
   font-size: var(--fs-sm);
 }
 
@@ -886,7 +1072,7 @@
   padding: 0 7px;
   border-radius: 4px;
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: var(--btn-primary-fg);
   font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -894,8 +1080,8 @@
 
 .pf-lg-entry-bar select,
 .pf-lg-entry-bar input {
-  height: 24px;
-  padding: 0 6px;
+  height: 26px;
+  padding: 0 7px;
   border-radius: 4px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -904,9 +1090,38 @@
   font-size: var(--fs-sm);
 }
 
+.pf-lg-entry-bar select:focus,
+.pf-lg-entry-bar input:focus {
+  outline: none;
+  border-color: var(--border-strong);
+}
+
+.pf-lg-static-val {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 4px;
+  border: 1px dashed var(--gray-300);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pf-lg-form-arrow {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  color: var(--text-muted);
+  font-size: var(--fs-base);
+  user-select: none;
+}
+
 .pf-lg-entry-err {
   width: 100%;
-  color: #dc2626;
+  color: var(--danger);
   font-size: var(--fs-sm);
   font-weight: 600;
 }
@@ -917,16 +1132,17 @@
   overflow: auto;
 }
 
+/* 流水表格：严格对齐全站字阶（th 12px / td 13px）+ 柔雾酒红悬停 + 原子批次成组 */
 .pf-lg-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
 }
 
 .pf-lg-table th,
 .pf-lg-table td {
-  padding: 6px 10px;
+  padding: 7px 12px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
@@ -936,7 +1152,8 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  font-size: var(--fs-xs);
+  padding: 6px 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-muted);
   background: var(--surface-tint);
@@ -948,8 +1165,32 @@
   text-align: right;
 }
 
-.pf-lg-table tbody tr:hover {
-  background: var(--surface-tint);
+.pf-lg-table tbody tr {
+  transition: background 0.12s ease;
+}
+
+.pf-lg-table tbody tr:hover,
+.pf-lg-table tbody tr.is-batch-hover {
+  background: var(--row-hover);
+}
+
+/* 同批次多行视觉成组：左侧极细语义竖线 + 组内柔化底边 */
+.pf-lg-table tbody tr[data-batch-kind="ext"] td:first-child {
+  box-shadow: inset 3px 0 0 rgba(124, 45, 54, 0.34);
+}
+
+.pf-lg-table tbody tr[data-batch-kind="hwm"] td:first-child {
+  box-shadow: inset 3px 0 0 rgba(140, 93, 40, 0.42);
+}
+
+.pf-lg-table tbody tr[data-batch-pos="first"] td,
+.pf-lg-table tbody tr[data-batch-pos="mid"] td {
+  border-bottom-color: rgba(18, 22, 30, 0.045);
+}
+
+.pf-lg-table tbody tr[data-batch-pos="mid"] .pf-lg-date-txt,
+.pf-lg-table tbody tr[data-batch-pos="last"] .pf-lg-date-txt {
+  opacity: 0.42;
 }
 
 .pf-lg-table tbody tr[data-reversed="true"] {
@@ -961,62 +1202,138 @@
   background: var(--danger-soft);
 }
 
+/* 资金流向列：转出弱化 → 轻箭头 → 转入加粗 */
+.pf-lg-from {
+  color: var(--text-secondary);
+}
+
+.pf-lg-flow-arr {
+  display: inline-block;
+  margin: 0 5px;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.pf-lg-to {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.pf-lg-code {
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.pf-lg-note-cell {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 语义胶囊（严格遵守同色系薄雾底-柔边-深字三元组，全站零亮蓝亮紫） */
 .pf-lg-pill {
   display: inline-flex;
   align-items: center;
-  height: 18px;
-  padding: 0 6px;
+  height: 20px;
+  padding: 0 7px;
   border-radius: 4px;
   font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
 }
 
-.pf-lg-pill--buy { background: var(--gray-100); color: var(--text-primary); }
-.pf-lg-pill--sell { background: var(--warn-soft); color: var(--warn); }
-.pf-lg-pill--bond { background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary); }
-.pf-lg-pill--div { background: var(--danger-soft); color: #dc2626; }
-.pf-lg-pill--ext { background: var(--info-bg); color: var(--info-text); }
-.pf-lg-pill--hwm { background: #f5f3ff; color: #6d28d9; }
-.pf-lg-pill--neg { background: var(--mkt-down-soft); color: var(--mkt-down); }
-.pf-lg-pill--contra { background: #fee2e2; color: var(--danger); }
+.pf-lg-pill--buy {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
 
-/* A 股红涨绿跌语义 */
+.pf-lg-pill--sell {
+  background: var(--warn-soft);
+  border: 1px solid rgba(180, 83, 9, 0.22);
+  color: var(--warn);
+}
+
+.pf-lg-pill--bond {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.pf-lg-pill--div {
+  background: var(--mkt-up-soft);
+  border: 1px solid rgba(166, 47, 54, 0.20);
+  color: var(--mkt-up);
+}
+
+.pf-lg-pill--ext {
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  color: var(--info-text);
+}
+
+.pf-lg-pill--hwm {
+  background: var(--success-soft);
+  border: 1px solid rgba(140, 93, 40, 0.24);
+  color: var(--success);
+}
+
+.pf-lg-pill--neg {
+  background: var(--mkt-down-soft);
+  border: 1px solid rgba(62, 92, 110, 0.22);
+  color: var(--mkt-down);
+}
+
+.pf-lg-pill--contra {
+  background: var(--danger-soft);
+  border: 1px solid rgba(166, 47, 54, 0.24);
+  color: var(--danger);
+}
+
+/* A 股红涨绿跌语义（对接 --mkt-up 朱砂陶红 / --mkt-down 冷石青） */
 .pf-lg-pos,
 .pf-lg-head-right strong.pf-lg-pos { color: var(--mkt-up); font-weight: 600; }
 .pf-lg-neg,
 .pf-lg-head-right strong.pf-lg-neg { color: var(--mkt-down); font-weight: 600; }
 .pf-lg-muted { color: var(--text-muted); }
-.pf-lg-warn-txt { color: #b45309; font-weight: 600; }
+.pf-lg-warn-txt { color: var(--warn); font-weight: 600; }
 
 .pf-lg-batch-tag {
   display: inline-block;
-  margin-left: 5px;
-  padding: 0 4px;
+  margin-left: 6px;
+  padding: 0 5px;
+  height: 17px;
+  line-height: 16px;
   border-radius: 3px;
-  background: var(--gray-100);
+  background: var(--surface-muted);
   border: 1px solid var(--border);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   color: var(--text-muted);
+  vertical-align: 1px;
 }
 
 .pf-lg-rev-btn {
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 3px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 4px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   cursor: pointer;
+  transition: all 0.12s ease;
 }
 
 .pf-lg-rev-btn:hover {
-  border-color: var(--border);
-  background: var(--surface);
-  color: var(--text-primary);
+  border-color: var(--highlight-light);
+  background: var(--highlight-soft);
+  color: var(--highlight-text);
 }
 
 .pf-lg-empty {

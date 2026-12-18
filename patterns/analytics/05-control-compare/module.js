@@ -63,7 +63,7 @@
       ],
       divs: [
         { id: "s1", date: "Q1–Q2", objEx: "策略 A 趋势仓位", objAbs: "动作簇 #01", ctrlEx: "满仓被动暴露指数", ctrlAbs: "Control：无择时暴露", treatEx: "按击球区规则分批建仓", treatAbs: "Treatment：规则筛选入场", delta: "+4.9%", tone: "pos" },
-        { id: "s2", date: "08 月回调", objEx: "策略 C 红利压舱", objAbs: "动作簇 #02", ctrlEx: "随指数回撤 −5.1%", ctrlAbs: "Control：随环境同步下跌", treatEx: "红利低波对冲仅回撤 −1.8%", treatAbs: "Treatment：防线机制缓冲", delta: "+3.3%", tone: "pos" }
+        { id: "s2", date: "08 月回调", objEx: "策略 C · 永续红利", objAbs: "动作簇 #02", ctrlEx: "随指数回撤 −5.1%", ctrlAbs: "Control：随环境同步下跌", treatEx: "红利低波对冲仅回撤 −1.8%", treatAbs: "Treatment：防线机制缓冲", delta: "+3.3%", tone: "pos" }
       ]
     },
     "rule-version": {

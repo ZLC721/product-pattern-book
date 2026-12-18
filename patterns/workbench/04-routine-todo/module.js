@@ -164,7 +164,7 @@
             openDate: "12-31",
             title: "季末账本高水位分流复核",
             abstractTitle: "周期高水位分流核查",
-            desc: "检查账本 A/B 是否创历史新高，满足条件时执行向稳健账本分流",
+            desc: "检查账本 A/B 是否创历史新高，满足条件时执行向账本 C 永续红利分流",
             abstractDesc: "核查周期净值高水位并执行分流",
             paused: false
           },
@@ -236,7 +236,7 @@
         '<div data-role="plan-body" class="rt-modal__body"></div>' +
         '<div class="rt-modal__foot">' +
           '<span data-role="plan-stat" style="font-size:12px;color:var(--text-muted);"></span>' +
-          '<button type="button" data-role="plan-rules" class="btn btn--primary">前往系统设置 ↗</button>' +
+          '<button type="button" data-role="plan-rules" class="btn btn--primary">管理定期计划 ↗</button>' +
         "</div>" +
       "</div>";
     document.body.appendChild(planMask);
@@ -485,8 +485,63 @@
 
     reset(opts.preset === "done");
 
+    function syncSchedules(schedules) {
+      if (!Array.isArray(schedules)) return;
+      const basePool = Array.isArray(opts.customItems) && opts.customItems.length ? opts.customItems : BASE_CURRENT;
+      const statusMap = {};
+      items.forEach((it) => { statusMap[it.id] = it.status; });
+
+      /* 1. 同步当前窗口定期待办（周/月级启用项 + 自定义新增项，保留已完成状态） */
+      const nextItems = [];
+      schedules.forEach((s) => {
+        if (!s || (s.freq !== "week" && s.freq !== "month")) return;
+        if (!s.enabled) return;
+        const base = basePool.find((b) => b.id === s.id);
+        if (base) {
+          nextItems.push(Object.assign({}, base, {
+            title: s.title || base.title,
+            cadence: s.cadence || base.cadence,
+            archetype: s.archetype || base.archetype,
+            status: statusMap[s.id] || (base.defaultDone ? "done" : "pending")
+          }));
+        } else {
+          nextItems.push({
+            id: s.id,
+            archetype: s.archetype || "周期巡检",
+            abstractArchetype: "自定义例行项",
+            cadence: s.cadence || "每月 1 日",
+            abstractCadence: s.freq === "week" ? "周周期窗口" : "月周期窗口",
+            title: s.title,
+            abstractTitle: s.title,
+            desc: "来自「系统设置 → 定期与提醒」的自定义例行计划（完成后可直接勾选）",
+            abstractDesc: "系统设置配置的自定义周期任务",
+            actionLabel: null,
+            abstractAction: null,
+            status: statusMap[s.id] || "pending"
+          });
+        }
+      });
+      if (nextItems.length > 0 || schedules.some((s) => s.freq === "week" || s.freq === "month")) {
+        items = nextItems;
+      }
+
+      /* 2. 同步「未来计划」暂停态 */
+      const mapUp = { "rt-rot-trend": "up-w-trend", "rt-q-hwm": "up-q-hwm", "rt-y-goal": "up-y-goal" };
+      upcomingColumns.forEach((col) => {
+        col.items.forEach((up) => {
+          const match = schedules.find((s) => mapUp[s.id] === up.id || s.id === up.id);
+          if (match) up.paused = !match.enabled;
+        });
+      });
+
+      render();
+      if (!planMask.hidden) renderPlanModal();
+      notifyState();
+    }
+
     return {
       reset,
+      syncSchedules,
       setIsMain(flag) {
         isMain = !!flag;
         render();

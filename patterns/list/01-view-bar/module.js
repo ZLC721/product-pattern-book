@@ -23,9 +23,9 @@
   const DEFAULT_FILTER_OPTS = {
     strategy: [
       { id: "all", labelEx: "不限", labelAbs: "全部" },
-      { id: "策略 A · 核心趋势", labelEx: "策略 A", labelAbs: "归属 A" },
-      { id: "策略 B · 波段轮动", labelEx: "策略 B", labelAbs: "归属 B" },
-      { id: "策略 C · 红利压舱", labelEx: "策略 C", labelAbs: "归属 C" }
+      { id: "策略 A · 周期轮动", labelEx: "策略 A", labelAbs: "归属 A" },
+      { id: "策略 B · 趋势突破", labelEx: "策略 B", labelAbs: "归属 B" },
+      { id: "策略 C · 永续红利", labelEx: "策略 C", labelAbs: "归属 C" }
     ],
     sector: [
       { id: "all", labelEx: "不限", labelAbs: "全部" },

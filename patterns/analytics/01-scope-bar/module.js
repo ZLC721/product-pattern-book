@@ -15,14 +15,14 @@
     },
     {
       id: "strategy-a",
-      labelEx: "策略 A · 核心趋势",
+      labelEx: "策略 A · 周期轮动",
       labelAbs: "业务线 A",
       thesisAbs: "定性驱动主逻辑 + 对象切片（横向切）",
       defaultHealth: "ok"
     },
     {
       id: "strategy-b",
-      labelEx: "策略 B · 波段轮动",
+      labelEx: "策略 B · 趋势突破",
       labelAbs: "业务线 B",
       thesisAbs: "有序链路主逻辑 + 纵向走势与事件回放 / 机制对照比",
       defaultHealth: "ok",
@@ -30,7 +30,7 @@
     },
     {
       id: "strategy-c",
-      labelEx: "策略 C · 红利压舱",
+      labelEx: "策略 C · 永续红利",
       labelAbs: "业务线 C",
       thesisAbs: "严格数学恒等主逻辑 + 对象二维张力象限",
       defaultHealth: "ok"

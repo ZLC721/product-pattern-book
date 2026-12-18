@@ -51,42 +51,42 @@
   const CANDIDATE_CATALOG = [
     {
       code: "CZ-J", nameEx: "成长样本 J", nameAbs: "候选对象 #10",
-      sectorEx: "科技制造", sectorAbs: "分类 II", defaultStrategy: "策略 A · 核心趋势",
+      sectorEx: "科技制造", sectorAbs: "分类 II", defaultStrategy: "策略 A · 周期轮动",
       price: 34.2, suggestedTrigger: 32.0, valPct: 26, divYield: 1.8, pe: 19.4, roe: 17.6, mcap: 640,
       spark: [38, 37.2, 36.5, 36.8, 35.9, 35.4, 34.9, 35.2, 34.6, 34.4, 34.1, 34.2],
       thesisEx: "国产替代订单可见度高，等待回踩 32.00 安全边际。"
     },
     {
       code: "DL-K", nameEx: "电力样本 K", nameAbs: "候选对象 #11",
-      sectorEx: "能源公用", sectorAbs: "分类 III", defaultStrategy: "策略 C · 红利压舱",
+      sectorEx: "能源公用", sectorAbs: "分类 III", defaultStrategy: "策略 C · 永续红利",
       price: 15.8, suggestedTrigger: 16.0, valPct: 22, divYield: 5.4, pe: 11.8, roe: 13.2, mcap: 1820,
       spark: [17.1, 16.9, 16.8, 16.5, 16.4, 16.3, 16.1, 16.0, 15.9, 15.8, 15.7, 15.8],
       thesisEx: "水电来水修复 + 稳健分红承诺，已触及红利压舱买点线。"
     },
     {
       code: "XF-L", nameEx: "食品样本 L", nameAbs: "候选对象 #12",
-      sectorEx: "消费蓝筹", sectorAbs: "分类 I", defaultStrategy: "策略 A · 核心趋势",
+      sectorEx: "消费蓝筹", sectorAbs: "分类 I", defaultStrategy: "策略 A · 周期轮动",
       price: 52.6, suggestedTrigger: 48.0, valPct: 33, divYield: 3.6, pe: 21.5, roe: 22.8, mcap: 980,
       spark: [49.2, 50.1, 51.0, 50.8, 51.6, 52.2, 52.0, 52.9, 53.1, 52.7, 52.5, 52.6],
       thesisEx: "渠道库存健康、ROE 稳居 20%+，等待情绪回调入池。"
     },
     {
       code: "HG-M", nameEx: "化工样本 M", nameAbs: "候选对象 #13",
-      sectorEx: "周期材料", sectorAbs: "分类 IV", defaultStrategy: "策略 B · 波段轮动",
+      sectorEx: "周期材料", sectorAbs: "分类 IV", defaultStrategy: "策略 B · 趋势突破",
       price: 21.4, suggestedTrigger: 20.5, valPct: 29, divYield: 3.1, pe: 14.2, roe: 11.4, mcap: 420,
       spark: [23.8, 23.1, 22.6, 22.9, 22.2, 21.9, 21.7, 21.5, 21.8, 21.5, 21.3, 21.4],
       thesisEx: "行业资本开支见顶回落，距底部区间仅差 +4.4%。"
     },
     {
       code: "YL-N", nameEx: "器械样本 N", nameAbs: "候选对象 #14",
-      sectorEx: "消费蓝筹", sectorAbs: "分类 I", defaultStrategy: "策略 A · 核心趋势",
+      sectorEx: "消费蓝筹", sectorAbs: "分类 I", defaultStrategy: "策略 A · 周期轮动",
       price: 76.5, suggestedTrigger: 68.0, valPct: 44, divYield: 2.1, pe: 24.8, roe: 19.5, mcap: 1150,
       spark: [72.0, 73.1, 73.8, 74.5, 74.0, 75.2, 75.8, 76.1, 75.9, 76.4, 76.2, 76.5],
       thesisEx: "海外装机持续放量，先入深度跟踪等待估值消化。"
     },
     {
       code: "YH-P", nameEx: "银行样本 P", nameAbs: "候选对象 #15",
-      sectorEx: "能源公用", sectorAbs: "分类 III", defaultStrategy: "策略 C · 红利压舱",
+      sectorEx: "能源公用", sectorAbs: "分类 III", defaultStrategy: "策略 C · 永续红利",
       price: 7.45, suggestedTrigger: 7.20, valPct: 19, divYield: 6.1, pe: 5.4, roe: 10.8, mcap: 3260,
       spark: [7.8, 7.75, 7.7, 7.62, 7.6, 7.55, 7.52, 7.5, 7.48, 7.46, 7.44, 7.45],
       thesisEx: "高股息防御底仓候选，股息率超 6%，息差企稳观察。"
@@ -133,7 +133,7 @@
     const raw = [
       {
         id: "w-1", code: "LC-A", nameEx: "蓝筹样本 A", nameAbs: "对象 #01",
-        strategyEx: "策略 A · 核心趋势", strategyAbs: "归属 A", sectorEx: "消费蓝筹", sectorAbs: "分类 I",
+        strategyEx: "策略 A · 周期轮动", strategyAbs: "归属 A", sectorEx: "消费蓝筹", sectorAbs: "分类 I",
         stage: "triggered", price: 42.8, triggerPrice: 43.5, valPct: 18, divYield: 4.2,
         pe: 14.6, roe: 21.4, mcap: 2140, updatedAt: "12-03",
         spark: [47.2, 46.8, 46.1, 45.9, 45.2, 44.8, 44.5, 44.0, 43.7, 43.2, 43.0, 42.8],
@@ -148,7 +148,7 @@
       },
       {
         id: "w-2", code: "KJ-D", nameEx: "科技样本 D", nameAbs: "对象 #02",
-        strategyEx: "策略 A · 核心趋势", strategyAbs: "归属 A", sectorEx: "科技制造", sectorAbs: "分类 II",
+        strategyEx: "策略 A · 周期轮动", strategyAbs: "归属 A", sectorEx: "科技制造", sectorAbs: "分类 II",
         stage: "triggered", price: 68.2, triggerPrice: 69.0, valPct: 24, divYield: 1.4,
         pe: 22.8, roe: 18.9, mcap: 1380, updatedAt: "12-03",
         spark: [74.5, 73.9, 73.2, 72.1, 71.8, 71.0, 70.6, 70.1, 69.5, 69.1, 68.6, 68.2],
@@ -163,7 +163,7 @@
       },
       {
         id: "w-3", code: "GX-E", nameEx: "高息样本 E", nameAbs: "对象 #03",
-        strategyEx: "策略 C · 红利压舱", strategyAbs: "归属 C", sectorEx: "能源公用", sectorAbs: "分类 III",
+        strategyEx: "策略 C · 永续红利", strategyAbs: "归属 C", sectorEx: "能源公用", sectorAbs: "分类 III",
         stage: "near", price: 18.6, triggerPrice: 18.0, valPct: 28, divYield: 5.6,
         pe: 9.8, roe: 14.5, mcap: 2890, updatedAt: "12-01",
         spark: [19.8, 19.6, 19.4, 19.5, 19.2, 19.0, 18.9, 18.8, 18.9, 18.7, 18.6, 18.6],
@@ -177,7 +177,7 @@
       },
       {
         id: "w-4", code: "GY-F", nameEx: "公用样本 F", nameAbs: "对象 #04",
-        strategyEx: "策略 C · 红利压舱", strategyAbs: "归属 C", sectorEx: "能源公用", sectorAbs: "分类 III",
+        strategyEx: "策略 C · 永续红利", strategyAbs: "归属 C", sectorEx: "能源公用", sectorAbs: "分类 III",
         stage: "near", price: 12.4, triggerPrice: 11.9, valPct: 31, divYield: 5.1,
         pe: 11.2, roe: 12.8, mcap: 1520, updatedAt: "11-29",
         spark: [13.1, 13.0, 12.9, 12.85, 12.8, 12.7, 12.6, 12.65, 12.55, 12.5, 12.42, 12.4],
@@ -191,7 +191,7 @@
       },
       {
         id: "w-5", code: "ZQ-B", nameEx: "周期样本 B", nameAbs: "对象 #05",
-        strategyEx: "策略 B · 波段轮动", strategyAbs: "归属 B", sectorEx: "周期材料", sectorAbs: "分类 IV",
+        strategyEx: "策略 B · 趋势突破", strategyAbs: "归属 B", sectorEx: "周期材料", sectorAbs: "分类 IV",
         stage: "tracking", price: 26.5, triggerPrice: 23.5, valPct: 46, divYield: 2.8,
         pe: 15.4, roe: 10.6, mcap: 760, updatedAt: "11-24",
         spark: [24.2, 24.8, 25.1, 25.9, 26.4, 27.0, 26.8, 26.6, 26.9, 26.7, 26.4, 26.5],
@@ -205,7 +205,7 @@
       },
       {
         id: "w-6", code: "XF-C", nameEx: "消费样本 C", nameAbs: "对象 #06",
-        strategyEx: "策略 B · 波段轮动", strategyAbs: "归属 B", sectorEx: "消费蓝筹", sectorAbs: "分类 I",
+        strategyEx: "策略 B · 趋势突破", strategyAbs: "归属 B", sectorEx: "消费蓝筹", sectorAbs: "分类 I",
         stage: "tracking", price: 35.1, triggerPrice: 30.8, valPct: 52, divYield: 2.2,
         pe: 23.1, roe: 16.2, mcap: 890, updatedAt: "11-20",
         spark: [33.8, 34.1, 34.5, 34.9, 35.2, 35.6, 35.4, 35.0, 35.3, 35.2, 35.0, 35.1],
@@ -219,7 +219,7 @@
       },
       {
         id: "w-7", code: "YY-G", nameEx: "医药样本 G", nameAbs: "对象 #07",
-        strategyEx: "策略 A · 核心趋势", strategyAbs: "归属 A", sectorEx: "消费蓝筹", sectorAbs: "分类 II",
+        strategyEx: "策略 A · 周期轮动", strategyAbs: "归属 A", sectorEx: "消费蓝筹", sectorAbs: "分类 II",
         stage: "tracking", price: 54.9, triggerPrice: 46.0, valPct: 39, divYield: 1.9,
         pe: 26.4, roe: 15.8, mcap: 1120, updatedAt: "11-20",
         spark: [50.4, 51.2, 52.0, 52.8, 53.5, 54.1, 54.6, 54.2, 54.8, 55.1, 54.7, 54.9],
@@ -233,7 +233,7 @@
       },
       {
         id: "w-8", code: "ZZ-H", nameEx: "制造样本 H", nameAbs: "对象 #08",
-        strategyEx: "策略 B · 波段轮动", strategyAbs: "归属 B", sectorEx: "科技制造", sectorAbs: "分类 II",
+        strategyEx: "策略 B · 趋势突破", strategyAbs: "归属 B", sectorEx: "科技制造", sectorAbs: "分类 II",
         stage: "paused", price: 81.4, triggerPrice: 62.0, valPct: 74, divYield: 0.8,
         pe: 36.2, roe: 13.4, mcap: 680, updatedAt: "11-15",
         spark: [65.2, 67.5, 69.8, 71.2, 73.4, 75.0, 76.8, 78.2, 79.1, 80.4, 80.9, 81.4],
@@ -247,7 +247,7 @@
       },
       {
         id: "w-9", code: "JR-I", nameEx: "金融样本 I", nameAbs: "对象 #09",
-        strategyEx: "策略 C · 红利压舱", strategyAbs: "归属 C", sectorEx: "能源公用", sectorAbs: "分类 III",
+        strategyEx: "策略 C · 永续红利", strategyAbs: "归属 C", sectorEx: "能源公用", sectorAbs: "分类 III",
         stage: "paused", price: 9.85, triggerPrice: 8.1, valPct: 61, divYield: 4.8,
         pe: 6.9, roe: 11.1, mcap: 4120, updatedAt: "11-10",
         spark: [8.9, 9.05, 9.2, 9.3, 9.45, 9.5, 9.6, 9.72, 9.78, 9.8, 9.82, 9.85],
@@ -268,7 +268,7 @@
     return [
       {
         id: "lg-1", ledgerNo: "TX-20261202-01", code: "LC-A", nameEx: "蓝筹样本 A", nameAbs: "对象 #01",
-        strategyEx: "策略 A · 核心趋势", strategyAbs: "归属 A", eventType: "buy", stage: "buy",
+        strategyEx: "策略 A · 周期轮动", strategyAbs: "归属 A", eventType: "buy", stage: "buy",
         date: "2026-12-02", amount: 42900, qty: 1000, price: 42.90, ruleCheck: "已过核对单",
         summaryEx: "回踩买点线执行首笔 1/3 试探仓，单票仓位 6.4% 符合规则。",
         summaryAbs: "由上游决策核对单派生生成，校验通过，不可物理删除。",
@@ -276,7 +276,7 @@
       },
       {
         id: "lg-2", ledgerNo: "TX-20261128-04", code: "ZQ-B", nameEx: "周期样本 B", nameAbs: "对象 #05",
-        strategyEx: "策略 B · 波段轮动", strategyAbs: "归属 B", eventType: "sell", stage: "sell",
+        strategyEx: "策略 B · 趋势突破", strategyAbs: "归属 B", eventType: "sell", stage: "sell",
         date: "2026-11-28", amount: -31800, qty: 1200, price: 26.50, ruleCheck: "延迟止损",
         summaryEx: "跌破波段止损线后延迟 2 日才清仓，造成 −2.1% 额外拖累。",
         summaryAbs: "反向派生记录，标记为规则偏离样本以供复盘。",
@@ -284,7 +284,7 @@
       },
       {
         id: "lg-3", ledgerNo: "TX-20261125-02", code: "GX-E", nameEx: "高息样本 E", nameAbs: "对象 #03",
-        strategyEx: "策略 C · 红利压舱", strategyAbs: "归属 C", eventType: "dividend", stage: "dividend",
+        strategyEx: "策略 C · 永续红利", strategyAbs: "归属 C", eventType: "dividend", stage: "dividend",
         date: "2026-11-25", amount: 3640, qty: 0, price: 0, ruleCheck: "自动入账",
         summaryEx: "中期现金分红自动入账，已计入策略 C 现金流收益口径。",
         summaryAbs: "周期性收益事件，由底层账户流水自动派生。",
@@ -292,7 +292,7 @@
       },
       {
         id: "lg-4", ledgerNo: "TX-20261119-07", code: "XF-C", nameEx: "消费样本 C", nameAbs: "对象 #06",
-        strategyEx: "策略 B · 波段轮动", strategyAbs: "归属 B", eventType: "adjust", stage: "adjust",
+        strategyEx: "策略 B · 趋势突破", strategyAbs: "归属 B", eventType: "adjust", stage: "adjust",
         date: "2026-11-19", amount: 0, qty: 0, price: 34.80, ruleCheck: "纠错红冲",
         summaryEx: "原流水 TX-20261118-03 成交价误录为 35.80，已通过红冲留痕更正为 34.80。",
         summaryAbs: "C 类事实流水严禁物理删除，错误通过冲正记录保留审计轨迹。",
@@ -300,7 +300,7 @@
       },
       {
         id: "lg-5", ledgerNo: "TX-20261114-01", code: "GY-F", nameEx: "公用样本 F", nameAbs: "对象 #04",
-        strategyEx: "策略 C · 红利压舱", strategyAbs: "归属 C", eventType: "buy", stage: "buy",
+        strategyEx: "策略 C · 永续红利", strategyAbs: "归属 C", eventType: "buy", stage: "buy",
         date: "2026-11-14", amount: 24400, qty: 2000, price: 12.20, ruleCheck: "已过核对单",
         summaryEx: "红利压舱常规加仓，股息率 5.2% 满足建仓底线。",
         summaryAbs: "由上游决策核对单派生生成，校验通过。",

@@ -55,7 +55,7 @@
         {
           id: "dividend",
           icon: "dividend",
-          labelEx: "策略 C · 稳健收息",
+          labelEx: "策略 C · 永续红利",
           labelAbs: "业务线 C（压舱）",
           tagEx: "C",
           tagAbs: "C",

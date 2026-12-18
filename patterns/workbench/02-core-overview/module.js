@@ -110,7 +110,7 @@
           '<div class="co-track-row" data-alert="none">' +
             '<div class="co-track-kv">' +
               '<span class="co-track-title"><span class="co-dot" data-state="ok"></span><span>策略 A</span></span>' +
-              '<span class="co-track-kv__label">核心趋势</span>' +
+              '<span class="co-track-kv__label">周期轮动</span>' +
             "</div>" +
             '<div class="co-track-kv">' +
               '<span class="co-track-kv__label">年度收益 / 环比</span>' +
@@ -128,7 +128,7 @@
           '<div data-role="row-b" class="co-track-row" data-alert="none">' +
             '<div class="co-track-kv">' +
               '<span class="co-track-title"><span data-role="rowb-dot" class="co-dot" data-state="ok"></span><span>策略 B</span></span>' +
-              '<span class="co-track-kv__label">波段轮动</span>' +
+              '<span class="co-track-kv__label">趋势突破</span>' +
             "</div>" +
             '<div class="co-track-kv">' +
               '<span class="co-track-kv__label">年度收益 / 环比</span>' +
@@ -146,7 +146,7 @@
           '<div class="co-track-row" data-alert="none">' +
             '<div class="co-track-kv">' +
               '<span class="co-track-title"><span class="co-dot" data-state="ok"></span><span>策略 C</span></span>' +
-              '<span class="co-track-kv__label">红利压舱</span>' +
+              '<span class="co-track-kv__label">永续红利</span>' +
             "</div>" +
             '<div class="co-track-kv">' +
               '<span class="co-track-kv__label">年度收益 / 预期年息</span>' +

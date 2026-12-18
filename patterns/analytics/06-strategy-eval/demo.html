@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="editorial">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>06 策略评估中枢 · Demo — product-pattern-book</title>
+  <link rel="stylesheet" href="../../../tokens.css" />
+  <link rel="stylesheet" href="./module.css" />
+  <style>
+    body { margin: 0; background: var(--bg); font-family: var(--font-sans); color: var(--text-primary); }
+    .page { max-width: 1240px; margin: 0 auto; padding: 18px 20px 40px; display: flex; flex-direction: column; gap: 12px; }
+    .stage { height: 628px; position: relative; }
+    .echo { padding: 9px 12px; border-radius: var(--radius-md); border: 1px dashed var(--gray-300); background: var(--surface); font-size: 12px; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="stage"><div id="mount" style="height:100%;"></div></div>
+    <div class="echo" id="echo">点击上方策略专属体检卡可联动下方分析视图，支持 ⛶ 放大看走势大图。</div>
+  </main>
+  <script src="./module.js"></script>
+  <script>
+    const echo = document.getElementById("echo");
+    window.PPBModules.strategyEvalHub.mount(document.getElementById("mount"), {
+      scope: "all",
+      fixedHeight: true,
+      onOpenLedger(s) { echo.textContent = "跳往「资金台账 → 成交台账」（scope=" + s + "）"; },
+      onDrillEtf(id) { echo.textContent = "下钻至「策略 A · 趋势划分」（ETF=" + id + "）"; },
+      onOpenReview(snap) { echo.textContent = "携带数据快照跳转「日复盘」：" + snap.title + " · " + (snap.ab ? snap.ab.total : ""); }
+    });
+  </script>
+</body>
+</html>
