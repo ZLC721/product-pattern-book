@@ -252,14 +252,24 @@
 
           '<div class="sn-foot">' +
             ftHtml +
-            '<div class="sn-status" title="' + escapeHtml(freshTxt) + '">' +
-              '<span class="sn-status__dot" data-stale="' + (freshness.stale ? "true" : "false") + '"></span>' +
-              '<span class="sn-status__text">' + escapeHtml(freshTxt) + "</span>" +
-            "</div>" +
+            '<button type="button" class="sn-status" data-role="open-sync" title="' + escapeHtml(freshTxt + " · 点击执行日终更新 / 查看同步详情") + '">' +
+              '<span class="sn-status__left">' +
+                '<span class="sn-status__dot" data-stale="' + (freshness.stale ? "true" : "false") + '"></span>' +
+                '<span class="sn-status__text">' + escapeHtml(freshTxt) + "</span>" +
+              "</span>" +
+              '<span class="sn-status__act" aria-hidden="true">↻</span>' +
+            "</button>" +
           "</div>" +
         "</aside>";
 
       /* 绑定事件 */
+      const syncBtn = container.querySelector('[data-role="open-sync"]');
+      if (syncBtn) {
+        syncBtn.addEventListener("click", () => {
+          if (typeof opts.onSyncClick === "function") opts.onSyncClick();
+        });
+      }
+
       const collapseBtn = container.querySelector('[data-role="toggle-collapse"]');
       if (collapseBtn) {
         collapseBtn.addEventListener("click", () => {

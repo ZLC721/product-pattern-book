@@ -137,7 +137,7 @@
         { lotId: "2026-10-芯片", strategyId: "rotation", etfId: "516350", name: "芯片", code: "516350.SH", track: "科技", buyDate: "2026-10-09", shares: 3000, buyPrice: 1.290, curPrice: 1.350, peakPrice: 1.410, riskLine: 1.269, isParking: false },
         { lotId: "2026-10-央企红利", strategyId: "rotation", etfId: "561580", name: "央企红利", code: "561580.SH", track: "红利低波", buyDate: "2026-10-09", shares: 6000, buyPrice: 1.260, curPrice: 1.288, peakPrice: 1.310, riskLine: 1.179, isParking: false },
         { lotId: "2026-11-医药龙头", strategyId: "rotation", etfId: "512010", name: "医药龙头", code: "512010.SH", track: "医药", buyDate: "2026-11-02", shares: 8000, buyPrice: 0.375, curPrice: 0.387, peakPrice: 0.398, riskLine: 0.358, isParking: false },
-        { lotId: "2026-10-家电", strategyId: "rotation", etfId: "159996", name: "家电", code: "159996.SZ", track: "消费", buyDate: "2026-10-09", shares: 5000, buyPrice: 1.410, curPrice: 1.372, peakPrice: 1.542, riskLine: 1.388, isParking: false },
+        { lotId: "2026-10-家电", strategyId: "rotation", etfId: "159996", name: "家电", code: "159996.SZ", track: "消费", buyDate: "2026-10-09", shares: 5000, buyPrice: 1.410, curPrice: 1.372, peakPrice: 1.542, riskLine: 1.388, stickyStopSince: "2026-11-27", stickyStopOverdue: 2, isParking: false },
         { lotId: "停泊-低波债券A", strategyId: "rotation", etfId: "511380", name: "低波债券 A", code: "511010.SH", track: "现金停泊", buyDate: "2026-09-15", shares: 300, buyPrice: 9.960, curPrice: 10.000, peakPrice: 10.010, riskLine: null, isParking: true }
       ],
       trades: [
@@ -192,7 +192,9 @@
       const distToRiskPct = l.riskLine && l.curPrice > 0 ? (l.curPrice - l.riskLine) / l.curPrice : null;
       const riskSpanPct = l.riskLine && peakP > 0 ? Math.max(0.01, (peakP - l.riskLine) / peakP) : 0.10;
       const nearRisk = distToRiskPct !== null && distToRiskPct <= 0.04;
-      const breachedRisk = distToRiskPct !== null && distToRiskPct < 0;
+      const stickyStop = Boolean(l.stickyStopSince && !l.isParking);
+      const stickyRebounded = Boolean(stickyStop && l.riskLine && l.curPrice >= l.riskLine);
+      const breachedRisk = (distToRiskPct !== null && distToRiskPct < 0) || stickyStop;
       const meta = getStrategyMeta(l.strategyId);
       const assetType = l.isParking ? "现金停泊" : (l.assetType || (meta && meta.id === "rotation" ? "ETF 基金" : "个股"));
       return Object.assign({}, l, {
@@ -209,6 +211,8 @@
         distToRiskPct,
         riskSpanPct,
         nearRisk,
+        stickyStop,
+        stickyRebounded,
         breachedRisk
       });
     }
@@ -1063,9 +1067,10 @@
     /* ===== 业务回写与补录接口 ===== */
     function recordDecisionBuys(execDate, rows, note) {
       const active = (rows || []).filter((r) => r.included && r.lotShares > 0);
-      if (!active.length) return;
+      if (!active.length) return [];
       const date = execDate || "2026-12-01";
       let totalOutlay = 0;
+      const createdTradeIds = [];
       active.forEach((r) => {
         totalOutlay += Number(r.rowOutlay || r.paidAmt || 0);
         const lotId = date.slice(0, 7) + "-" + r.name;
@@ -1090,8 +1095,12 @@
             isParking: false
           });
         }
+        const tid = nextId("TR");
+        createdTradeIds.push(tid);
+        const devNote = r.isDeviated && r.deviationLabel ? ("[" + r.deviationLabel + "] ") : "";
+        const baseNote = note ? ("05 月度决策回写 · " + note) : "05 月度决策回写买入";
         state.trades.unshift({
-          id: nextId("TR"),
+          id: tid,
           date,
           strategyId: "rotation",
           type: "buy",
@@ -1104,13 +1113,50 @@
           fee: Number(r.buyFee.toFixed(2)),
           netCashflow: Number((-r.rowOutlay).toFixed(2)),
           realizedPnl: null,
-          note: note ? ("05 月度决策回写 · " + note) : "05 月度决策回写买入",
+          deviationTag: r.isDeviated ? (r.deviationTag || null) : null,
+          deviationLabel: r.isDeviated ? (r.deviationLabel || null) : null,
+          note: devNote + baseNote,
           reversed: false,
           reversalOf: null
         });
       });
       if (totalOutlay > 0) {
         state.cashByStrategy.rotation = Math.max(0, Number(((state.cashByStrategy.rotation || 0) - totalOutlay).toFixed(2)));
+      }
+      emit();
+      return createdTradeIds;
+    }
+
+    function reverseDecisionBuys(tradeIds) {
+      if (!Array.isArray(tradeIds) || !tradeIds.length) return;
+      const idSet = new Set(tradeIds);
+      let refund = 0;
+      const remaining = [];
+      state.trades.forEach((t) => {
+        if (idSet.has(t.id) && !t.reversed) {
+          refund += Math.abs(Number(t.netCashflow) || 0);
+          const lot = state.lots.find((l) => l.lotId === t.lotId && l.strategyId === t.strategyId);
+          if (lot) {
+            lot.shares = Math.max(0, lot.shares - t.shares);
+          }
+        } else {
+          remaining.push(t);
+        }
+      });
+      state.trades = remaining;
+      if (refund > 0) {
+        state.cashByStrategy.rotation = Number(((state.cashByStrategy.rotation || 0) + refund).toFixed(2));
+      }
+      emit();
+    }
+
+    function applyDailySyncStep(syncInfo) {
+      const info = syncInfo || {};
+      const lot = state.lots.find((l) => l.lotId === "2026-10-家电" && l.shares > 0);
+      if (lot && info.applianceClose) {
+        lot.curPrice = Number(info.applianceClose);
+        lot.stickyStopSince = lot.stickyStopSince || "2026-11-27";
+        lot.stickyStopOverdue = (lot.stickyStopOverdue || 2) + 1;
       }
       emit();
     }
@@ -1475,7 +1521,9 @@
       getDividends,
       getTransfers,
       recordDecisionBuys,
+      reverseDecisionBuys,
       recordDecisionExit,
+      applyDailySyncStep,
       recordDividend,
       recordBondTransfer,
       addManualTrade,

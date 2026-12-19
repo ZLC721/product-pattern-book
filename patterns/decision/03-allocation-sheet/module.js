@@ -92,6 +92,20 @@
             diffEl.hidden = true;
           }
         }
+
+        const devWrap = tr.querySelector('[data-cell="dev-wrap"]');
+        if (devWrap) {
+          if (r.isDeviated) {
+            devWrap.hidden = false;
+            const sel = devWrap.querySelector('[data-dev-id]');
+            if (sel && document.activeElement !== sel) {
+              sel.value = r.deviationTag || (r.included ? "subjective" : "cash_limit");
+              sel.disabled = data.committed;
+            }
+          } else {
+            devWrap.hidden = true;
+          }
+        }
       });
 
       const setTot = (role, txt) => {
@@ -149,12 +163,23 @@
         );
       }
 
+      const devReasons = (ENG && ENG.DEVIATION_REASONS) || [
+        { key: "cash_limit", label: "资金不足跳过" },
+        { key: "subjective", label: "主动减仓/增配" },
+        { key: "exec_delay", label: "执行顺延" },
+        { key: "rule_adjust", label: "规则微调" }
+      ];
+
       const rowsHtml = data.rows
         .map((r) => {
           const diffTxt = r.included && r.priceEdited
             ? ((r.priceDiffPct >= 0 ? "+" : "−") + (Math.abs(r.priceDiffPct) * 100).toFixed(1) + "%")
             : "";
           const disRow = !r.included || data.committed;
+          const devVal = r.deviationTag || (r.included ? "subjective" : "cash_limit");
+          const devOptsHtml = devReasons
+            .map((dr) => '<option value="' + escapeHtml(dr.key) + '" ' + (dr.key === devVal ? "selected" : "") + ">" + escapeHtml(dr.label) + "</option>")
+            .join("");
           return (
             '<tr data-etf-row="' + escapeHtml(r.id) + '" data-included="' + (r.included ? "true" : "false") + '">' +
               '<td class="dc-as-chk-col">' +
@@ -167,6 +192,11 @@
                     "<span>" + escapeHtml(r.name) + '</span><span class="dc-as-etf-arrow">↗</span>' +
                   "</button>" +
                   '<span class="dc-as-code">' + escapeHtml(r.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
+                  '<span class="dc-as-dev-wrap" data-cell="dev-wrap" ' + (r.isDeviated ? "" : "hidden") + ">" +
+                    '<select class="dc-as-dev-sel" data-dev-id="' + escapeHtml(r.id) + '" title="标记偏离原因，自动沉淀至策略评估归因（区分资金约束与主观判断）" ' + (data.committed ? "disabled" : "") + ">" +
+                      devOptsHtml +
+                    "</select>" +
+                  "</span>" +
                 "</span>" +
               "</td>" +
               '<td class="dc-as-num" title="60日波动率 ' + fmtPct(r.volRef, 1) + '">' +
@@ -326,17 +356,30 @@
         ? '<span class="dc-as-summary">待数据同步后生成执行单</span>'
         : '<span class="dc-as-summary" data-role="foot-summary">' + buildFootSummaryHtml() + "</span>";
 
+      const stageBadgeHtml = isEmpty
+        ? ""
+        : data.committed
+          ? '<span class="dc-as-stage dc-as-stage--filled">✓ 已成交锁定 · ' + escapeHtml(data.commitTime || "刚刚") + "</span>"
+          : data.stage === "staged"
+            ? '<span class="dc-as-stage dc-as-stage--staged" title="已保存为待确认预填单；同晚可修改覆盖重算，次日开盘成交后回填实盘价再锁定">待确认预填 · ' + escapeHtml(data.stagedAt || "刚刚") + "（可覆盖）</span>"
+            : "";
+
       const commitActionHtml = data.committed
-        ? '<span class="dc-as-done-tag">✓ 已回写台账（' + (data.commitTime || "刚刚") + "）</span>" +
-          '<button type="button" class="dc-as-btn" data-role="uncommit">撤销修改</button>'
-        : '<button type="button" class="dc-as-commit-btn" data-role="commit" ' + (isEmpty ? "disabled" : "") + ">" +
+        ? '<span class="dc-as-done-tag">✓ 本月已成交锁定（' + (data.commitTime || "刚刚") + "）</span>" +
+          '<button type="button" class="dc-as-btn" data-role="uncommit">撤销并重开</button>'
+        : (data.rows.length
+            ? '<button type="button" class="dc-as-btn dc-as-btn--stage" data-role="stage-plan" ' + (isEmpty ? "disabled" : "") + ' title="月末收盘后先暂存为待确认预填单（同晚可反复重算覆盖），次日开盘成交后再填真实价锁定">' +
+                (data.stage === "staged" ? "覆盖重算" : "暂存待确认") +
+              "</button>"
+            : "") +
+          '<button type="button" class="dc-as-commit-btn" data-role="commit" ' + (isEmpty ? "disabled" : "") + ">" +
             (data.rows.length
-              ? (data.includedCount > 0 ? (isAbs ? "确认执行并回写" : "确认买入并回写台账") : "确认本期暂不买入")
+              ? (data.includedCount > 0 ? (isAbs ? "确认成交并锁定" : "确认已成交并锁定") : "确认本期暂不买入")
               : "确认本期空仓归档") +
           "</button>";
 
       container.innerHTML =
-        '<div class="dc-as' + (fixedHeight ? " dc-as--fixed" : "") + (expanded ? " is-expanded" : "") + '" data-stale="' + (isStale ? "true" : "false") + '">' +
+        '<div class="dc-as' + (fixedHeight ? " dc-as--fixed" : "") + (expanded ? " is-expanded" : "") + '" data-stale="' + (isStale ? "true" : "false") + '" data-stage="' + escapeHtml(data.stage || "draft") + '">' +
           '<div class="dc-as-bar">' +
             '<div class="dc-as-tabs" role="tablist">' +
               '<button type="button" class="dc-as-tab" role="tab" data-tab="plan" aria-selected="' + (activeTab === "plan") + '">' +
@@ -347,6 +390,7 @@
                 "<span>" + (isAbs ? "全对象池筛选总览" : "全池筛选总览") + "</span>" +
                 '<span class="dc-as-cnt">(' + (isEmpty ? 0 : data.allSignals.length) + ")</span>" +
               "</button>" +
+              stageBadgeHtml +
             "</div>" +
             '<div class="dc-as-bar-right">' + rightControls + "</div>" +
           "</div>" +
@@ -423,6 +467,15 @@
           }
         });
       });
+
+      container.querySelectorAll("[data-dev-id]").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          if (opts.onChangeDeviationTag) opts.onChangeDeviationTag(sel.getAttribute("data-dev-id"), sel.value);
+        });
+      });
+
+      const stageBtn = container.querySelector('[data-role="stage-plan"]');
+      if (stageBtn) stageBtn.addEventListener("click", () => { if (opts.onStagePlan) opts.onStagePlan(); });
 
       const redBtn = container.querySelector('[data-role="redistribute"]');
       if (redBtn) redBtn.addEventListener("click", () => { if (opts.onRedistribute) opts.onRedistribute(); });

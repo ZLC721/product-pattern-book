@@ -9,6 +9,19 @@
 (function () {
   window.PPBModules = window.PPBModules || {};
 
+  /* 偏离原因标签（用于月度决策跳过或微调金额时留痕，后续供策略评估区分「资金约束/流程摩擦」与「主观判断」） */
+  const DEVIATION_REASONS = [
+    { key: "cash_limit", label: "资金不足跳过", layer: "funds" },
+    { key: "subjective", label: "主动减仓/增配", layer: "subjective" },
+    { key: "exec_delay", label: "执行顺延", layer: "friction" },
+    { key: "rule_adjust", label: "规则微调", layer: "subjective" }
+  ];
+
+  function getDeviationLabel(key) {
+    const found = DEVIATION_REASONS.find((r) => r.key === key);
+    return found ? found.label : "";
+  }
+
   /* 演示态默认费率估算（万 1，最低 0.20 元；实盘成交后支持原地改填交割单真实手续费） */
   function estimateFee(grossAmt) {
     if (!grossAmt || grossAmt <= 0) return 0;
@@ -97,6 +110,9 @@
           riskLine: 1.388,
           closePrice: 1.372,
           fillPrice: 1.372,
+          firstSignalDate: "2026-11-27",
+          overdueDays: 2,
+          rebounded: false,
           customFee: null,
           confirmed: false
         }
@@ -198,8 +214,15 @@
         posCoef: sc.posCoef,
         adjCoef: sc.adjCoef,
         fundsReady: sc.fundsReady,
+        stage: "draft", // draft（试算） | staged（待确认预填单·同晚可覆盖） | filled（本月已成交锁定）
+        stagedAt: null,
+        backfillMonth: null,
+        origDecisionDate: sc.decisionDate,
+        origExecDate: sc.execDate,
         committed: false,
         commitTime: null,
+        committedSnapshot: null,
+        lastCommittedTradeIds: [],
         note: "",
         rows: sc.selectedRows.map((r) => ({
           id: r.id,
@@ -214,6 +237,7 @@
           amtEdited: false,
           customFee: null,
           feeEdited: false,
+          deviationTag: null,
           volRef: r.volRef,
           weight: r.weight
         })),
@@ -222,7 +246,7 @@
       };
     }
 
-    function compute() {
+    function computeRaw() {
       const N = state.rows.length;
 
       const computedExits = state.riskAlerts.map((a) => {
@@ -233,6 +257,7 @@
         const pnlAmt = Number((netProceeds - costBasis).toFixed(2));
         const pnlPct = costBasis > 0 ? pnlAmt / costBasis : 0;
         const isPartial = a.totalShares && a.shares < a.totalShares;
+        const stickyRebounded = a.kind === "risk" && Boolean(a.rebounded || (a.firstSignalDate && a.riskLine && a.closePrice >= a.riskLine));
         return Object.assign({}, a, {
           sellFee,
           feeEdited: a.customFee !== null && a.customFee !== undefined,
@@ -240,13 +265,20 @@
           netProceeds,
           pnlAmt,
           pnlPct,
-          isPartial
+          isPartial,
+          stickyRebounded
         });
       });
 
       const confirmedExitProceeds = computedExits
         .filter((a) => a.confirmed)
         .reduce((s, a) => s + a.netProceeds, 0);
+
+      const pendingExitEstProceeds = Math.round(
+        computedExits
+          .filter((a) => !a.confirmed && a.kind === "risk")
+          .reduce((s, a) => s + a.netProceeds, 0)
+      );
 
       const exitReturnTotal = Math.round(state.prevExitReturn + confirmedExitProceeds);
       const dividendTotal = Math.round(state.dividendReturn + state.extraDividend);
@@ -269,6 +301,7 @@
       let includedCount = 0;
       let excludedCount = 0;
       let hasManualEdits = false;
+      let deviatedCount = 0;
 
       const computedRows = state.rows.map((r) => {
         const suggestedAmt = Math.round(actualInvest * r.weight);
@@ -283,6 +316,9 @@
           : 0;
         const rowOutlay = Number((paidAmt + buyFee).toFixed(2));
         const priceDiffPct = r.refPrice > 0 ? (price - r.refPrice) / r.refPrice : 0;
+        const isDeviated = !active || (r.amtEdited && Math.abs(allocAmt - suggestedAmt) >= 100);
+        const deviationTag = isDeviated ? (r.deviationTag || (active ? "subjective" : "cash_limit")) : null;
+        const deviationLabel = deviationTag ? getDeviationLabel(deviationTag) : "";
 
         if (active) {
           includedCount += 1;
@@ -292,6 +328,7 @@
         } else {
           excludedCount += 1;
         }
+        if (isDeviated) deviatedCount += 1;
         if (!active || r.amtEdited || r.priceEdited || r.feeEdited) {
           hasManualEdits = true;
         }
@@ -305,6 +342,9 @@
           buyFee,
           rowOutlay,
           priceDiffPct,
+          isDeviated,
+          deviationTag,
+          deviationLabel,
           batchId: state.execDate.slice(0, 7) + "-" + r.name
         });
       });
@@ -316,8 +356,9 @@
       const overBudget = remainCash < -0.01;
       const overBudgetAmt = overBudget ? Math.abs(remainCash) : 0;
 
-      /* 双层流动性缺口测算：当前立即可买活期现金 vs 本期实际所需资金 */
+      /* 双层流动性缺口测算：当前立即可买活期现金 vs 本期实际所需资金（含 99% 现金安全帽估算） */
       const availLiquidCash = Math.round(state.cashflow + state.liquidCash + state.extraDividend + confirmedExitProceeds);
+      const cashSafetyCap = Math.round((availLiquidCash + pendingExitEstProceeds + bondCash) * 0.99);
       const neededForExec = N > 0
         ? (excludedCount > 0 || hasManualEdits ? totalOutlay : actualInvest)
         : 0;
@@ -347,7 +388,10 @@
         scenarioKey: state.scenarioKey,
         decisionDate: state.decisionDate,
         execDate: state.execDate,
+        backfillMonth: state.backfillMonth,
         phase: state.phase,
+        stage: state.stage,
+        stagedAt: state.stagedAt,
         cashflow: state.cashflow,
         ledgerSynced: Boolean(state.ledgerSynced),
         ledgerCashflow: state.ledgerCashflow !== undefined ? state.ledgerCashflow : state.cashflow,
@@ -360,12 +404,15 @@
         bondCash,
         idleCash,
         availLiquidCash,
+        pendingExitEstProceeds,
+        cashSafetyCap,
         cashGap,
         bondLogs: state.bondLogs.slice(),
         poolRelease,
         signalCount: N,
         includedCount,
         excludedCount,
+        deviatedCount,
         hasManualEdits,
         refMetric: state.refMetric,
         curMetric: state.curMetric,
@@ -391,6 +438,23 @@
         safeSummary: state.safeSummary,
         allSignals
       };
+    }
+
+    function compute() {
+      const live = computeRaw();
+      if (state.committed && state.committedSnapshot) {
+        /* 冻结当期已成交锁定快照（预算/计划投入/配额明细不受扣款后现金池变动漂移），同时保持底部风控退出队列与实时联调鲜活 */
+        return Object.assign({}, state.committedSnapshot, {
+          committed: true,
+          stage: "filled",
+          commitTime: state.commitTime,
+          riskAlerts: live.riskAlerts,
+          availableHoldingLots: live.availableHoldingLots,
+          pendingStops: live.pendingStops,
+          pendingExitEstProceeds: live.pendingExitEstProceeds
+        });
+      }
+      return live;
     }
 
     return {
@@ -490,6 +554,17 @@
         const row = state.rows.find((r) => r.id === etfId);
         if (!row) return compute();
         row.included = !row.included;
+        if (!row.included) {
+          row.deviationTag = row.deviationTag || "cash_limit";
+        } else if (!row.amtEdited) {
+          row.deviationTag = null;
+        }
+        return compute();
+      },
+      setRowDeviationTag(etfId, tag) {
+        const row = state.rows.find((r) => r.id === etfId);
+        if (!row) return compute();
+        row.deviationTag = tag || null;
         return compute();
       },
       redistributeChecked() {
@@ -511,6 +586,7 @@
           row.customAmt = Math.round(a);
           row.amtEdited = true;
           if (a > 0) row.included = true;
+          if (!row.deviationTag) row.deviationTag = "subjective";
         }
         return compute();
       },
@@ -543,6 +619,7 @@
           r.priceEdited = false;
           r.customFee = null;
           r.feeEdited = false;
+          r.deviationTag = null;
         });
         return compute();
       },
@@ -617,16 +694,77 @@
       setNote(txt) {
         state.note = String(txt || "");
       },
-      commitExecution() {
+      /* 两阶段流转 ①：暂存为「待确认预填单」（同晚支持反复重算覆盖，次日开盘成交后填价锁单） */
+      stagePlan() {
+        if (state.committed) return compute();
         const now = new Date();
-        state.committed = true;
-        state.commitTime = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+        state.stage = "staged";
+        state.stagedAt = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
         return compute();
       },
+      /* 补建仓：切换指定补建月份与成交日期（用于漏月补建或历史月核对） */
+      setBackfillMonth(ym, execDate) {
+        if (state.committed) return compute();
+        const m = String(ym || "").trim();
+        if (!/^\d{4}-\d{2}$/.test(m)) return compute();
+        state.backfillMonth = m;
+        const [yStr, mStr] = m.split("-");
+        const y = Number(yStr);
+        const mo = Number(mStr);
+        const prevDate = new Date(y, mo - 1, 0);
+        const pY = prevDate.getFullYear();
+        const pM = String(prevDate.getMonth() + 1).padStart(2, "0");
+        const pD = String(prevDate.getDate()).padStart(2, "0");
+        state.decisionDate = pY + "-" + pM + "-" + pD;
+        state.execDate = execDate && /^\d{4}-\d{2}-\d{2}$/.test(execDate) ? execDate : (m + "-02");
+        state.stage = "draft";
+        state.stagedAt = null;
+        return compute();
+      },
+      clearBackfillMonth() {
+        if (state.committed) return compute();
+        state.backfillMonth = null;
+        state.decisionDate = state.origDecisionDate;
+        state.execDate = state.origExecDate;
+        return compute();
+      },
+      /* 日终行情同步回调：演示挂起止损标的次日反弹但依然锁定须平仓 */
+      applyMarketSyncRebound(nextClose) {
+        const al = state.riskAlerts.find((a) => a.lotId === "2026-10-家电" && !a.confirmed);
+        if (al && Number(nextClose) > 0) {
+          al.closePrice = Number(nextClose);
+          al.fillPrice = Number(nextClose);
+          al.overdueDays = (al.overdueDays || 2) + 1;
+          al.rebounded = Boolean(al.riskLine && al.closePrice >= al.riskLine);
+        }
+        return compute();
+      },
+      /* 两阶段流转 ②：次日回填成交价后确认已成交并冻结快照，杜绝回写扣款后页面数字漂移 */
+      commitExecution() {
+        const now = new Date();
+        const timeStr = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+        const snap = computeRaw();
+        snap.committed = true;
+        snap.stage = "filled";
+        snap.commitTime = timeStr;
+        snap.rows = snap.rows.map((r) => Object.assign({}, r));
+        state.committed = true;
+        state.stage = "filled";
+        state.commitTime = timeStr;
+        state.committedSnapshot = snap;
+        return compute();
+      },
+      setLastCommittedTradeIds(ids) {
+        state.lastCommittedTradeIds = Array.isArray(ids) ? ids.slice() : [];
+      },
       uncommitExecution() {
+        const prevIds = state.lastCommittedTradeIds ? state.lastCommittedTradeIds.slice() : [];
         state.committed = false;
         state.commitTime = null;
-        return compute();
+        state.committedSnapshot = null;
+        state.stage = state.stagedAt ? "staged" : "draft";
+        state.lastCommittedTradeIds = [];
+        return { data: compute(), reversedTradeIds: prevIds };
       },
       compute
     };
@@ -656,6 +794,8 @@
   window.PPBModules.decisionEngine = {
     SCENARIOS,
     HOLDING_LOTS: DEMO_HOLDING_LOTS,
+    DEVIATION_REASONS,
+    getDeviationLabel,
     estimateFee,
     createStore,
     fmtMoney,

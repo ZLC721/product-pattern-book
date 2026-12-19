@@ -922,6 +922,23 @@
         render();
         return items.length;
       },
+      upsertItem(newItem, prepend) {
+        if (!newItem || !newItem.id) return items.length;
+        const idx = items.findIndex((it) => it.id === newItem.id);
+        if (idx !== -1) {
+          items[idx] = Object.assign({}, items[idx], newItem);
+          if (prepend) focusedId = newItem.id;
+        } else if (prepend) {
+          items.unshift(Object.assign({}, newItem));
+          focusedId = newItem.id;
+        } else {
+          items.push(Object.assign({}, newItem));
+          if (!focusedId) focusedId = newItem.id;
+        }
+        render();
+        notifyState();
+        return items.length;
+      },
       showReturnedClearToast() {
         showToast("业务记录已归档，全部触发待办清零，已切至「定期待办」", true);
       },

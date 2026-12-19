@@ -196,6 +196,34 @@
   background: var(--gray-700);
 }
 
+.dc-st-overdue-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  background: var(--warn-soft);
+  border: 1px solid rgba(180, 83, 9, 0.28);
+  color: var(--warn);
+  white-space: nowrap;
+}
+
+.dc-st-sticky-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  background: #fef2f2;
+  border: 1px solid rgba(159, 18, 57, 0.35);
+  color: #9f1239;
+  white-space: nowrap;
+}
+
 .dc-st-head {
   display: flex;
   align-items: center;

@@ -396,22 +396,56 @@
 }
 
 .sn-status {
-  padding: 2px 8px 0;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
   font-size: var(--fs-sm);
   color: var(--nav-fg-muted, var(--text-muted));
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
   white-space: nowrap;
   overflow: hidden;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.sn-status:hover {
+  background: var(--nav-hover-bg, var(--surface-subtle));
+  color: var(--nav-fg-strong, var(--text-primary));
+}
+
+.sn-status__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sn-status__act {
+  font-size: 12px;
+  opacity: 0.72;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, opacity 0.14s ease;
+}
+
+.sn-status:hover .sn-status__act {
+  opacity: 1;
+  transform: rotate(90deg);
 }
 
 .sn[data-collapsed="true"] .sn-status {
   justify-content: center;
-  padding: 4px 0 0;
+  padding: 5px 0;
 }
 
-.sn[data-collapsed="true"] .sn-status__text {
+.sn[data-collapsed="true"] .sn-status__text,
+.sn[data-collapsed="true"] .sn-status__act {
   display: none;
 }
 

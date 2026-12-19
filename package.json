@@ -1,0 +1,16 @@
+{
+  "name": "product-pattern-book",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zero-build product design pattern book with lightweight prototype regression gates (ESLint + Node unit tests + Headless Chrome E2E)",
+  "scripts": {
+    "lint": "eslint \"patterns/**/*.js\" \"app.html\" \"index.html\"",
+    "test:unit": "node --test tests/unit/engines.test.mjs",
+    "test:e2e": "node tests/e2e/strategy-a.e2e.mjs",
+    "test": "node tests/run-all.mjs"
+  },
+  "devDependencies": {
+    "eslint": "^9.18.0",
+    "eslint-plugin-html": "^8.1.2"
+  }
+}

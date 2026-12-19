@@ -213,20 +213,32 @@
             : isManual
               ? "dc-st-badge--manual"
               : "";
+          const sigShort = a.firstSignalDate ? a.firstSignalDate.slice(5) : "";
           const badgeTxt = a.confirmed
             ? (isManual ? "✓ 已确认卖出" : "✓ 已确认清仓 · 冷静期")
             : isManual
               ? (a.isPartial ? "主动减仓" : "主动清仓")
-              : (isAbs ? "触线强制退出" : "风控清仓");
+              : sigShort
+                ? ("次日平仓 · 信号 " + sigShort + " 起")
+                : (isAbs ? "触线强制退出" : "风控清仓");
+
+          const stickyPillHtml = !a.confirmed && !isManual && a.stickyRebounded
+            ? '<span class="dc-st-sticky-pill" title="该批次历史收盘已跌破移动止损线，即便现价反弹回预警线上方，按纪律仍锁定次日平仓">已反弹 · 仍须平仓</span>'
+            : (!a.confirmed && !isManual && a.overdueDays > 0
+                ? '<span class="dc-st-overdue-pill" title="自首次触发止损信号起已跨 ' + a.overdueDays + ' 个交易日未平仓，状态持续挂起">挂起 ' + a.overdueDays + " 日</span>"
+                : "");
 
           const metaDetail = isManual
             ? ("卖出 " + a.shares.toLocaleString("zh-CN") + "/" + a.totalShares.toLocaleString("zh-CN") + " 股 · 成本 " + fmtPrice(a.buyPrice))
-            : ("高点 " + fmtPrice(a.peakPrice) + " · 预警线 <strong>" + fmtPrice(a.riskLine) + "</strong> · " + a.shares.toLocaleString("zh-CN") + " 股");
+            : a.stickyRebounded
+              ? ("现价 " + fmtPrice(a.closePrice) + " &gt; 预警线 <strong>" + fmtPrice(a.riskLine) + "</strong>（触发已锁）· " + a.shares.toLocaleString("zh-CN") + " 股")
+              : ("高点 " + fmtPrice(a.peakPrice) + " · 预警线 <strong>" + fmtPrice(a.riskLine) + "</strong> · " + a.shares.toLocaleString("zh-CN") + " 股");
 
           return (
             '<div class="dc-st-row" data-exit-row="' + escapeHtml(a.lotId) + '" data-confirmed="' + (a.confirmed ? "true" : "false") + '" data-kind="' + (isManual ? "manual" : "risk") + '">' +
               '<div class="dc-st-info">' +
                 '<span class="dc-st-badge ' + badgeCls + '">' + badgeTxt + "</span>" +
+                stickyPillHtml +
                 '<button type="button" class="dc-st-lot-btn" data-open-etf="' + escapeHtml(a.etfId) + '" title="点击查看对象详情">' +
                   escapeHtml(a.lotId) + " (" + escapeHtml(a.code) + ")" +
                 "</button>" +

@@ -1101,6 +1101,110 @@
     .cmd-item:hover { background: var(--surface-subtle); }
     .cmd-item span:last-child { font-size: 11px; color: var(--text-muted); }
 
+    /* 每日收盘更新与公司行为侦测弹窗 */
+    .sync-dialog {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.18);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sync-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sync-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--text-primary); }
+    .sync-head p { margin: 3px 0 0; font-size: 12px; color: var(--text-muted); }
+
+    .sync-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .sync-step {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sync-step__tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .sync-step[data-state="done"] .sync-step__tag {
+      background: var(--highlight-soft);
+      border-color: var(--highlight-light);
+      color: var(--highlight-text);
+    }
+
+    .sync-step[data-state="warn"] .sync-step__tag {
+      background: var(--warn-soft);
+      border-color: rgba(180, 83, 9, 0.3);
+      color: var(--warn);
+    }
+
+    .sync-alerts {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sync-alert-card {
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(180, 83, 9, 0.28);
+      background: var(--warn-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+
+    .sync-alert-card--risk {
+      border-color: rgba(159, 18, 57, 0.28);
+      background: #fef2f2;
+    }
+
+    .sync-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .sync-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
     /* 装配说明 */
     .arch-panel {
       background: var(--surface);
@@ -1429,6 +1533,45 @@
     </div>
   </div>
 
+  <!-- 每日收盘更新与公司行为侦测弹窗 -->
+  <div id="sync-mask" class="cmd-mask" hidden>
+    <div class="sync-dialog" role="dialog" aria-modal="true" aria-label="每日收盘数据更新">
+      <div class="sync-head">
+        <div>
+          <h3>每日收盘数据更新（策略 A 日终巡检）</h3>
+          <p id="sync-sub">当前数据截止 2026-12-01 收盘 · 支持多日漏跑自动补齐、止损挂起巡检与除息/拆分侦测</p>
+        </div>
+        <button type="button" class="btn" id="sync-close" style="padding:2px 8px;">✕</button>
+      </div>
+      <div class="sync-steps" id="sync-steps">
+        <div class="sync-step" data-sync-step="bars" data-state="idle">
+          <span>1. 增量拉取标的池日终行情与复权因子（25 只 ETF + 跟踪指数）</span>
+          <span class="sync-step__tag">待执行</span>
+        </div>
+        <div class="sync-step" data-sync-step="replay" data-state="idle">
+          <span>2. 顺序重放遗漏交易日净值（先计价后变动 · 防漏止损信号）</span>
+          <span class="sync-step__tag">待执行</span>
+        </div>
+        <div class="sync-step" data-sync-step="stop" data-state="idle">
+          <span>3. 巡检各批次移动风控线与跨日挂起止损态</span>
+          <span class="sync-step__tag">待执行</span>
+        </div>
+        <div class="sync-step" data-sync-step="corp" data-state="idle">
+          <span>4. 侦测疑似除息与份额拆分异常</span>
+          <span class="sync-step__tag">待执行</span>
+        </div>
+      </div>
+      <div class="sync-alerts" id="sync-alerts" hidden></div>
+      <div class="sync-foot">
+        <span class="sync-meta" id="sync-meta">上次同步：2026-12-01 15:36（耗时 3.8s）</span>
+        <div style="display:inline-flex;gap:8px;">
+          <button type="button" class="btn" id="sync-cancel">关闭</button>
+          <button type="button" class="btn btn--primary" id="sync-run-btn">立即执行日终更新 ↻</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 单一事实源：加载全部 19 块独立模块 + 趋势/决策演示数据存储 -->
   <script src="./patterns/navigation/01-sidebar-nav/module.js"></script>
   <script src="./patterns/workbench/01-personal-status/module.js"></script>
@@ -1695,18 +1838,36 @@
         }
       };
 
+      let latestDataDate = "2026-12-01";
+      let dailySyncCompleted = false;
+
       function updateFreshnessUI() {
         const stale = currentScene === "stale";
         if (shellNav) {
           shellNav.setFreshness({
-            textExample: stale ? "数据同步延迟" : "数据同步正常",
+            textExample: stale ? "数据同步延迟" : ("已同步 " + latestDataDate.slice(5)),
             textAbstract: stale ? "系统同步延迟" : "系统同步状态",
             stale
           });
         }
         headerMeta.textContent = currentView === "abstract"
           ? "· 全局数据新鲜度与上下文槽"
-          : (stale ? "· 数据截至 2026-11-26（落后 3 交易日）" : "· 数据截止 2026-12-01 收盘");
+          : (stale ? "· 数据截至 2026-11-26（落后 3 交易日）" : ("· 数据截止 " + latestDataDate + " 收盘"));
+      }
+
+      /* 左侧导航角标单一事实源：始终与工作台「触发待办」真实条数 + 月度决策锁定态保持 100% 一致 */
+      function syncNavBadges() {
+        if (!shellNav) return;
+        if (currentScene === "calm" || currentScene === "empty") {
+          shellNav.setBadges({});
+          return;
+        }
+        const trigCount = tt && tt.getSummary ? tt.getSummary().count : 0;
+        const dcCommitted = dcStore ? Boolean(dcStore.compute().committed) : false;
+        const nextBadges = {};
+        if (trigCount > 0) nextBadges.workbench = { count: trigCount };
+        if (!dcCommitted) nextBadges["rot-decision"] = { dot: true };
+        shellNav.setBadges(nextBadges);
       }
 
       function setNavActive(key) {
@@ -1964,8 +2125,11 @@
         setNavActive("rot-decision");
 
         if (opts && opts.scenario && dcStore) {
-          dcStore.loadScenario(opts.scenario);
-          if (typeof pullStrategyACashFromLedger === "function") pullStrategyACashFromLedger();
+          const curSc = dcStore.compute().scenarioKey;
+          if (opts.forceReloadScenario || curSc !== opts.scenario) {
+            dcStore.loadScenario(opts.scenario);
+            if (typeof pullStrategyACashFromLedger === "function") pullStrategyACashFromLedger();
+          }
         }
         dcBackContext = (opts && opts.backContext) ? opts.backContext : null;
 
@@ -2238,14 +2402,14 @@
           typeLabel: "防线守卫",
           pillClass: "tt-pill--p0",
           icon: "!",
-          title: "策略 A · 批次「2026-10-家电」跌破移动风控线",
-          time: "12-01 收盘",
+          title: "策略 A · 批次「2026-10-家电」跌破移动风控线（信号 11-27 起挂起未卖）",
+          time: "11-27 触发 · 滞后 2 日",
           current: "1.372",
           currentDanger: true,
           rule: "/ 预警线 1.388",
-          gap: "· 破线 −1.2%",
+          gap: "· 破线 −1.2% · 须次日平仓",
           quoteTag: "风控规则",
-          quote: "单一持仓批次跌破移动风控线须及时核对清仓，严禁情绪化死扛转长投。",
+          quote: "单一持仓批次任一收盘跌破移动风控线即锁定平仓信号，后续即便反弹仍须按纪律清仓，严禁情绪化死扛。",
           sopSteps: "① 进月度决策底部清仓坞 → ② 核对卖出价与手续费 → ③ 点「确认卖出」自动核销",
           historyStat: "历史风控清仓 5 次 · 全部按规执行 · 规避后续均值回撤 −7.4%",
           historyRecords: [
@@ -2406,6 +2570,22 @@
             });
             return;
           }
+          if (item.id === "trig-corp-div") {
+            showLedger({
+              scope: "rotation",
+              openDividendEntry: true,
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "trigger",
+                todoId: "trig-corp-div",
+                guideText: "核对券商端「央企红利 561580」实际到账分红并录入，保存后自动核销本提醒",
+                done: false
+              }
+            });
+            return;
+          }
           if (item.id === "trig-rot-review") {
             showDetail({
               etfId: "159996",
@@ -2472,6 +2652,7 @@
           }
           prevTriggerPending = s.count;
           syncTriggerCardSurface();
+          syncNavBadges();
         }
       });
 
@@ -3121,9 +3302,9 @@
           if (retRoute === "decision") {
             showDecision({ silentLog: true });
             ai.logEvent("已从「资金台账」返回「策略 A · 月度决策」，活期现金与停泊债余额已实时更新。");
-          } else if (backRoute === "analytics") {
+          } else if (retRoute === "analytics") {
             showAnalytics({ silentLog: true });
-            ai.logEvent("已从「04 趋势划分」返航至「策略评估」。");
+            ai.logEvent("已从「资金台账」返回「策略评估」。");
           } else {
             showWorkbench(true);
           }
@@ -3156,7 +3337,11 @@
               }
             } else if (msg.indexOf("股息分红") !== -1) {
               rt.markDone("rt-funds-div");
-              if (lgBackContext && lgBackContext.todoId === "rt-funds-div") {
+              if (tt) {
+                const remain = tt.completeFromSpoke("trig-corp-div", "已完成除息分红补录", msg);
+                if (remain === 0) pendingCalmToastOnReturn = true;
+              }
+              if (lgBackContext && (lgBackContext.todoId === "rt-funds-div" || lgBackContext.todoId === "trig-corp-div")) {
                 lgBackContext.done = true;
                 lgBackContext.doneText = "分红已入账并核销工作台待办";
                 pfLedger.setBackContext(lgBackContext);
@@ -3431,6 +3616,16 @@
               hint: "维护策略 A 信号门槛、现金池释放节奏、风控冷却与高级统计参数（仅影响后续决策）"
             }
           });
+        },
+        onSetBackfillMonth(ym, execDate) {
+          const d = dcStore.setBackfillMonth(ym, execDate);
+          syncDecisionAll(false);
+          ai.logEvent("月度决策已切换至「补建仓模式 · " + ym + "」（推算决策日 " + d.decisionDate + " · 成交回填日 " + d.execDate + "）。");
+        },
+        onClearBackfillMonth() {
+          const d = dcStore.clearBackfillMonth();
+          syncDecisionAll(false);
+          ai.logEvent("已恢复至当期月度决策（执行日 " + d.execDate + "）。");
         }
       });
 
@@ -3495,6 +3690,16 @@
           dcBudget.setData(d, true);
           dcSheet.setData(d, false);
         },
+        onChangeDeviationTag(etfId, tag) {
+          const d = dcStore.setRowDeviationTag(etfId, tag);
+          const row = d.rows.find((r) => r.id === etfId);
+          if (row) ai.logEvent("已标记「" + row.name + "」偏离原因：" + (row.deviationLabel || tag) + "（将沉淀至策略评估归因）。");
+        },
+        onStagePlan() {
+          const d = dcStore.stagePlan();
+          syncDecisionAll(false);
+          ai.logEvent("已将本期配额单暂存为「待确认预填单」（" + d.stagedAt + "，同晚支持覆盖重算，次日开盘成交后回填实盘价再锁定）。");
+        },
         onRedistribute() {
           const d = dcStore.redistributeChecked();
           syncDecisionAll(false);
@@ -3531,7 +3736,11 @@
         },
         onCommit() {
           const d = dcStore.commitExecution();
-          if (pfStore) pfStore.recordDecisionBuys(d.execDate, d.rows, d.note);
+          let createdIds = [];
+          if (pfStore) {
+            createdIds = pfStore.recordDecisionBuys(d.execDate, d.rows, d.note) || [];
+            dcStore.setLastCommittedTradeIds(createdIds);
+          }
           if (rt) rt.markDone("rt-rot-monthly");
           if (dcBackContext && dcBackContext.todoId === "rt-rot-monthly") {
             dcBackContext.done = true;
@@ -3539,16 +3748,21 @@
             dcBudget.setBackContext(dcBackContext);
           }
           syncDecisionAll(false);
-          if (shellNav) shellNav.setBadges(currentScene === "calm" || currentScene === "empty" ? {} : { workbench: { count: 1 } });
+          syncNavBadges();
+          const devSummary = d.rows.filter((r) => r.isDeviated).map((r) => r.name + "(" + r.deviationLabel + ")").join("、");
           ai.logEvent(d.includedCount
-            ? ("月度决策已确认买入 " + d.includedCount + " 只（含费实付 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "，其中手续费 ¥" + d.totalBuyFee.toFixed(2) + "），已实时同步至持仓、资金台账并自动核销工作台定期待办。")
+            ? ("月度决策已确认成交并锁定本月（" + d.includedCount + " 只 · 含费实付 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "，其中手续费 ¥" + d.totalBuyFee.toFixed(2) + (devSummary ? ("；偏离标记：" + devSummary) : "") + "），当期快照已冻结，持仓与台账已同步。")
             : "已归档本期空仓 / 暂不买入记录并核销工作台定期待办。");
         },
         onUncommit() {
-          dcStore.uncommitExecution();
+          const res = dcStore.uncommitExecution();
+          if (pfStore && res && res.reversedTradeIds && res.reversedTradeIds.length) {
+            pfStore.reverseDecisionBuys(res.reversedTradeIds);
+          }
+          pullStrategyACashFromLedger();
           syncDecisionAll(false);
-          if (shellNav) shellNav.setBadges(currentScene === "calm" || currentScene === "empty" ? {} : { workbench: { count: 2 }, "rot-decision": { dot: true } });
-          ai.logEvent("已撤销本期建仓回写，恢复可编辑状态。");
+          syncNavBadges();
+          ai.logEvent("已撤销本月建仓锁定并回滚当期台账买入记录，恢复可编辑状态。");
         },
         onAskAi(d) {
           ai.runAgent("risk-audit", { target: "策略 A " + d.execDate + "（已选 " + d.includedCount + "/" + d.signalCount + " 只 · 含费 ¥" + Math.round(d.totalOutlay).toLocaleString("zh-CN") + "）" });
@@ -3693,14 +3907,155 @@
         activeKey: "workbench",
         expandedGroup: "rotation",
         viewMode: currentView,
-        badges: { workbench: { count: 2 }, "rot-decision": { dot: true } },
-        freshness: { textExample: "数据同步正常", textAbstract: "系统同步状态", stale: false },
+        badges: {},
+        freshness: { textExample: "已同步 12-01", textAbstract: "系统同步状态", stale: false },
         onNavigate(item) {
           routeToNavKey(item.key);
+        },
+        onSyncClick() {
+          openSyncModal();
         },
         onCollapseChange(collapsed) {
           ai.logEvent(collapsed ? "左侧导航已收起为极简图标栏（58px），为宽图/宽表释放 146px 作业画布。" : "左侧导航已展开（204px）。");
         }
+      });
+      syncNavBadges();
+
+      /* ========== 每日收盘更新弹窗与公司行为/挂起止损联动 ========== */
+      const syncMask = document.getElementById("sync-mask");
+      const syncSub = document.getElementById("sync-sub");
+      const syncAlertsEl = document.getElementById("sync-alerts");
+      const syncMeta = document.getElementById("sync-meta");
+      const syncRunBtn = document.getElementById("sync-run-btn");
+
+      function setSyncStepState(key, state, label) {
+        const row = syncMask.querySelector('[data-sync-step="' + key + '"]');
+        if (!row) return;
+        row.setAttribute("data-state", state);
+        const tag = row.querySelector(".sync-step__tag");
+        if (tag) tag.textContent = label;
+      }
+
+      function openSyncModal() {
+        syncMask.hidden = false;
+      }
+
+      function closeSyncModal() {
+        syncMask.hidden = true;
+      }
+
+      document.getElementById("sync-close").addEventListener("click", closeSyncModal);
+      document.getElementById("sync-cancel").addEventListener("click", closeSyncModal);
+      syncMask.addEventListener("click", (e) => { if (e.target === syncMask) closeSyncModal(); });
+
+      syncRunBtn.addEventListener("click", () => {
+        if (syncRunBtn.disabled) return;
+        syncRunBtn.disabled = true;
+        syncRunBtn.textContent = "同步中…";
+        setSyncStepState("bars", "idle", "拉取中…");
+        setSyncStepState("replay", "idle", "排队中");
+        setSyncStepState("stop", "idle", "排队中");
+        setSyncStepState("corp", "idle", "排队中");
+
+        window.setTimeout(() => {
+          latestDataDate = "2026-12-02";
+          dailySyncCompleted = true;
+          if (currentScene === "stale") currentScene = "warn";
+          updateFreshnessUI();
+
+          /* 1. 若 2026-10-家电仍未卖出，模拟次日收盘反弹至 1.396（高于预警线 1.388），验证挂起止损态绝不解除 */
+          const dcBefore = dcStore ? dcStore.compute() : null;
+          const applianceUnconfirmed = dcBefore && (dcBefore.riskAlerts || []).some((a) => a.lotId === "2026-10-家电" && !a.confirmed);
+          if (applianceUnconfirmed) {
+            dcStore.applyMarketSyncRebound(1.396);
+            if (pfStore && pfStore.applyDailySyncStep) pfStore.applyDailySyncStep({ applianceClose: 1.396 });
+            if (tt && tt.upsertItem) {
+              tt.upsertItem({
+                id: "trig-rot-stop",
+                title: "策略 A · 批次「2026-10-家电」挂起止损（现价已反弹，按纪律仍须平仓）",
+                time: "11-27 触发 · 滞后 3 日",
+                current: "1.396（已反弹）",
+                currentDanger: true,
+                rule: "/ 预警线 1.388",
+                gap: "· 历史触发已锁定 · 须平仓"
+              }, true);
+            }
+          }
+
+          /* 2. 注入除息待补录公司行为提醒到工作台 */
+          if (tt && tt.upsertItem) {
+            tt.upsertItem({
+              id: "trig-corp-div",
+              typeLabel: "除息提醒",
+              pillClass: "tt-pill--p1",
+              icon: "¥",
+              title: "策略 A · 央企红利 (561580) 疑似除息，到账后请补录分红",
+              time: "12-02 日终侦测",
+              current: "预计 ≈ ¥420",
+              currentDanger: false,
+              rule: "/ 持仓 6,000 股",
+              gap: "· 复权因子跳变侦测",
+              quoteTag: "公司行为侦测",
+              quote: "日终净值引擎检测到复权因子变化，疑似除息派现（估算 ≈ ¥420）；实际资金到账券商账户后请前往「资金台账 → 股息分红」补录，避免现金池漏记。",
+              sopSteps: "① 核对券商端实际派息到账金额 → ② 跳资金台账「股息分红」补录 → ③ 自动核销本提醒并入策略 A 现金池",
+              historyStat: "本年自动侦测除息 2 次 · 均已核对补录 · 0 现金误差",
+              historyRecords: [
+                { date: "2026-11-18", choice: "核对券商到账补录央企红利 ¥420", outcome: "策略 A 现金池精准对平。" }
+              ],
+              mode: "jump",
+              primaryAction: "去补录分红 ↗",
+              targetPage: "资金台账（股息分红）",
+              targetSub: "直达资金台账股息分红浮框补录到账分红",
+              spokeActions: ["补录到账分红"]
+            }, false);
+          }
+
+          syncDecisionAll(false);
+          if (pfHoldings) pfHoldings.refresh();
+          syncNavBadges();
+
+          setSyncStepState("bars", "done", "✓ 25 只已增量更新");
+          setSyncStepState("replay", "done", "✓ 补齐 1 个交易日");
+          setSyncStepState("stop", applianceUnconfirmed ? "warn" : "done", applianceUnconfirmed ? "⚠ 1 笔反弹挂起锁定" : "✓ 0 笔待处置");
+          setSyncStepState("corp", "warn", "⚠ 发现 1 笔疑似除息");
+
+          syncSub.textContent = "已完成日终同步 · 数据已推进至 " + latestDataDate + " 收盘（含多日防漏重放与公司行为巡检）";
+          const now = new Date();
+          const hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+          syncMeta.textContent = "最近同步：今日 " + hhmm + "（耗时 3.2s · 增量拉取）";
+
+          syncAlertsEl.hidden = false;
+          syncAlertsEl.innerHTML =
+            (applianceUnconfirmed
+              ? '<div class="sync-alert-card sync-alert-card--risk">' +
+                  '<div><strong>跨日挂起止损锁定</strong>：2026-10-家电今日反弹至 1.396（&gt; 预警线 1.388），但 11-27 已触线未卖，按纪律仍锁定平仓。</div>' +
+                  '<button type="button" class="btn" id="sync-jump-stop" style="white-space:nowrap;">去清仓 ↗</button>' +
+                "</div>"
+              : "") +
+            '<div class="sync-alert-card">' +
+              '<div><strong>疑似除息待核对</strong>：央企红利 (561580.SH) 复权跳变，估算派息 ≈ ¥420（已自动推送至工作台触发待办）。</div>' +
+              '<button type="button" class="btn" id="sync-jump-div" style="white-space:nowrap;">去补录分红 ↗</button>' +
+            "</div>";
+
+          const jStop = document.getElementById("sync-jump-stop");
+          if (jStop) {
+            jStop.addEventListener("click", () => {
+              closeSyncModal();
+              showDecision({ scenario: "stop" });
+            });
+          }
+          const jDiv = document.getElementById("sync-jump-div");
+          if (jDiv) {
+            jDiv.addEventListener("click", () => {
+              closeSyncModal();
+              showLedger({ scope: "rotation", openDividendEntry: true });
+            });
+          }
+
+          syncRunBtn.disabled = false;
+          syncRunBtn.textContent = "再次同步 ↻";
+          ai.logEvent("已完成每日收盘更新（推进至 " + latestDataDate + "）：侦测到 1 笔疑似除息提醒" + (applianceUnconfirmed ? "，且 2026-10-家电虽反弹至 1.396 仍保持挂起止损锁定" : "") + "。");
+        }, 380);
       });
 
       /* ========== 顶部三组工具栏联动 ========== */
@@ -3711,10 +4066,8 @@
         });
         updateFreshnessUI();
 
-        /* 同步左侧导航微标（克制律：静默/空态零微标，仅硬触发态显示） */
-        if (shellNav) {
-          shellNav.setBadges(scene === "calm" || scene === "empty" ? {} : { workbench: { count: 2 }, "rot-decision": { dot: true } });
-        }
+        /* 同步左侧导航微标（统一由工作台真实待办计数 + 月度决策态驱动） */
+        syncNavBadges();
 
         /* 同步工作台状态 */
         if (scene === "calm") {
@@ -3891,6 +4244,7 @@
           e.preventDefault();
           openCmd();
         } else if (e.key === "Escape") {
+          if (!syncMask.hidden) { closeSyncModal(); return; }
           if (!cmdMask.hidden) { cmdMask.hidden = true; return; }
           const anyModalOpen = Array.from(document.querySelectorAll('[role="dialog"]'))
             .some((el) => el.parentElement && !el.parentElement.hidden && el.parentElement !== cmdMask);

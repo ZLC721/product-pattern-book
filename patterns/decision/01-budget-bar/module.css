@@ -233,6 +233,49 @@
   color: var(--text-primary);
 }
 
+.dc-bd-bf-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--warn-soft);
+  border: 1px solid rgba(180, 83, 9, 0.28);
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dc-bd-bf-x {
+  background: none;
+  border: none;
+  padding: 0 1px;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.dc-bd-bf-x:hover { opacity: 1; }
+
+.dc-bd-cap-hint {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: var(--surface-tint);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* 下半部分：紧凑 2 行 × 5 列资金核算矩阵 */
 .dc-bd-grid {
   display: grid;

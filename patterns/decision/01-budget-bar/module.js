@@ -163,7 +163,10 @@
 
       const formulaTip =
         "演示算式：本期预算 = 本期新增(" + fmtMoney(data.cashflow) + ") + 结转释放(" + fmtMoney(data.poolRelease) + ") = " + fmtMoney(data.budget) +
-        "；计划投入 = 预算 × 仓位系数(" + data.posCoef.toFixed(2) + ")（实际规则由后端策略服务下发）。";
+        "；计划投入 = 预算 × 仓位系数(" + data.posCoef.toFixed(2) + ")" +
+        (data.cashSafetyCap ? ("；含 99% 现金安全帽 ¥" + fmtMoney(data.cashSafetyCap)) : "") +
+        (data.pendingExitEstProceeds > 0 ? ("（含待平仓预计回款 ¥" + fmtMoney(data.pendingExitEstProceeds) + "）") : "") +
+        "（实际规则由后端策略服务下发）。";
 
       const returnTip =
         "含退出回流 ¥" + fmtMoney(data.exitReturnTotal || 0) +
@@ -208,9 +211,47 @@
           "</div>";
       }
 
+      let backfillPopHtml = "";
+      if (activePop === "backfill" && !isEmpty && !data.committed) {
+        const curYm = data.backfillMonth || "2026-11";
+        const curExec = data.backfillMonth ? data.execDate : "2026-11-02";
+        backfillPopHtml =
+          '<div class="dc-bd-div-pop dc-bd-div-pop--backfill" data-role="backfill-pop">' +
+            '<div class="dc-bd-pop-head">' +
+              '<span class="dc-bd-pop-badge">补建仓 · 指定月份</span>' +
+              '<span class="dc-bd-pop-meta">用于漏月补建或历史月核对（选择月份后自动推算月末决策日与批次号）</span>' +
+            "</div>" +
+            '<div class="dc-bd-pop-row">' +
+              '<label class="dc-bd-pop-field"><span>目标月份</span>' +
+                '<select data-role="bf-month">' +
+                  '<option value="2026-11" ' + (curYm === "2026-11" ? "selected" : "") + '>2026-11（上月补建）</option>' +
+                  '<option value="2026-10" ' + (curYm === "2026-10" ? "selected" : "") + '>2026-10（补建）</option>' +
+                  '<option value="2026-09" ' + (curYm === "2026-09" ? "selected" : "") + '>2026-09（补建）</option>' +
+                "</select>" +
+              "</label>" +
+              '<label class="dc-bd-pop-field"><span>成交回填日</span>' +
+                '<input type="date" value="' + escapeHtml(curExec) + '" data-role="bf-exec-date" />' +
+              "</label>" +
+              '<button type="button" class="dc-bd-div-submit" data-role="bf-apply">切换至补建月</button>' +
+              (data.backfillMonth ? '<button type="button" class="dc-bd-div-cancel" data-role="bf-reset">恢复当期</button>' : "") +
+              '<button type="button" class="dc-bd-div-cancel" data-role="pop-cancel">取消</button>' +
+            "</div>" +
+          "</div>";
+      }
+
       const sigText = isEmpty
         ? "—"
         : (data.excludedCount > 0 ? (data.includedCount + "/" + data.signalCount) : String(data.signalCount));
+
+      const backfillPillHtml = !isEmpty && data.backfillMonth
+        ? '<span class="dc-bd-bf-tag">补建仓 · ' + escapeHtml(data.backfillMonth) +
+            (!data.committed ? '<button type="button" class="dc-bd-bf-x" data-role="bf-reset-inline" title="恢复当期月份">×</button>' : "") +
+          "</span>"
+        : "";
+
+      const pendingExitHintHtml = !isEmpty && data.pendingExitEstProceeds > 0 && !data.committed
+        ? '<span class="dc-bd-cap-hint" title="含未确认风控平仓预计回款 ¥' + fmtMoney(data.pendingExitEstProceeds) + '，并按 99% 现金安全帽防超买">含待平回款 ¥' + fmtMoney(data.pendingExitEstProceeds) + " · 99%帽</span>"
+        : "";
 
       container.innerHTML =
         '<div class="dc-bd" data-stale="' + (isStale ? "true" : "false") + '">' +
@@ -218,10 +259,17 @@
             '<div class="dc-bd-left">' +
               backHtml +
               '<span class="dc-bd-title">' + (isAbs ? "周期配额决策" : "本期配置决策") + "</span>" +
+              backfillPillHtml +
               '<span class="dc-bd-sep"></span>' +
               '<span class="dc-bd-meta">决策日 <strong>' + (isEmpty ? "—" : data.decisionDate) + "</strong></span>" +
               '<span class="dc-bd-meta">· 执行日 <strong>' + (isEmpty ? "—" : data.execDate) + "</strong></span>" +
               '<span data-role="gap-slot">' + buildLiquidityPillHtml(isEmpty) + "</span>" +
+            "</div>" +
+            '<div class="dc-bd-right">' +
+              pendingExitHintHtml +
+              (!isEmpty && !data.committed
+                ? '<button type="button" class="dc-bd-rule-btn" data-role="open-backfill" title="切换至历史漏建月份执行补建仓">' + (data.backfillMonth ? "切换补建月" : "补建仓") + "</button>"
+                : "") +
             "</div>" +
           "</div>" +
 
@@ -281,6 +329,7 @@
             "</div>" +
           "</div>" +
           bondPopHtml +
+          backfillPopHtml +
         "</div>";
 
       const backBtn = container.querySelector('[data-role="back-btn"]');
@@ -334,6 +383,39 @@
           }
         });
       }
+
+      const openBfBtn = container.querySelector('[data-role="open-backfill"]');
+      if (openBfBtn) {
+        openBfBtn.addEventListener("click", () => {
+          activePop = activePop === "backfill" ? null : "backfill";
+          render();
+        });
+      }
+
+      const bfMonthSel = container.querySelector('[data-role="bf-month"]');
+      const bfDateInp = container.querySelector('[data-role="bf-exec-date"]');
+      if (bfMonthSel && bfDateInp) {
+        bfMonthSel.addEventListener("change", () => {
+          bfDateInp.value = bfMonthSel.value + "-02";
+        });
+      }
+
+      const bfApply = container.querySelector('[data-role="bf-apply"]');
+      if (bfApply) {
+        bfApply.addEventListener("click", () => {
+          const ym = bfMonthSel ? bfMonthSel.value : "2026-11";
+          const ed = bfDateInp ? bfDateInp.value : (ym + "-02");
+          activePop = null;
+          if (opts.onSetBackfillMonth) opts.onSetBackfillMonth(ym, ed);
+        });
+      }
+
+      container.querySelectorAll('[data-role="bf-reset"], [data-role="bf-reset-inline"]').forEach((b) => {
+        b.addEventListener("click", () => {
+          activePop = null;
+          if (opts.onClearBackfillMonth) opts.onClearBackfillMonth();
+        });
+      });
 
       container.querySelectorAll('[data-role="pop-cancel"]').forEach((b) => {
         b.addEventListener("click", () => {

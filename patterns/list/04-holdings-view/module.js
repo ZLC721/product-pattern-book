@@ -460,8 +460,10 @@
           if (l.isParking) {
             riskCell = '<span class="pf-hd-badge pf-hd-badge--park">现金停泊</span>';
           } else if (l.distToRiskPct !== null) {
-            if (l.breachedRisk) {
-              riskCell = '<span class="pf-hd-badge pf-hd-badge--risk">已触线 ' + (l.distToRiskPct * 100).toFixed(1) + "%</span>";
+            if (l.stickyRebounded) {
+              riskCell = '<span class="pf-hd-badge pf-hd-badge--risk" title="信号 ' + escapeHtml(l.stickyStopSince) + ' 起挂起未卖，虽已反弹回止损线上方，按纪律仍须平仓">挂起平仓(已反弹)</span>';
+            } else if (l.breachedRisk) {
+              riskCell = '<span class="pf-hd-badge pf-hd-badge--risk" title="' + (l.stickyStopSince ? ("信号 " + escapeHtml(l.stickyStopSince) + " 起已挂起未卖") : "跌破移动止损线") + '">已触线 ' + (l.distToRiskPct * 100).toFixed(1) + "%</span>";
             } else {
               const span = l.riskSpanPct || 0.10;
               const usedPct = Math.max(0, Math.min(100, (1 - l.distToRiskPct / span) * 100));
