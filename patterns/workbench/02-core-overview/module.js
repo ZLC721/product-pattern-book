@@ -170,7 +170,9 @@
           '<button type="button" data-role="jump-btn" class="btn btn--primary">进入指标体系页 ↗</button>' +
         "</div>" +
       "</div>";
-    document.body.appendChild(modalMask);
+    const modalHost = opts.modalHost || document.body;
+    if (modalHost !== document.body) modalMask.setAttribute("data-scoped", "true");
+    modalHost.appendChild(modalMask);
 
     const q = (r) => container.querySelector('[data-role="' + r + '"]');
     const mq = (r) => modalMask.querySelector('[data-role="' + r + '"]');

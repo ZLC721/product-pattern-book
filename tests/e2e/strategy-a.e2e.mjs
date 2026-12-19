@@ -226,6 +226,40 @@ async function main() {
       assert.equal(res.badge, "3");
     });
 
+    await step("工作台弹窗（勋章荣誉墙 / 未来计划）居中于工作台画布而非整页视口", async () => {
+      // 1. 打开个人荣誉墙（勋章墙）
+      await cdp.evalJs(`document.querySelector('#wb-slot-ps [data-role="medal-link"]').click();`);
+      await sleep(100);
+      const wallBox = await cdp.evalJs(`
+        const host = document.getElementById('app-main-host').getBoundingClientRect();
+        const modal = document.querySelector('#app-main-host .ps-modal-backdrop:not([hidden]) .ps-modal').getBoundingClientRect();
+        return {
+          dx: Math.abs((modal.left + modal.width / 2) - (host.left + host.width / 2)),
+          dy: Math.abs((modal.top + modal.height / 2) - (host.top + host.height / 2)),
+          inside: modal.left >= host.left - 1 && modal.right <= host.right + 1 && modal.top >= host.top - 1 && modal.bottom <= host.bottom + 1
+        };
+      `);
+      assert.ok(wallBox.dx <= 2 && wallBox.dy <= 2 && wallBox.inside, `勋章墙未居中于工作台: ${JSON.stringify(wallBox)}`);
+      await cdp.evalJs(`document.querySelector('#app-main-host .ps-modal-backdrop:not([hidden]) [data-role="modal-close"]').click();`);
+      await sleep(80);
+
+      // 2. 打开未来计划弹窗
+      await cdp.evalJs(`document.querySelector('#wb-node-routine [data-role="open-plan-sub"]').click();`);
+      await sleep(100);
+      const planBox = await cdp.evalJs(`
+        const host = document.getElementById('app-main-host').getBoundingClientRect();
+        const modal = document.querySelector('#app-main-host .rt-modal-backdrop:not([hidden]) .rt-modal').getBoundingClientRect();
+        return {
+          dx: Math.abs((modal.left + modal.width / 2) - (host.left + host.width / 2)),
+          dy: Math.abs((modal.top + modal.height / 2) - (host.top + host.height / 2)),
+          inside: modal.left >= host.left - 1 && modal.right <= host.right + 1 && modal.top >= host.top - 1 && modal.bottom <= host.bottom + 1
+        };
+      `);
+      assert.ok(planBox.dx <= 2 && planBox.dy <= 2 && planBox.inside, `未来计划弹窗未居中于工作台: ${JSON.stringify(planBox)}`);
+      await cdp.evalJs(`document.querySelector('#app-main-host .rt-modal-backdrop:not([hidden]) [data-role="plan-close"]').click();`);
+      await sleep(80);
+    });
+
     await step("活期缺口待办 → 资金台账（停泊债调配）→ ← 返回工作台（backRoute 回归防线）", async () => {
       await cdp.evalJs(`
         const items = Array.from(document.querySelectorAll('#wb-node-trigger .tt-qrow'));

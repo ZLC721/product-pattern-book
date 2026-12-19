@@ -1921,6 +1921,7 @@
         if (dtHdr) dtHdr.closePicker();
         if (lsQd) lsQd.close();
         if (pfHoldings) pfHoldings.closeDrawer();
+        document.querySelectorAll('#app-main-host > [data-scoped="true"]').forEach((el) => { el.hidden = true; });
       }
 
       /* ========== 中层多态主页面路由（workbench / analytics / holdings / ledger / list / detail / decision / spoke） ========== */
@@ -2373,14 +2374,18 @@
         else update();
       }
 
+      const wbModalHost = document.getElementById("app-main-host");
+
       ps = window.PPBModules.personalStatus.mount(document.getElementById("wb-slot-ps"), {
         stateKey: "normal",
-        viewMode: currentView
+        viewMode: currentView,
+        modalHost: wbModalHost
       });
 
       co = window.PPBModules.coreOverview.mount(document.getElementById("wb-slot-overview"), {
         mode: "warn",
         viewMode: currentView,
+        modalHost: wbModalHost,
         onJumpMetrics() {
           /* 真实跨页：从工作台 02 核心态势直达真实 02 分析洞察页 */
           if (qa) qa.recordLastVisited({
@@ -2538,6 +2543,7 @@
         customItems: WB_STRATEGY_A_TRIGGERS,
         viewMode: currentView,
         isMain: true,
+        modalHost: wbModalHost,
         onNavigateSpoke(item) {
           if (item.id === "trig-rot-stop") {
             showDecision({
@@ -2661,6 +2667,7 @@
         customItems: WB_STRATEGY_A_ROUTINES,
         viewMode: currentView,
         isMain: false,
+        modalHost: wbModalHost,
         onNavigateSpoke(item) {
           if (item.id === "rt-rot-monthly") {
             showDecision({
@@ -2763,6 +2770,7 @@
       qa = window.PPBModules.quickAccess.mount(document.getElementById("wb-slot-quick"), {
         preset: "normal",
         viewMode: currentView,
+        modalHost: wbModalHost,
         onNavigateSubpage(item) {
           const backCtx = {
             labelExample: "← 返回工作台",

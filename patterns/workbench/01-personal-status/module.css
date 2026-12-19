@@ -519,6 +519,16 @@
   z-index: 60;
 }
 
+.ps-modal-backdrop[data-scoped="true"] {
+  position: absolute;
+  padding: 16px;
+  border-radius: 0 13px 13px 0;
+}
+
+.ps-modal-backdrop[data-scoped="true"] .ps-modal {
+  max-height: 100%;
+}
+
 .ps-modal {
   width: 100%;
   max-width: 720px;

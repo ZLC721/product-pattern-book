@@ -175,7 +175,9 @@
           "</div>" +
         "</div>" +
       "</div>";
-    document.body.appendChild(allMask);
+    const modalHost = opts.modalHost || document.body;
+    if (modalHost !== document.body) allMask.setAttribute("data-scoped", "true");
+    modalHost.appendChild(allMask);
 
     /* 可选混编轻动作弹窗 */
     const actionMask = document.createElement("div");
@@ -199,7 +201,8 @@
           "</div>" +
         "</form>" +
       "</div>";
-    document.body.appendChild(actionMask);
+    if (modalHost !== document.body) actionMask.setAttribute("data-scoped", "true");
+    modalHost.appendChild(actionMask);
 
     const q = (r) => container.querySelector('[data-role="' + r + '"]');
     const amq = (r) => allMask.querySelector('[data-role="' + r + '"]');

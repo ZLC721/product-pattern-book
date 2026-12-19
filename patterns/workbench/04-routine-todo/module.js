@@ -239,7 +239,9 @@
           '<button type="button" data-role="plan-rules" class="btn btn--primary">管理定期计划 ↗</button>' +
         "</div>" +
       "</div>";
-    document.body.appendChild(planMask);
+    const modalHost = opts.modalHost || document.body;
+    if (modalHost !== document.body) planMask.setAttribute("data-scoped", "true");
+    modalHost.appendChild(planMask);
 
     const q = (r) => container.querySelector('[data-role="' + r + '"]');
     const mq = (r) => planMask.querySelector('[data-role="' + r + '"]');

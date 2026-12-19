@@ -317,6 +317,16 @@
   z-index: 60;
 }
 
+.co-modal-backdrop[data-scoped="true"] {
+  position: absolute;
+  padding: 16px;
+  border-radius: 0 13px 13px 0;
+}
+
+.co-modal-backdrop[data-scoped="true"] .co-modal {
+  max-height: 100%;
+}
+
 .co-modal {
   width: 100%;
   max-width: 720px;

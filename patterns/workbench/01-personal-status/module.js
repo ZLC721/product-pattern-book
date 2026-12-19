@@ -323,7 +323,9 @@
           "</div>" +
         "</div>" +
       "</div>";
-    document.body.appendChild(modalBackdrop);
+    const modalHost = opts.modalHost || document.body;
+    if (modalHost !== document.body) modalBackdrop.setAttribute("data-scoped", "true");
+    modalHost.appendChild(modalBackdrop);
 
     const q = (r) => container.querySelector('[data-role="' + r + '"]');
     const mq = (r) => modalBackdrop.querySelector('[data-role="' + r + '"]');

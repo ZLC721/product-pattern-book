@@ -378,7 +378,9 @@
           "</div>" +
         "</div>" +
       "</div>";
-    document.body.appendChild(dfMask);
+    const modalHost = opts.modalHost || document.body;
+    if (modalHost !== document.body) dfMask.setAttribute("data-scoped", "true");
+    modalHost.appendChild(dfMask);
 
     /* 弹窗 B：操作日志 / 历史明细 / 全部队列 / 规则跳转 */
     const infoMask = document.createElement("div");
@@ -395,7 +397,8 @@
         "</div>" +
         '<div data-role="info-body" class="tt-modal__body"></div>' +
       "</div>";
-    document.body.appendChild(infoMask);
+    if (modalHost !== document.body) infoMask.setAttribute("data-scoped", "true");
+    modalHost.appendChild(infoMask);
 
     /* 底部可撤销 Toast */
     const toastEl = document.createElement("div");
@@ -406,7 +409,8 @@
     toastEl.innerHTML =
       '<span data-role="toast-text"></span>' +
       '<button type="button" data-role="toast-undo" class="tt-undo-toast__btn" hidden>撤销</button>';
-    document.body.appendChild(toastEl);
+    if (modalHost !== document.body) toastEl.setAttribute("data-scoped", "true");
+    modalHost.appendChild(toastEl);
 
     const q = (r) => container.querySelector('[data-role="' + r + '"]');
     const dq = (r) => dfMask.querySelector('[data-role="' + r + '"]');
