@@ -39,6 +39,7 @@ function loadBrowserModules(relPaths) {
 const MODS = loadBrowserModules([
   "patterns/list/portfolio-store.js",
   "patterns/decision/decision-engine.js",
+  "patterns/dividend/dividend-engine.js",
   "patterns/detail/real-etf-data.js",
   "patterns/detail/trend-engine.js"
 ]);
@@ -197,4 +198,111 @@ test("trendEngine: 赛道增改删与波段阈值联动重算", () => {
   const d2 = tr.compute("516310");
   assert.equal(tr.getThreshold(), 0.12);
   assert.ok(d2.waves.length >= d1.waves.length);
+});
+
+test("dividendEngine: 策略 C L3 唯一排序买单、扣池增预期分红、冷却与 L4 除名资金回流 C 池（单向阀一）", () => {
+  const pf = MODS.portfolioStore.createStore();
+  const dv = MODS.dividendEngine.createStore(pf);
+
+  const s0 = dv.compute();
+  assert.equal(s0.canBuyToday, true);
+  assert.ok(s0.topOrder);
+  const pickedCode = s0.topOrder.code;
+  const cash0 = s0.cashPool;
+  const expDiv0 = s0.expectedAnnualDiv;
+  const initialAnnualOrder = s0.annualRows.map((r) => r.code);
+
+  // 主观改选：仅允许从今日达买点绿灯池替换，非绿灯拒绝，恢复后还原规则原推
+  const otherGreen = s0.rows.find((r) => r.status === "green" && r.code !== pickedCode);
+  assert.ok(otherGreen);
+  const pickRes = dv.selectOrderCandidate(otherGreen.code);
+  assert.equal(pickRes.ok, true);
+  assert.equal(pickRes.data.topOrder.code, otherGreen.code);
+  assert.equal(pickRes.data.topOrder.isManualOverride, true);
+  assert.equal(pickRes.data.topOrder.rulePickCode, pickedCode);
+  const badPick = dv.selectOrderCandidate("600201.SH");
+  assert.equal(badPick.ok, false);
+  const resetPick = dv.clearManualPick();
+  assert.equal(resetPick.ok, true);
+  assert.equal(resetPick.data.topOrder.code, pickedCode);
+  assert.equal(resetPick.data.topOrder.isManualOverride, false);
+
+  // 确认限价成交并入账，挂单信息原地保留（todayDecision.kind === "bought"），并验证「撤销」精确还原
+  const rawCashBeforeBuy = pf.getSummary("dividend").liquidCash;
+  const lotsBeforeBuy = pf.getHoldingsByLot("dividend").length;
+  const buyRes = dv.executeTopOrder();
+  assert.equal(buyRes.ok, true);
+  const s1 = buyRes.data;
+  assert.ok(s1.cashPool < cash0);
+  assert.ok(s1.expectedAnnualDiv > expDiv0);
+  assert.equal(s1.monthlyBuysUsed, 1);
+  assert.equal(s1.todayDecision.kind, "bought");
+  assert.equal(s1.topOrder.code, pickedCode);
+  // 刚买入的标的进入冷却期
+  const boughtRow = s1.rows.find((r) => r.code === pickedCode);
+  assert.equal(boughtRow.status, "cooldown");
+
+  // 撤销买入 → 现金、持仓数、月度笔数、冷却状态全部精确还原
+  const undoBuy = dv.undoDividendBuy();
+  assert.equal(undoBuy.ok, true);
+  assert.equal(pf.getSummary("dividend").liquidCash, rawCashBeforeBuy);
+  assert.equal(pf.getHoldingsByLot("dividend").length, lotsBeforeBuy);
+  assert.equal(undoBuy.data.monthlyBuysUsed, 0);
+  assert.equal(undoBuy.data.todayDecision, null);
+  assert.equal(undoBuy.data.topOrder.code, pickedCode);
+
+  // 未成交作废（原地保留标的信息）与「撤销」可逆闭环
+  const afterVoid = dv.voidTopOrder();
+  assert.equal(afterVoid.todayDecision.kind, "voided");
+  assert.equal(afterVoid.topOrder.code, pickedCode);
+  const afterRestoreVoid = dv.undoVoidOrder();
+  assert.equal(afterRestoreVoid.ok, true);
+  assert.equal(afterRestoreVoid.data.todayDecision, null);
+  assert.equal(afterRestoreVoid.data.topOrder.code, pickedCode);
+
+  // 重新确认买入继续验证 L4 除名
+  assert.equal(dv.executeTopOrder().ok, true);
+
+  // L4 年度除名清仓（600105.SH 北方路桥）→ 资金 100% 回流 C 待投池，且当日留痕支持撤销
+  const rawCashBeforeDelist = pf.getSummary("dividend").liquidCash;
+  const delistRes = dv.executeL4Delist("600105.SH");
+  assert.equal(delistRes.ok, true);
+  assert.ok(delistRes.netProceeds > 0);
+  const s2 = delistRes.data;
+  assert.equal(s2.l4AlertCount, 0);
+  assert.equal(s2.completedDelistsToday.length, 1);
+  assert.equal(s2.completedDelistsToday[0].code, "600105.SH");
+  assert.equal(pf.getSummary("dividend").liquidCash, Number((rawCashBeforeDelist + delistRes.netProceeds).toFixed(2)));
+  assert.ok(!pf.getHoldingsByLot("dividend").some((l) => l.code === "600105.SH"));
+
+  // 当日撤销除名清仓 → 精确还原持仓股数、状态与待投池余额
+  const undoRes = dv.undoL4Delist("600105.SH");
+  assert.equal(undoRes.ok, true);
+  assert.equal(undoRes.data.l4AlertCount, 1);
+  assert.equal(undoRes.data.completedDelistsToday.length, 0);
+  assert.equal(pf.getSummary("dividend").liquidCash, rawCashBeforeDelist);
+  assert.ok(pf.getHoldingsByLot("dividend").some((l) => l.code === "600105.SH"));
+
+  // 系统默认除名持仓（600105.SH）也支持「撤销除名」并可重新标回；无持仓除名股（600202.SH）绝不触发清仓预警
+  const undoSysDelist = dv.undoManualDelist("600105.SH");
+  assert.equal(undoSysDelist.ok, true);
+  assert.equal(undoSysDelist.data.l4AlertCount, 0);
+  const reflagSys = dv.markManualDelist("600105.SH");
+  assert.equal(reflagSys.l4AlertCount, 1);
+
+  const nonHeldDelist = dv.markManualDelist("600202.SH");
+  assert.equal(nonHeldDelist.l4AlertCount, 1, "无持仓标的除名不应触发清仓预警计数");
+  dv.undoManualDelist("600202.SH");
+
+  // 重新确认清仓 + 在年度目标池手动标记除名并验证「撤销标记」可逆，且年度池行序始终固定不变
+  assert.equal(dv.executeL4Delist("600105.SH").ok, true);
+  const manual = dv.markManualDelist("600301.SH");
+  assert.equal(manual.l4AlertCount, 1);
+  assert.ok(manual.l4Lots.some((l) => l.code === "600301.SH" && l.l4Status === "alert"));
+  assert.deepEqual(manual.annualRows.map((r) => r.code), initialAnnualOrder);
+  const undoManual = dv.undoManualDelist("600301.SH");
+  assert.equal(undoManual.ok, true);
+  assert.equal(undoManual.data.l4AlertCount, 0);
+  assert.ok(undoManual.data.l4Lots.some((l) => l.code === "600301.SH" && l.l4Status === "ok"));
+  assert.deepEqual(undoManual.data.annualRows.map((r) => r.code), initialAnnualOrder);
 });

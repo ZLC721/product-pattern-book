@@ -8,7 +8,8 @@ const eslintBin = path.join(rootDir, "node_modules", "eslint", "bin", "eslint.js
 const gates = [
   { name: "防线 1 · 静态未定义变量与语法检查 (ESLint)", cmd: process.execPath, args: [eslintBin, "patterns/**/*.js", "app.html", "index.html"] },
   { name: "防线 2 · 核心数据引擎不变量单测 (Node Test)", cmd: process.execPath, args: ["--test", "tests/unit/engines.test.mjs"] },
-  { name: "防线 3 · 策略 A 核心跨页链路回归 (Headless Chrome E2E)", cmd: process.execPath, args: ["tests/e2e/strategy-a.e2e.mjs"] }
+  { name: "防线 3A · 策略 A 核心跨页链路回归 (Headless Chrome E2E)", cmd: process.execPath, args: ["tests/e2e/strategy-a.e2e.mjs"] },
+  { name: "防线 3B · 策略 C 永续红利链路回归 (Headless Chrome E2E)", cmd: process.execPath, args: ["tests/e2e/strategy-c.e2e.mjs"] }
 ];
 
 const t0 = Date.now();

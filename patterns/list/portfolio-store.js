@@ -13,7 +13,7 @@
     { id: "all", labelEx: "全盘汇总", labelAbs: "全业务线汇总", planned: false, supportsLots: false, supportsTrend: false, supportsExit: false },
     { id: "rotation", labelEx: "策略 A · 周期轮动", labelAbs: "业务线 A", planned: false, supportsLots: true, supportsTrend: true, supportsExit: true },
     { id: "breakout", labelEx: "策略 B · 趋势突破", labelAbs: "业务线 B", planned: true, assetNote: "个股持仓 · 策略规则待后续设计", supportsLots: false, supportsTrend: false, supportsExit: false },
-    { id: "dividend", labelEx: "策略 C · 永续红利", labelAbs: "业务线 C", planned: true, assetNote: "个股持仓 · 策略规则待后续设计", supportsLots: false, supportsTrend: false, supportsExit: false }
+    { id: "dividend", labelEx: "策略 C · 永续红利", labelAbs: "业务线 C", planned: false, assetNote: "个股收租 · L1–L4 股息漏斗", supportsLots: false, supportsTrend: false, supportsExit: false, supportsDividendView: true }
   ];
 
   const STRATEGY_SHORT = {
@@ -61,6 +61,30 @@
     evalFloor: 0.0             // 状态系数下限（倍，0 表示不设下限）
   };
 
+  /* 策略 C · 永续红利参数骨架（公开仓库使用脱敏占位默认值，不代表任何实盘参数） */
+  const DEFAULT_DIVIDEND_PARAMS = {
+    l1TopPct: 20,           // L1 规模底线：全市场总市值前 N%
+    l2DivYears: 5,          // L2 连续正现金分红财年数
+    l2MaxDpsDropPct: 30,    // L2 常规 DPS 相对近 5 年峰值允许最大降幅（%）
+    l2RoeMinPct: 6,         // L2 近 5 年平均 ROE 底线（%）
+    l2PayoutBankPct: 25,    // L2 金融类近 3 年平均分红率底线（%）
+    l2PayoutNonFinPct: 35,  // L2 非金融类近 3 年平均分红率底线（%）
+    l3BankFloorPct: 4.2,    // L3 金融股息率绝对底线（%）
+    l3NonFinFloorPct: 3.8,  // L3 非金融股息率绝对底线（%）
+    l3BankSpreadPct: 2.0,   // L3 金融较 10Y 国债利差（%）
+    l3NonFinSpreadPct: 1.5, // L3 非金融较 10Y 国债利差（%）
+    l3PctileMin: 60,        // L3 自身近 5 年分位门槛（%）
+    l3MaxStocks: 10,        // L3 总持仓家数上限
+    l3MaxPerTrack: 3,       // L3 单赛道家数上限
+    l3TrackCapPct: 35,      // L3 单赛道投入成本上限（%）
+    l3StockCapPct: 20,      // L3 单标投入成本上限（%）
+    l3CooldownDays: 30,     // L3 同标冷却期（交易日）
+    l3MonthlyCap: 2,        // L3 每月最多成交笔数
+    l3MinCashYuan: 10000,   // L3 待投池起买线（元）
+    l4ConsecYears: 2,       // L4 连续恶化确认财年数
+    l4DpsDropPct: 40        // L4 连续较峰值下滑除名红线（%）
+  };
+
   const DEFAULT_ROUTINE_SCHEDULES = [
     { id: "rt-rot-monthly", title: "策略 A · 本月配置决策与买入回填", cadence: "每月第 1 交易日", freq: "month", archetype: "交易决策", target: "月度决策", enabled: true },
     { id: "rt-funds-inject", title: "资金台账 · 外部结余注入与三策略切分", cadence: "每月末交易日", freq: "month", archetype: "资金注入", target: "资金台账", enabled: true },
@@ -90,6 +114,7 @@
     return {
       fundingPolicy: Object.assign({}, DEFAULT_FUNDING_POLICY),
       systemPrefs: Object.assign({}, DEFAULT_SYSTEM_PREFS, { parkingBonds: DEFAULT_SYSTEM_PREFS.parkingBonds.slice() }),
+      dividendParams: Object.assign({}, DEFAULT_DIVIDEND_PARAMS),
       routineSchedules: DEFAULT_ROUTINE_SCHEDULES.map((r) => Object.assign({}, r)),
       integrationPrefs: Object.assign({}, DEFAULT_INTEGRATION_PREFS),
       ruleVersionMinor: 0,
@@ -122,23 +147,29 @@
       cashByStrategy: {
         rotation: 2000,
         breakout: 11500,
-        dividend: 9200
+        dividend: 18200
       },
       /* 各账本历史最高水位线（High-Water Mark，仅突破 HWM 的新增净利润可分流） */
       hwmByStrategy: {
         rotation: 36500,
         breakout: 10200,
-        dividend: 9200
+        dividend: 18200
       },
       lots: [
-        /* 策略 A · 周期轮动（独立批次 ETF + 1 笔现金停泊债券；策略 B/C 持仓规则待后续独立设计，但其资金池已纳入三账本总账） */
+        /* 策略 A · 周期轮动（独立批次 ETF + 1 笔现金停泊债券） */
         { lotId: "2026-11-银行", strategyId: "rotation", etfId: "516310", name: "银行", code: "516310.SH", track: "金融地产", buyDate: "2026-11-02", shares: 5000, buyPrice: 1.450, curPrice: 1.494, peakPrice: 1.520, riskLine: 1.368, isParking: false },
         { lotId: "2026-10-银行", strategyId: "rotation", etfId: "516310", name: "银行", code: "516310.SH", track: "金融地产", buyDate: "2026-10-09", shares: 3000, buyPrice: 1.412, curPrice: 1.494, peakPrice: 1.520, riskLine: 1.368, isParking: false },
         { lotId: "2026-10-芯片", strategyId: "rotation", etfId: "516350", name: "芯片", code: "516350.SH", track: "科技", buyDate: "2026-10-09", shares: 3000, buyPrice: 1.290, curPrice: 1.350, peakPrice: 1.410, riskLine: 1.269, isParking: false },
         { lotId: "2026-10-央企红利", strategyId: "rotation", etfId: "561580", name: "央企红利", code: "561580.SH", track: "红利低波", buyDate: "2026-10-09", shares: 6000, buyPrice: 1.260, curPrice: 1.288, peakPrice: 1.310, riskLine: 1.179, isParking: false },
         { lotId: "2026-11-医药龙头", strategyId: "rotation", etfId: "512010", name: "医药龙头", code: "512010.SH", track: "医药", buyDate: "2026-11-02", shares: 8000, buyPrice: 0.375, curPrice: 0.387, peakPrice: 0.398, riskLine: 0.358, isParking: false },
         { lotId: "2026-10-家电", strategyId: "rotation", etfId: "159996", name: "家电", code: "159996.SZ", track: "消费", buyDate: "2026-10-09", shares: 5000, buyPrice: 1.410, curPrice: 1.372, peakPrice: 1.542, riskLine: 1.388, stickyStopSince: "2026-11-27", stickyStopOverdue: 2, isParking: false },
-        { lotId: "停泊-低波债券A", strategyId: "rotation", etfId: "511380", name: "低波债券 A", code: "511010.SH", track: "现金停泊", buyDate: "2026-09-15", shares: 300, buyPrice: 9.960, curPrice: 10.000, peakPrice: 10.010, riskLine: null, isParking: true }
+        { lotId: "停泊-低波债券A", strategyId: "rotation", etfId: "511380", name: "低波债券 A", code: "511010.SH", track: "现金停泊", buyDate: "2026-09-15", shares: 300, buyPrice: 9.960, curPrice: 10.000, peakPrice: 10.010, riskLine: null, isParking: true },
+        /* 策略 C · 永续红利（脱敏示例收租个股 · 永不止损，按常规 DPS 核算预期年分红与 YoC） */
+        { lotId: "C-600101", strategyId: "dividend", etfId: "600101", name: "东南高速", code: "600101.SH", track: "基建交运", assetType: "高息个股", buyDate: "2025-06-12", shares: 2000, buyPrice: 9.200, curPrice: 9.850, peakPrice: 10.100, riskLine: null, dps: 0.56, l4Status: "ok", l4Note: "特许路产余期 14 年 · 体检正常", isParking: false },
+        { lotId: "C-601001", strategyId: "dividend", etfId: "601001", name: "大型银行 A", code: "601001.SH", track: "国有金融", assetType: "高息个股", buyDate: "2025-09-18", shares: 3000, buyPrice: 6.100, curPrice: 6.550, peakPrice: 6.720, riskLine: null, dps: 0.36, l4Status: "ok", l4Note: "不良率与拨备覆盖均在安全线内", isParking: false },
+        { lotId: "C-600201", strategyId: "dividend", etfId: "600201", name: "清洁水电 A", code: "600201.SH", track: "公共能源", assetType: "高息个股", buyDate: "2026-03-10", shares: 800, buyPrice: 24.500, curPrice: 25.800, peakPrice: 26.400, riskLine: null, dps: 1.15, l4Status: "ok", l4Note: "主力电站装机稳定 · 现金流充沛", isParking: false },
+        { lotId: "C-600301", strategyId: "dividend", etfId: "600301", name: "通信运营 A", code: "600301.SH", track: "通信网络", assetType: "高息个股", buyDate: "2026-07-22", shares: 1500, buyPrice: 6.400, curPrice: 6.680, peakPrice: 6.900, riskLine: null, dps: 0.33, l4Status: "ok", l4Note: "牌照稳固 · 分红比例持续提升", isParking: false },
+        { lotId: "C-600105", strategyId: "dividend", etfId: "600105", name: "北方路桥", code: "600105.SH", track: "基建交运", assetType: "高息个股", buyDate: "2024-11-05", shares: 1200, buyPrice: 7.500, curPrice: 6.800, peakPrice: 7.950, riskLine: null, dps: 0.18, l4Status: "alert", l4Note: "连续 2 年常规 DPS 较峰值下滑超红线，建议年度体检除名清仓", isParking: false }
       ],
       trades: [
         { id: "TR-1005", date: "2026-11-12", strategyId: "rotation", type: "sell", name: "日经", code: "513880.SH", lotId: "2026-09-日经", price: 1.415, shares: 4000, grossAmt: 5660.00, fee: 0.57, netCashflow: 5659.43, realizedPnl: -320.57, note: "触发风控预警清仓", reversed: false, reversalOf: null },
@@ -197,6 +228,13 @@
       const breachedRisk = (distToRiskPct !== null && distToRiskPct < 0) || stickyStop;
       const meta = getStrategyMeta(l.strategyId);
       const assetType = l.isParking ? "现金停泊" : (l.assetType || (meta && meta.id === "rotation" ? "ETF 基金" : "个股"));
+      const dps = Number(l.dps || 0);
+      const expectedAnnualDiv = dps > 0 ? Number((l.shares * dps).toFixed(2)) : 0;
+      const yocPct = costVal > 0 && expectedAnnualDiv > 0 ? expectedAnnualDiv / costVal : 0;
+      const buyMs = Date.parse(l.buyDate || "2026-12-01");
+      const refMs = Date.parse("2026-12-01");
+      const heldDays = Number.isFinite(buyMs) ? Math.max(0, Math.round((refMs - buyMs) / 86400000)) : 0;
+      const taxFree = heldDays >= 365;
       return Object.assign({}, l, {
         strategyLabel: STRATEGY_SHORT[l.strategyId] || l.strategyId,
         assetType,
@@ -213,7 +251,14 @@
         nearRisk,
         stickyStop,
         stickyRebounded,
-        breachedRisk
+        breachedRisk,
+        dps,
+        expectedAnnualDiv,
+        yocPct,
+        heldDays,
+        taxFree,
+        l4Status: l.l4Status || "ok",
+        l4Note: l.l4Note || ""
       });
     }
 
@@ -1161,6 +1206,205 @@
       emit();
     }
 
+    /* ===== 策略 C · 永续红利参数与买卖回写（严格遵守单向阀一：L4 除名资金 100% 回流 C 待投池） ===== */
+    function getDividendParams() {
+      return Object.assign({}, state.dividendParams);
+    }
+
+    function setDividendParams(patch, meta) {
+      const prev = getDividendParams();
+      const next = Object.assign({}, prev, patch || {});
+      const changes = [];
+      const labels = {
+        l1TopPct: "L1 规模前 N%",
+        l2DivYears: "L2 连续分红年数",
+        l2MaxDpsDropPct: "L2 DPS 最大降幅%",
+        l2RoeMinPct: "L2 均 ROE 底线%",
+        l2PayoutBankPct: "L2 金融分红率%",
+        l2PayoutNonFinPct: "L2 非金融分红率%",
+        l3BankFloorPct: "L3 金融绝对底线%",
+        l3NonFinFloorPct: "L3 非金融绝对底线%",
+        l3BankSpreadPct: "L3 金融国债利差%",
+        l3NonFinSpreadPct: "L3 非金融国债利差%",
+        l3PctileMin: "L3 历史分位门槛%",
+        l3MaxStocks: "L3 总持仓家数上限",
+        l3MaxPerTrack: "L3 单赛道家数上限",
+        l3TrackCapPct: "L3 单赛道成本上限%",
+        l3StockCapPct: "L3 单标成本上限%",
+        l3CooldownDays: "L3 同标冷却日",
+        l3MonthlyCap: "L3 月度出手上限",
+        l3MinCashYuan: "L3 待投池起买线",
+        l4ConsecYears: "L4 连续恶化财年",
+        l4DpsDropPct: "L4 除名降幅红线%"
+      };
+      Object.keys(labels).forEach((k) => {
+        if (next[k] !== undefined && Number(next[k]) !== Number(prev[k])) {
+          next[k] = Number(next[k]);
+          changes.push(labels[k] + " " + prev[k] + " → " + next[k]);
+        }
+      });
+      state.dividendParams = next;
+      if (changes.length && (!meta || meta.recordRevision !== false)) {
+        recordRuleRevision({
+          domain: "策略 C · 永续红利参数",
+          summary: "调整 " + changes.length + " 项红利漏斗与买点参数",
+          reason: (meta && meta.reason) || "策略 C 参数维护",
+          changes
+        });
+      }
+      emit();
+      return getDividendParams();
+    }
+
+    function recordDividendBuy(entry) {
+      if (!entry) return { ok: false, reason: "缺少买入记录" };
+      const shares = Math.max(100, Math.floor((Number(entry.shares) || 0) / 100) * 100);
+      const price = Math.max(0.01, Number(entry.price) || 0);
+      const fee = Math.max(0, Number(entry.fee) || 0);
+      const gross = Number((shares * price).toFixed(2));
+      const outlay = Number((gross + fee).toFixed(2));
+      const avail = Number((state.cashByStrategy.dividend || 0).toFixed(2));
+      if (outlay > avail + 0.01) {
+        return { ok: false, reason: "红利待投池余额 ¥" + fmtMoney(avail) + " 不足本次买入含费 ¥" + fmtMoney(outlay) };
+      }
+      const date = entry.date || "2026-12-01";
+      const code = String(entry.code || "").trim();
+      const shortId = code.replace(/\.(SH|SZ)$/i, "");
+      const lotId = "C-" + shortId;
+      const exist = state.lots.find((l) => l.strategyId === "dividend" && (l.code === code || l.lotId === lotId));
+      const prevLotSnapshot = exist
+        ? { existed: true, shares: exist.shares, buyPrice: exist.buyPrice, curPrice: exist.curPrice, dps: exist.dps }
+        : { existed: false };
+      if (exist) {
+        const nextShares = exist.shares + shares;
+        exist.buyPrice = Number(((exist.shares * exist.buyPrice + gross) / nextShares).toFixed(3));
+        exist.shares = nextShares;
+        exist.curPrice = price;
+        if (entry.dps !== undefined) exist.dps = Number(entry.dps) || exist.dps;
+      } else {
+        state.lots.push({
+          lotId,
+          strategyId: "dividend",
+          etfId: shortId,
+          name: entry.name || shortId,
+          code,
+          track: entry.track || "公共能源",
+          assetType: "高息个股",
+          buyDate: date,
+          shares,
+          buyPrice: price,
+          curPrice: price,
+          peakPrice: price,
+          riskLine: null,
+          dps: Number(entry.dps) || 0,
+          l4Status: "ok",
+          l4Note: "L3 绿灯限价买入建仓",
+          isParking: false
+        });
+      }
+      state.cashByStrategy.dividend = Math.max(0, Number((avail - outlay).toFixed(2)));
+      const tid = nextId("TR");
+      state.trades.unshift({
+        id: tid,
+        date,
+        strategyId: "dividend",
+        type: "buy",
+        name: entry.name || shortId,
+        code,
+        lotId,
+        price,
+        shares,
+        grossAmt: gross,
+        fee: Number(fee.toFixed(2)),
+        netCashflow: Number((-outlay).toFixed(2)),
+        realizedPnl: null,
+        note: entry.note || "策略 C · L3 绿灯限价买入",
+        reversed: false,
+        reversalOf: null
+      });
+      emit();
+      return { ok: true, tradeId: tid, outlay, lotId, prevLotSnapshot };
+    }
+
+    function undoDividendBuy(undoInfo) {
+      if (!undoInfo || !undoInfo.tradeId || !undoInfo.lotId) return { ok: false };
+      const idx = state.lots.findIndex((l) => l.strategyId === "dividend" && l.lotId === undoInfo.lotId);
+      if (idx !== -1) {
+        const snap = undoInfo.prevLotSnapshot;
+        if (snap && snap.existed) {
+          state.lots[idx].shares = snap.shares;
+          state.lots[idx].buyPrice = snap.buyPrice;
+          state.lots[idx].curPrice = snap.curPrice;
+          state.lots[idx].dps = snap.dps;
+        } else {
+          state.lots.splice(idx, 1);
+        }
+      }
+      const tIdx = state.trades.findIndex((t) => t.id === undoInfo.tradeId);
+      if (tIdx !== -1) state.trades.splice(tIdx, 1);
+      const outlay = Number(undoInfo.outlay) || 0;
+      state.cashByStrategy.dividend = Number(((state.cashByStrategy.dividend || 0) + outlay).toFixed(2));
+      emit();
+      return { ok: true };
+    }
+
+    function recordDividendDelist(entry) {
+      if (!entry || !entry.code) return { ok: false, reason: "未指定除名标的" };
+      const lot = state.lots.find((l) => l.strategyId === "dividend" && l.code === entry.code && l.shares > 0);
+      if (!lot) return { ok: false, reason: "未找到该策略 C 在途持仓" };
+      const sellShares = lot.shares;
+      const price = Math.max(0.01, Number(entry.price) || lot.curPrice);
+      const gross = Number((sellShares * price).toFixed(2));
+      const fee = entry.fee !== undefined ? Math.max(0, Number(entry.fee) || 0) : Number(Math.max(1, gross * 0.00115).toFixed(2));
+      const netProceeds = Math.max(0, Number((gross - fee).toFixed(2)));
+      const realizedPnl = Number((netProceeds - sellShares * lot.buyPrice).toFixed(2));
+      lot.shares = 0;
+      /* 严守单向阀一：L4 除名清仓资金 100% 回流策略 C 红利待投池，绝不流出 */
+      state.cashByStrategy.dividend = Number(((state.cashByStrategy.dividend || 0) + netProceeds).toFixed(2));
+      const tid = nextId("TR");
+      state.trades.unshift({
+        id: tid,
+        date: entry.date || "2026-12-01",
+        strategyId: "dividend",
+        type: "sell",
+        name: lot.name,
+        code: lot.code,
+        lotId: lot.lotId,
+        price,
+        shares: sellShares,
+        grossAmt: gross,
+        fee,
+        netCashflow: netProceeds,
+        realizedPnl,
+        note: entry.note || "策略 C · L4 年度体检除名清仓（资金全额回流红利待投池）",
+        reversed: false,
+        reversalOf: null
+      });
+      emit();
+      return { ok: true, tradeId: tid, netProceeds, realizedPnl, shares: sellShares, price, name: lot.name, code: lot.code };
+    }
+
+    function undoDividendDelist(undoInfo) {
+      if (!undoInfo || !undoInfo.code || !undoInfo.tradeId) return { ok: false };
+      const lot = state.lots.find((l) => l.strategyId === "dividend" && l.code === undoInfo.code);
+      if (lot) lot.shares = Number(undoInfo.shares) || 0;
+      const idx = state.trades.findIndex((t) => t.id === undoInfo.tradeId);
+      if (idx !== -1) state.trades.splice(idx, 1);
+      const netProceeds = Number(undoInfo.netProceeds) || 0;
+      state.cashByStrategy.dividend = Math.max(0, Number(((state.cashByStrategy.dividend || 0) - netProceeds).toFixed(2)));
+      emit();
+      return { ok: true };
+    }
+
+    function setDividendLotL4Status(code, status, note) {
+      const lot = state.lots.find((l) => l.strategyId === "dividend" && l.code === code && l.shares > 0);
+      if (!lot) return false;
+      lot.l4Status = status === "alert" ? "alert" : "ok";
+      if (note !== undefined) lot.l4Note = note;
+      emit();
+      return true;
+    }
+
     function recordDecisionExit(execDate, exitRow) {
       if (!exitRow) return;
       const lot = state.lots.find((l) => l.lotId === exitRow.lotId);
@@ -1524,6 +1768,14 @@
       reverseDecisionBuys,
       recordDecisionExit,
       applyDailySyncStep,
+      DEFAULT_DIVIDEND_PARAMS,
+      getDividendParams,
+      setDividendParams,
+      recordDividendBuy,
+      undoDividendBuy,
+      recordDividendDelist,
+      undoDividendDelist,
+      setDividendLotL4Status,
       recordDividend,
       recordBondTransfer,
       addManualTrade,

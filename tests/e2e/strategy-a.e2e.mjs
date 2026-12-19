@@ -389,8 +389,11 @@ async function main() {
       assert.match(rest, /2026-12-01/);
     });
 
-    await step("月度决策偏离标签 + 两阶段流转 + 提交锁单后预算/配额 100% 冻结零漂移（BUG-1 回归防线）", async () => {
-      // 取消勾选央企红利 + 修改银行配置金额为 4000
+    await step("月度决策偏离标签（列宽 0px 漂移、改价无百分比）+ 两阶段流转 + 提交锁单后预算/配额 100% 冻结（BUG-1 回归防线）", async () => {
+      const thLeftsBefore = await cdp.evalJs(`
+        return Array.from(document.querySelectorAll('#dc-slot-sheet .dc-as-table thead th')).map(el => Math.round(el.getBoundingClientRect().left));
+      `);
+      // 取消勾选央企红利 + 修改银行配置金额为 4000 + 修改银行入场价
       await cdp.evalJs(`
         const chk = document.querySelector('#dc-slot-sheet [data-chk-id="561580"]');
         chk.click();
@@ -400,16 +403,25 @@ async function main() {
         const inp = document.querySelector('#dc-slot-sheet [data-amt-id="516310"]');
         inp.value = '4000';
         inp.dispatchEvent(new Event('input', { bubbles: true }));
+        const pInp = document.querySelector('#dc-slot-sheet [data-price-id="516310"]');
+        pInp.value = '1.550';
+        pInp.dispatchEvent(new Event('input', { bubbles: true }));
       `);
       await sleep(80);
       const devCheck = await cdp.evalJs(`
         return {
           skipTag: document.querySelector('#dc-slot-sheet [data-dev-id="561580"]')?.value,
-          editTag: document.querySelector('#dc-slot-sheet [data-dev-id="516310"]')?.value
+          editTag: document.querySelector('#dc-slot-sheet [data-dev-id="516310"]')?.value,
+          hasDiffPct: Boolean(document.querySelector('#dc-slot-sheet [data-cell="diff"]')),
+          thLeftsAfter: Array.from(document.querySelectorAll('#dc-slot-sheet .dc-as-table thead th')).map(el => Math.round(el.getBoundingClientRect().left))
         };
       `);
       assert.equal(devCheck.skipTag, "cash_limit");
       assert.equal(devCheck.editTag, "subjective");
+      assert.equal(devCheck.hasDiffPct, false, "修改入场价后不应显示百分比标签");
+      devCheck.thLeftsAfter.forEach((x, idx) => {
+        assert.ok(Math.abs(x - thLeftsBefore[idx]) <= 1, `修改金额触发偏离标签后第 ${idx + 1} 列发生位移: ${thLeftsBefore[idx]} -> ${x}`);
+      });
 
       // 阶段 ① 暂存待确认
       await cdp.evalJs(`document.querySelector('#dc-slot-sheet [data-role="stage-plan"]').click();`);

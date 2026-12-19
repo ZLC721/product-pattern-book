@@ -61,7 +61,7 @@
           tagAbs: "C",
           defaultChild: "div-funnel",
           children: [
-            { key: "div-funnel", labelEx: "股息漏斗", labelAbs: "筛选池（03）", tagEx: "规划", tagAbs: "规划", pattern: "03 集合列表" }
+            { key: "div-funnel", labelEx: "股息漏斗", labelAbs: "筛选池（03）", tagEx: "", tagAbs: "03 漏斗", pattern: "03 集合列表" }
           ]
         }
       ],
@@ -95,7 +95,9 @@
     const opts = options || {};
     const schema = opts.schema || createDefaultSchema();
     let activeKey = opts.activeKey || schema.hub.key;
-    let expandedGroup = opts.expandedGroup !== undefined ? opts.expandedGroup : "rotation";
+    const expandedGroups = new Set(
+      opts.expandedGroup === null ? [] : [opts.expandedGroup !== undefined ? opts.expandedGroup : "rotation"]
+    );
     let collapsed = Boolean(opts.collapsed);
     let viewMode = opts.viewMode || "example";
     let badges = Object.assign({}, opts.badges || {});
@@ -156,11 +158,28 @@
 
       const groupsHtml = (schema.strategyGroups || [])
         .map((g) => {
-          const isExp = expandedGroup === g.id;
-          const isGroupActive = (g.children || []).some((c) => c.key === activeKey);
+          const kids = g.children || [];
           const gLabel = isAbs ? g.labelAbs : g.labelEx;
+          /* 仅含 1 个页面的策略直接渲染为一级直达入口，避免无意义的“单子项下拉折叠” */
+          if (kids.length === 1) {
+            const only = kids[0];
+            const bHtml = badgeHtml(only.key);
+            const isAct = activeKey === only.key;
+            return (
+              '<button type="button" class="sn-item" data-nav-key="' + only.key + '" ' +
+                'aria-current="' + (isAct ? "page" : "false") + '" ' +
+                'data-has-alert="' + (hasAlert(only.key) ? "true" : "false") + '" ' +
+                'title="' + escapeHtml(gLabel) + '">' +
+                '<span class="sn-item__left">' + (ICONS[g.icon] || "") + '<span class="sn-item__text">' + escapeHtml(gLabel) + "</span></span>" +
+                '<span class="sn-item__right">' + bHtml + "</span>" +
+              "</button>"
+            );
+          }
+
+          const isExp = expandedGroups.has(g.id);
+          const isGroupActive = kids.some((c) => c.key === activeKey);
           const gAlert = groupHasAlert(g);
-          const childrenHtml = (g.children || [])
+          const childrenHtml = kids
             .map((ch) => {
               const chLabel = isAbs ? ch.labelAbs : ch.labelEx;
               const tagTxt = isAbs ? ch.tagAbs : ch.tagEx;
@@ -287,7 +306,7 @@
 
           if (collapsed) {
             /* 收起态点击策略图标：直接进入该策略默认子页并展开该组记录 */
-            expandedGroup = gid;
+            expandedGroups.add(gid);
             if (group.defaultChild) {
               activeKey = group.defaultChild;
               const found = findItemByKey(activeKey);
@@ -299,12 +318,12 @@
             return;
           }
 
-          /* 手风琴单组展开：点折叠组时收起其余组、展开本组并跳默认子页；点已展开组仅折叠 */
-          if (expandedGroup === gid) {
-            expandedGroup = null;
+          /* 独立展开/收起：切换本组时不自动折叠其他已展开的二级菜单，保持侧栏位置稳定 */
+          if (expandedGroups.has(gid)) {
+            expandedGroups.delete(gid);
             render();
           } else {
-            expandedGroup = gid;
+            expandedGroups.add(gid);
             if (opts.autoNavigateOnGroupOpen !== false && group.defaultChild) {
               const alreadyInGroup = (group.children || []).some((c) => c.key === activeKey);
               if (!alreadyInGroup) {
@@ -328,7 +347,9 @@
           const found = findItemByKey(key);
           if (!found) return;
           activeKey = key;
-          if (found.group) expandedGroup = found.group.id;
+          if (found.group && (found.group.children || []).length > 1) {
+            expandedGroups.add(found.group.id);
+          }
           render();
           if (typeof opts.onNavigate === "function") {
             opts.onNavigate(found.item, { group: found.group, source: "nav-click" });
@@ -343,7 +364,9 @@
       setActive(key) {
         const found = findItemByKey(key);
         activeKey = key;
-        if (found && found.group) expandedGroup = found.group.id;
+        if (found && found.group && (found.group.children || []).length > 1) {
+          expandedGroups.add(found.group.id);
+        }
         render();
       },
       setBadges(next) {
@@ -363,7 +386,7 @@
         render();
       },
       getState() {
-        return { activeKey, expandedGroup, collapsed, viewMode };
+        return { activeKey, expandedGroups: Array.from(expandedGroups), collapsed, viewMode };
       },
       destroy() {
         container.innerHTML = "";

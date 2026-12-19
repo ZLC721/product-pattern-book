@@ -81,18 +81,6 @@
           feeInp.setAttribute("data-edited", r.feeEdited ? "true" : "false");
         }
 
-        const diffEl = tr.querySelector('[data-cell="diff"]');
-        if (diffEl) {
-          if (r.included && r.priceEdited) {
-            const sign = r.priceDiffPct >= 0 ? "+" : "−";
-            diffEl.textContent = sign + (Math.abs(r.priceDiffPct) * 100).toFixed(1) + "%";
-            diffEl.hidden = false;
-          } else {
-            diffEl.textContent = "";
-            diffEl.hidden = true;
-          }
-        }
-
         const devWrap = tr.querySelector('[data-cell="dev-wrap"]');
         if (devWrap) {
           if (r.isDeviated) {
@@ -172,9 +160,6 @@
 
       const rowsHtml = data.rows
         .map((r) => {
-          const diffTxt = r.included && r.priceEdited
-            ? ((r.priceDiffPct >= 0 ? "+" : "−") + (Math.abs(r.priceDiffPct) * 100).toFixed(1) + "%")
-            : "";
           const disRow = !r.included || data.committed;
           const devVal = r.deviationTag || (r.included ? "subjective" : "cash_limit");
           const devOptsHtml = devReasons
@@ -209,10 +194,7 @@
                 '<input type="number" step="100" min="0" class="dc-as-price-input dc-as-amt-input" data-amt-id="' + escapeHtml(r.id) + '" data-edited="' + (r.amtEdited ? "true" : "false") + '" value="' + Math.round(r.allocAmt) + '" title="系统建议 ¥' + fmtMoney(r.suggestedAmt) + '；资金紧张时可直接修改单只投入金额" ' + (disRow ? "disabled" : "") + " />" +
               "</td>" +
               '<td class="dc-as-num">' +
-                '<span class="dc-as-price-wrap">' +
-                  '<span class="dc-as-diff" data-cell="diff" ' + (r.included && r.priceEdited ? "" : "hidden") + ">" + diffTxt + "</span>" +
-                  '<input type="number" step="0.001" min="0.001" class="dc-as-price-input" data-price-id="' + escapeHtml(r.id) + '" data-edited="' + (r.priceEdited ? "true" : "false") + '" value="' + r.entryPrice.toFixed(3) + '" title="参考收盘价 ' + r.refPrice.toFixed(3) + '；成交后可直接回填实际成交价" ' + (disRow ? "disabled" : "") + " />" +
-                "</span>" +
+                '<input type="number" step="0.001" min="0.001" class="dc-as-price-input" data-price-id="' + escapeHtml(r.id) + '" data-edited="' + (r.priceEdited ? "true" : "false") + '" value="' + r.entryPrice.toFixed(3) + '" title="参考收盘价 ' + r.refPrice.toFixed(3) + '；成交后可直接回填实际成交价" ' + (disRow ? "disabled" : "") + " />" +
               "</td>" +
               '<td class="dc-as-num dc-as-lot" data-cell="lotShares" title="' + (r.included ? ("理论目标 " + r.targetShares.toLocaleString("zh-CN") + " 股 · 按 100 股/手向下取整") : "未勾选参与本期执行") + '">' +
                 (r.included ? r.lotShares.toLocaleString("zh-CN") : "0") +
@@ -227,7 +209,18 @@
         .join("");
 
       return (
-        '<table class="dc-as-table">' +
+        '<table class="dc-as-table dc-as-table--fixed">' +
+          "<colgroup>" +
+            '<col style="width:34px;">' +
+            '<col style="width:94px;">' +
+            "<col>" +
+            '<col style="width:120px;">' +
+            '<col style="width:118px;">' +
+            '<col style="width:108px;">' +
+            '<col style="width:100px;">' +
+            '<col style="width:84px;">' +
+            '<col style="width:94px;">' +
+          "</colgroup>" +
           "<thead><tr>" +
             '<th class="dc-as-chk-col" title="勾选参与本期买入">✓</th>' +
             "<th>" + (isAbs ? "分组" : "赛道") + "</th>" +
@@ -291,7 +284,18 @@
         .join("");
 
       return (
-        '<table class="dc-as-table">' +
+        '<table class="dc-as-table dc-as-table--fixed">' +
+          "<colgroup>" +
+            '<col style="width:94px;">' +
+            '<col style="width:116px;">' +
+            '<col style="width:94px;">' +
+            '<col style="width:96px;">' +
+            '<col style="width:82px;">' +
+            '<col style="width:76px;">' +
+            '<col style="width:92px;">' +
+            '<col style="width:92px;">' +
+            "<col>" +
+          "</colgroup>" +
           "<thead><tr>" +
             "<th>" + (isAbs ? "分组" : "赛道") + "</th>" +
             "<th>" + (isAbs ? "对象" : "领域") + "</th>" +

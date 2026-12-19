@@ -580,13 +580,56 @@
             : "") +
         "</div>";
 
-      if (strategyTab !== "rotation") {
-        const sTitle = strategyTab === "breakout" ? "策略 B · 趋势突破" : "策略 C · 永续红利";
+      if (strategyTab === "breakout") {
         return (
           subTabsBarHtml +
           '<div class="fm-st-empty">' +
-            "<strong>" + sTitle + " 参数待设计</strong>" +
+            "<strong>策略 B · 趋势突破 参数待设计</strong>" +
             "<span>策略规则定稿后在此独立维护；资金池与分流比例已在「资金规则」就绪。</span>" +
+          "</div>"
+        );
+      }
+
+      if (strategyTab === "dividend") {
+        const dp = (pStore && pStore.getDividendParams) ? pStore.getDividendParams() : {};
+        return (
+          subTabsBarHtml +
+          '<div class="fm-st-phase-grid">' +
+            '<div class="fm-st-phase-card">' +
+              '<div class="fm-st-phase-head"><strong>① L1 结构门 &amp; L2 质量体检</strong><span>每年 5 月首交易日刷新</span></div>' +
+              '<div class="fm-st-kv-grid fm-st-kv-grid--2">' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">L1 市值前 N%</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="5" max="50" step="5" data-c="l1TopPct" value="' + dp.l1TopPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">L2 连续分红</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="3" max="10" step="1" data-c="l2DivYears" value="' + dp.l2DivYears + '" /><span class="fm-st-affix">年</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">DPS 最大降幅</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="10" max="60" step="5" data-c="l2MaxDpsDropPct" value="' + dp.l2MaxDpsDropPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">5 年均 ROE 底线</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="3" max="20" step="0.5" data-c="l2RoeMinPct" value="' + dp.l2RoeMinPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">金融分红率</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="15" max="60" step="1" data-c="l2PayoutBankPct" value="' + dp.l2PayoutBankPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">非金融分红率</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="20" max="80" step="5" data-c="l2PayoutNonFinPct" value="' + dp.l2PayoutNonFinPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+              "</div>" +
+            "</div>" +
+            '<div class="fm-st-phase-card">' +
+              '<div class="fm-st-phase-head"><strong>② L3 买点定价、上限与冷却</strong><span>每日盘后监测（脱敏占位值）</span></div>' +
+              '<div class="fm-st-kv-grid fm-st-kv-grid--2">' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">金融绝对底线</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="2" max="10" step="0.1" data-c="l3BankFloorPct" value="' + dp.l3BankFloorPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">非金融底线</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="2" max="10" step="0.1" data-c="l3NonFinFloorPct" value="' + dp.l3NonFinFloorPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">金融国债利差</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="0.5" max="5" step="0.1" data-c="l3BankSpreadPct" value="' + dp.l3BankSpreadPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">非金融利差</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="0.5" max="5" step="0.1" data-c="l3NonFinSpreadPct" value="' + dp.l3NonFinSpreadPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">单赛道上限</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="15" max="60" step="5" data-c="l3TrackCapPct" value="' + dp.l3TrackCapPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">单标上限</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="5" max="40" step="5" data-c="l3StockCapPct" value="' + dp.l3StockCapPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+              "</div>" +
+            "</div>" +
+            '<div class="fm-st-phase-card">' +
+              '<div class="fm-st-phase-head"><strong>③ 节奏与 L4 失效除名</strong><span>永不止损 · 仅连年恶化除名</span></div>' +
+              '<div class="fm-st-kv-grid fm-st-kv-grid--2">' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">待投池起买线</span><div class="fm-st-input-box fm-st-input-box--sm"><span class="fm-st-affix">¥</span><input type="number" min="1000" max="100000" step="1000" data-c="l3MinCashYuan" value="' + dp.l3MinCashYuan + '" /></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">同标冷却期</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="5" max="120" step="5" data-c="l3CooldownDays" value="' + dp.l3CooldownDays + '" /><span class="fm-st-affix">日</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">L4 连续恶化</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="1" max="5" step="1" data-c="l4ConsecYears" value="' + dp.l4ConsecYears + '" /><span class="fm-st-affix">年</span></div></label>' +
+                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">L4 DPS 除名线</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="20" max="80" step="5" data-c="l4DpsDropPct" value="' + dp.l4DpsDropPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+              "</div>" +
+              '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">' +
+                '<input type="text" class="fm-st-reason-inp" data-role="c-save-reason" placeholder="修改原因（写入版本日志）…" style="flex:1;min-width:0;height:28px;" />' +
+                '<button type="button" class="fm-st-btn fm-st-btn--primary" data-role="save-c-params">保存策略 C 参数</button>' +
+              "</div>" +
+            "</div>" +
           "</div>"
         );
       }
@@ -1501,6 +1544,26 @@
           render(true);
           const ref = container.querySelector('[data-role="pool-search"]');
           if (ref) { ref.focus(); if (pos !== null) ref.setSelectionRange(pos, pos); }
+        });
+      }
+
+      const saveCBtn = container.querySelector('[data-role="save-c-params"]');
+      if (saveCBtn) {
+        saveCBtn.addEventListener("click", () => {
+          if (!pStore || !pStore.setDividendParams) return;
+          const patch = {};
+          container.querySelectorAll("[data-c]").forEach((inp) => {
+            const k = inp.getAttribute("data-c");
+            const v = Number(inp.value);
+            if (k && Number.isFinite(v)) patch[k] = v;
+          });
+          const rInp = container.querySelector('[data-role="c-save-reason"]');
+          const reason = (rInp && rInp.value.trim()) || "维护策略 C 永续红利漏斗与买点参数";
+          pStore.setDividendParams(patch, { reason });
+          markBackContextDone("策略 C 参数已更新并同步至股息漏斗");
+          showToast("已保存策略 C 参数并写入版本日志");
+          if (opts.onSaved) opts.onSaved({ section: "strategy", type: "dividend-params" });
+          render(true);
         });
       }
 

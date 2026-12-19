@@ -1315,12 +1315,92 @@
       return '<div class="ev-planned"><div class="ev-planned-head"><span class="ev-pill-verdict ev-pill-verdict--ok">' + escapeHtml(d.verdict) + '</span><span class="ev-planned-title">' + escapeHtml(d.title) + '</span></div><div class="ev-planned-sub">' + escapeHtml(d.sub) + '</div><div class="ev-planned-cols"><div class="ev-planned-box ev-planned-box--hero"><h4>' + escapeHtml(d.heroTitle) + '</h4><ul class="ev-planned-list">' + d.heroItems.map((it) => "<li>" + it + "</li>").join("") + '</ul></div><div class="ev-planned-box"><h4>' + escapeHtml(d.diagTitle) + '</h4><ul class="ev-planned-list">' + d.diagItems.map((it) => "<li>" + it + "</li>").join("") + "</ul></div></div></div>";
     }
 
+    /* 策略 C · 永续红利独立评估视图（脱敏演示：年度预期分红 vs 实收分红 + 4 赛道现金流占比 + L3 买点质量与 L4 除名留痕） */
+    function renderDividendEval(isWarn) {
+      const latest = OV_DIVIDENDS[OV_DIVIDENDS.length - 1];
+      const tracks = [
+        { name: "基建交运", share: 35, yoc: "6.4%", annual: "¥1.44万" },
+        { name: "国有金融", share: 32, yoc: "6.1%", annual: "¥1.32万" },
+        { name: "通信网络", share: 21, yoc: "5.2%", annual: "¥0.86万" },
+        { name: "公共能源", share: 12, yoc: "4.8%", annual: "¥0.50万" }
+      ];
+      const buyQualityRows = [
+        { date: "2026-07-22", name: "通信运营 A", track: "通信网络", buyYield: "5.16%", spread: "+1.68%", pctile: "71%", status: "有效（正利差）" },
+        { date: "2026-03-10", name: "清洁水电 A", track: "公共能源", buyYield: "4.69%", spread: "+1.24%", pctile: "68%", status: "有效（正利差）" },
+        { date: "2025-09-18", name: "大型银行 A", track: "国有金融", buyYield: "5.90%", spread: "+2.15%", pctile: "79%", status: "有效（高息直通）" },
+        { date: "2025-06-12", name: "东南高速", track: "基建交运", buyYield: "6.09%", spread: "+2.40%", pctile: "84%", status: "有效（高息直通）" }
+      ];
+      const l4History = [
+        { date: "2026-05-06", name: "北方路桥", track: "基建交运", reason: "连续 2 个完整财年常规 DPS 较峰值降幅超红线", action: "待年度体检除名（资金 100% 回流 C 池）" }
+      ];
+
+      const verdictHtml =
+        '<div class="ev-verdict-bar"><div class="ev-verdict-left">' +
+          '<span class="ev-pill-verdict ' + (isWarn ? "ev-pill-verdict--warn" : "ev-pill-verdict--ok") + '">' + (isWarn ? "留意：1 只触发 L4 除名" : "收息有效") + "</span>" +
+          '<div class="ev-hero-metrics">' +
+            '<span class="ev-hm">预期年分红 <strong class="ev-gold">¥' + latest.expected.toFixed(2) + "万</strong></span>" +
+            '<span class="ev-hm ev-hm--sub">成本股息率 YoC <strong>' + latest.yoc + "</strong></span>" +
+            '<span class="ev-hm ev-hm--sub">本年已收 <strong>¥' + latest.actual.toFixed(2) + "万</strong></span>" +
+            '<span class="ev-hm ev-hm--sub">L3 均买分位 <strong>75.5%</strong></span>' +
+            '<span class="ev-hm ev-hm--sub">L4 除名 <strong>1 笔</strong></span>' +
+          "</div>" +
+        '</div><div class="ev-verdict-right">' +
+          '<div class="ev-view-tabs" role="tablist">' +
+            '<button type="button" class="ev-view-tab" role="tab" data-view="main" aria-selected="' + (activeView === "main") + '">年收息 &amp; 赛道分布</button>' +
+            '<button type="button" class="ev-view-tab" role="tab" data-view="diag" aria-selected="' + (activeView === "diag") + '">L3 买点与 L4 体检</button>' +
+          "</div>" +
+        "</div></div>";
+
+      let stageHtml = "";
+      if (activeView === "diag") {
+        stageHtml =
+          '<div class="ev-evidence" style="flex:1 1 auto;">' +
+            '<div class="ev-evidence-bar"><strong>L3 历史买点质量检验（是否持续以低价买到高息资产）</strong><span>均采用未复权成交价与当时国债基准核算</span></div>' +
+            '<div class="ev-evidence-body">' +
+              '<table class="ev-table"><thead><tr><th>买入日期</th><th>标的（脱敏）</th><th>赛道</th><th class="ev-num">买入时股息率</th><th class="ev-num">超额国债利差</th><th class="ev-num">当时 5 年分位</th><th>买点检验</th></tr></thead><tbody>' +
+                buyQualityRows.map((r) => "<tr><td>" + r.date + "</td><td><strong>" + escapeHtml(r.name) + "</strong></td><td>" + escapeHtml(r.track) + '</td><td class="ev-num"><strong class="ev-gold">' + r.buyYield + '</strong></td><td class="ev-num ev-pos">' + r.spread + '</td><td class="ev-num">' + r.pctile + '</td><td class="ev-muted">' + r.status + "</td></tr>").join("") +
+              "</tbody></table>" +
+              '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">' +
+                '<div style="font-size:12px;font-weight:600;margin-bottom:6px;">L4 失效除名记录（唯一卖出通道 · 资金只进不出）</div>' +
+                '<table class="ev-table"><thead><tr><th>体检日期</th><th>标的</th><th>赛道</th><th>触发原因</th><th>资金处置</th></tr></thead><tbody>' +
+                  l4History.map((h) => "<tr><td>" + h.date + "</td><td><strong>" + escapeHtml(h.name) + "</strong></td><td>" + escapeHtml(h.track) + "</td><td>" + escapeHtml(h.reason) + '</td><td class="ev-muted">' + escapeHtml(h.action) + "</td></tr>").join("") +
+                "</tbody></table>" +
+              "</div>" +
+            "</div>" +
+          "</div>";
+      } else {
+        const trackCardsHtml = tracks
+          .map((t) =>
+            '<div class="ev-rule-card" style="padding:10px 12px;">' +
+              '<div class="ev-rule-card-top"><strong>' + escapeHtml(t.name) + '</strong><span class="ev-gold" style="font-weight:700;">' + t.annual + "/年</span></div>" +
+              '<div style="height:6px;border-radius:99px;background:var(--gray-200);overflow:hidden;margin:6px 0;">' +
+                '<div style="height:100%;width:' + t.share + '%;background:#94632c;border-radius:99px;"></div>' +
+              "</div>" +
+              '<div class="ev-rule-card-val"><span>现金流占比 <strong>' + t.share + "%</strong></span><span>赛道 YoC <strong>" + t.yoc + "</strong></span></div>" +
+            "</div>"
+          )
+          .join("");
+
+        stageHtml =
+          '<div style="display:grid;grid-template-columns:1.1fr 1fr;gap:12px;flex:1 1 auto;min-height:0;">' +
+            buildDividendCardHtml() +
+            '<div class="ev-evidence" style="display:flex;flex-direction:column;">' +
+              '<div class="ev-evidence-bar"><strong>四大特许赛道预期现金流分布</strong><span>上限约束：单赛道投入 ≤ 35%</span></div>' +
+              '<div class="ev-evidence-body" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start;">' +
+                trackCardsHtml +
+              "</div>" +
+            "</div>" +
+          "</div>";
+      }
+      return verdictHtml + '<div class="ev-stage">' + stageHtml + "</div>";
+    }
+
     function render() {
       root.dataset.stale = String(mode === "stale");
       root.dataset.viewMode = viewMode;
       root.classList.remove("is-expanded");
 
-      const isPlanned = scope === "breakout" || scope === "dividend";
+      const isPlanned = scope === "breakout";
       const isWarn = mode === "fail";
       const gS = Math.max(0, Math.min(OV_MAX - 1, Math.round(ovStart)));
       const gE = Math.max(gS + 1, Math.min(OV_MAX, Math.round(ovEnd)));
@@ -1344,7 +1424,7 @@
             '<button type="button" class="ev-tab" role="tab" data-scope="all" aria-selected="' + (scope === "all") + '">全盘总览</button>' +
             '<button type="button" class="ev-tab" role="tab" data-scope="rotation" aria-selected="' + (scope === "rotation") + '">策略 A · 周期轮动</button>' +
             '<button type="button" class="ev-tab" role="tab" data-scope="breakout" aria-selected="' + (scope === "breakout") + '">策略 B · 趋势突破 <span class="ev-tab-tag">规划</span></button>' +
-            '<button type="button" class="ev-tab" role="tab" data-scope="dividend" aria-selected="' + (scope === "dividend") + '">策略 C · 永续红利 <span class="ev-tab-tag">规划</span></button>' +
+            '<button type="button" class="ev-tab" role="tab" data-scope="dividend" aria-selected="' + (scope === "dividend") + '">策略 C · 永续红利</button>' +
           "</div>" +
           '<div class="ev-head-right">' + headRightHtml + "</div>" +
         "</header>";
@@ -1357,6 +1437,12 @@
 
       if (isPlanned) {
         root.innerHTML = '<div class="ev-card">' + headHtml + renderPlanned(DATA[scope]) + "</div>";
+        bindEvents();
+        return;
+      }
+
+      if (scope === "dividend") {
+        root.innerHTML = '<div class="ev-card">' + headHtml + renderDividendEval(isWarn) + "</div>";
         bindEvents();
         return;
       }

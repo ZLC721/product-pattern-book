@@ -620,6 +620,79 @@
       );
     }
 
+    /* 策略 C · 永续红利专属持仓视角（永不止损，聚焦常规 DPS、预期年分红、成本股息率 YoC、满 1 年免税与 L4 体检态） */
+    function renderDividendHoldingsTable(list, hasFilter) {
+      if (!list.length) {
+        return '<div class="pf-hd-empty"><strong>当前暂无策略 C 在途持仓</strong><span>前往「策略 C · 股息漏斗」执行 L3 绿灯买单后自动派生持仓</span></div>';
+      }
+      const totCost = list.reduce((s, l) => s + l.costVal, 0);
+      const totMv = list.reduce((s, l) => s + l.marketVal, 0);
+      const totExpDiv = list.reduce((s, l) => s + (l.expectedAnnualDiv || 0), 0);
+      const avgYoc = totCost > 0 ? (totExpDiv / totCost) : 0;
+
+      const rowsHtml = list
+        .map((l) => {
+          const isAlert = l.l4Status === "alert";
+          const taxBadge = l.taxFree
+            ? '<span class="pf-hd-badge pf-hd-badge--park" style="background:var(--highlight-soft);color:var(--highlight-text);border-color:var(--highlight-light);">✓ 满1年免税</span>'
+            : '<span class="pf-hd-muted">' + l.heldDays + "天 (10%税)</span>";
+          const l4Badge = isAlert
+            ? '<span class="pf-hd-badge pf-hd-badge--risk" title="' + escapeHtml(l.l4Note) + '">⚠ 待除名</span>'
+            : '<span class="pf-hd-muted" title="' + escapeHtml(l.l4Note) + '">✓ 正常</span>';
+          return (
+            '<tr data-row-key="' + escapeHtml(l.lotId) + '" data-selected="' + (selectedKey === l.lotId ? "true" : "false") + '"' + (isAlert ? ' data-risk="breached"' : "") + ">" +
+              '<td>' +
+                '<span class="pf-hd-name">' + escapeHtml(l.name) + "</span>" +
+                '<span class="pf-hd-code">' + escapeHtml(l.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
+              "</td>" +
+              "<td>" + escapeHtml(l.track) + "</td>" +
+              '<td class="pf-hd-num">' + l.shares.toLocaleString("zh-CN") + "</td>" +
+              '<td class="pf-hd-num">¥' + fmtMoney(l.costVal) + "</td>" +
+              '<td class="pf-hd-num">¥' + Number(l.dps || 0).toFixed(2) + "</td>" +
+              '<td class="pf-hd-num"><strong style="color:#94632c;">¥' + fmtMoney(l.expectedAnnualDiv || 0) + "</strong></td>" +
+              '<td class="pf-hd-num"><strong>' + ((l.yocPct || 0) * 100).toFixed(2) + "%</strong></td>" +
+              '<td class="pf-hd-num">' + taxBadge + "</td>" +
+              '<td class="pf-hd-num">' + l4Badge + "</td>" +
+              '<td class="pf-hd-num"><strong>¥' + fmtMoney(l.marketVal) + "</strong></td>" +
+            "</tr>"
+          );
+        })
+        .join("");
+
+      const footText = (hasFilter ? "当前筛选合计" : "合计") + "（永续红利 " + list.length + " 只 · 永不止损 · 唯一考核预期年分红）";
+      return (
+        '<table class="pf-hd-table">' +
+          "<colgroup>" +
+            '<col style="width:17%;"><col style="width:9%;"><col style="width:7.5%;">' +
+            '<col style="width:9.5%;"><col style="width:8%;"><col style="width:10%;">' +
+            '<col style="width:9%;"><col style="width:11%;"><col style="width:9%;"><col style="width:10%;">' +
+          "</colgroup>" +
+          "<thead><tr>" +
+            "<th>标的</th>" +
+            "<th>赛道归类</th>" +
+            '<th class="pf-hd-num">持股数</th>' +
+            '<th class="pf-hd-num">投入成本</th>' +
+            '<th class="pf-hd-num">常规 DPS</th>' +
+            '<th class="pf-hd-num">预期年分红</th>' +
+            '<th class="pf-hd-num">成本股息率 YoC</th>' +
+            '<th class="pf-hd-num">满 1 年免税</th>' +
+            '<th class="pf-hd-num">L4 状态</th>' +
+            '<th class="pf-hd-num">当前市值</th>' +
+          "</tr></thead>" +
+          "<tbody>" + rowsHtml + "</tbody>" +
+          "<tfoot><tr>" +
+            '<td colspan="3">' + footText + "</td>" +
+            '<td class="pf-hd-num">¥' + fmtMoney(totCost) + "</td>" +
+            '<td class="pf-hd-num pf-hd-muted">—</td>' +
+            '<td class="pf-hd-num" style="color:#94632c;">¥' + fmtMoney(totExpDiv) + "</td>" +
+            '<td class="pf-hd-num">' + (avgYoc * 100).toFixed(2) + "%</td>" +
+            '<td colspan="2" class="pf-hd-num pf-hd-muted">—</td>' +
+            '<td class="pf-hd-num">¥' + fmtMoney(totMv) + "</td>" +
+          "</tr></tfoot>" +
+        "</table>"
+      );
+    }
+
     function render(preserveScroll) {
       if (!store) {
         container.innerHTML = "";
@@ -666,6 +739,7 @@
 
       const hideNums = isEmpty || isPlanned;
       const pnlCls = sum.unrealizedPnl >= 0 ? "pf-hd-pos" : "pf-hd-neg";
+      const isDividendScope = scope === "dividend";
       const bodyHtml = isPlanned
         ? '<div class="pf-hd-empty">' +
             "<strong>" + escapeHtml(isAbs ? scopeMeta.labelAbs : scopeMeta.labelEx) + " · 暂未接入</strong>" +
@@ -674,9 +748,11 @@
           "</div>"
         : isEmpty
           ? '<div class="pf-hd-empty"><strong>尚无在途持仓数据</strong><span>在「05 决策工作」确认首笔买入或于「资金台账」补录历史成交后，此处自动派生实时持仓</span></div>'
-          : effectiveGroupBy === "lots"
-            ? renderLotsTable(lotsList, isAbs, hasFilter)
-            : renderSymbolTable(symList, isAbs, hasFilter);
+          : isDividendScope
+            ? renderDividendHoldingsTable(lotsList, hasFilter)
+            : effectiveGroupBy === "lots"
+              ? renderLotsTable(lotsList, isAbs, hasFilter)
+              : renderSymbolTable(symList, isAbs, hasFilter);
 
       const statusFiltersHtml = (!isPlanned && !isEmpty)
         ? '<div class="pf-hd-seg" role="group" aria-label="盈亏与风控快筛">' +
@@ -689,13 +765,15 @@
 
       const leftBarHtml = isPlanned
         ? '<div class="pf-hd-view-cue">策略规划留白态 <span>待设计完成后挂载专属口径与出口</span></div>'
-        : (canToggleLots
-            ? '<div class="pf-hd-seg" role="group" aria-label="持仓聚合粒度">' +
-                '<button type="button" class="pf-hd-seg-btn" data-group="lots" aria-pressed="' + (effectiveGroupBy === "lots") + '">按独立批次</button>' +
-                '<button type="button" class="pf-hd-seg-btn" data-group="symbol" aria-pressed="' + (effectiveGroupBy === "symbol") + '">按标的汇总</button>' +
-              "</div>"
-            : '<div class="pf-hd-view-cue">按标的汇总</div>') +
-          statusFiltersHtml;
+        : isDividendScope
+          ? '<div class="pf-hd-view-cue">永续红利收息视角 <span>按常规 DPS 核算预期年分红与 YoC · 永不止损</span></div>' + statusFiltersHtml
+          : (canToggleLots
+              ? '<div class="pf-hd-seg" role="group" aria-label="持仓聚合粒度">' +
+                  '<button type="button" class="pf-hd-seg-btn" data-group="lots" aria-pressed="' + (effectiveGroupBy === "lots") + '">按独立批次</button>' +
+                  '<button type="button" class="pf-hd-seg-btn" data-group="symbol" aria-pressed="' + (effectiveGroupBy === "symbol") + '">按标的汇总</button>' +
+                "</div>"
+              : '<div class="pf-hd-view-cue">按标的汇总</div>') +
+            statusFiltersHtml;
 
       container.innerHTML =
         '<div class="pf-hd' + (fixedHeight ? " pf-hd--fixed" : "") + '" data-stale="' + (isStale ? "true" : "false") + '">' +

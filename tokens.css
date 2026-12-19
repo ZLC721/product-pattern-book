@@ -306,6 +306,18 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* 全系统数字输入框隐藏浏览器原生上下微调箭头，保持录入框整洁与对齐 */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
