@@ -55,7 +55,7 @@
 .ev-tabs {
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  gap: 14px;
   flex-shrink: 0;
 }
 
@@ -64,7 +64,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0 9px;
+  padding: 0 2px;
   border: none;
   background: transparent;
   color: var(--text-muted);
@@ -86,8 +86,8 @@
 .ev-tab[aria-selected="true"]::after {
   content: "";
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 0;
+  right: 0;
   bottom: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
@@ -321,13 +321,13 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 12px 14px;
-  gap: 10px;
+  padding: 10px 14px;
+  gap: 8px;
   overflow: hidden;
   background: var(--surface);
 }
 
-/* 图表容器（内置极简浮层图例与悬停十字准星，不额外占顶部一行） */
+/* 图表容器（顶部精确日期选择器 + 极简对齐滑轨） */
 .ev-chart-shell {
   position: relative;
   flex: 1 1 auto;
@@ -335,7 +335,7 @@
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: linear-gradient(180deg, #fcfcfd 0%, #ffffff 100%);
-  padding: 10px 12px 6px;
+  padding: 8px 12px 6px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -346,23 +346,114 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   flex-shrink: 0;
 }
+
+.ev-chart-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ev-date-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.ev-date-input {
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  width: 88px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ev-date-input:focus { outline: none; color: var(--btn-primary-bg); }
+
+.ev-chip-toggle {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+
+.ev-chip-toggle:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.ev-chip-toggle[aria-pressed="true"] {
+  border-color: rgba(140, 93, 40, 0.45);
+  background: var(--success-soft);
+  color: var(--success);
+  font-weight: 600;
+}
+
+.ev-mark-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--success-soft);
+  border: 1px solid rgba(140, 93, 40, 0.32);
+  color: var(--success);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ev-mark-clear {
+  border: none;
+  background: none;
+  padding: 0 2px;
+  color: var(--success);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.ev-mark-clear:hover { color: var(--btn-primary-bg); }
 
 .ev-legend {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   font-size: var(--fs-xs);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .ev-leg-item {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
 }
 
 .ev-leg-line {
@@ -812,16 +903,82 @@
 }
 
 .ev-table td {
-  padding: 8px 12px;
+  padding: 7.5px 12px;
   border-bottom: 1px solid var(--border);
   color: var(--text-primary);
   vertical-align: middle;
 }
 
+.ev-table th.ev-num,
+.ev-table td.ev-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ev-table td.ev-pos,
+.ev-table td.ev-pos strong { color: var(--mkt-up); }
+
+.ev-table td.ev-neg,
+.ev-table td.ev-neg strong { color: var(--mkt-down); }
+
 .ev-table tbody tr:last-child td { border-bottom: none; }
 .ev-table tbody tr:hover td { background: var(--highlight-soft); }
 
 .ev-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.ev-regime-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ev-regime-tag--up   { background: var(--danger-soft); color: var(--btn-primary-bg); }
+.ev-regime-tag--down { background: rgba(62, 92, 110, 0.11); color: var(--mkt-down); }
+.ev-regime-tag--flat { background: var(--surface-muted); color: var(--text-secondary); }
+.ev-regime-tag--gold { background: var(--success-soft); color: var(--success); }
+
+/* 曲线 3 类极简标记微型图例 */
+.ev-mark-leg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.ev-mark-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.ev-ml-buy {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8c2d38;
+}
+.ev-ml-sell {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 7px solid #3e5c6e;
+}
+.ev-ml-skip {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1.5px dashed #b4782e;
+}
 
 .ev-rule-cards {
   display: grid;
@@ -927,6 +1084,299 @@
 }
 
 .ev-planned-list strong { color: var(--text-primary); }
+
+/* ===== 全盘总览上层：72% 进攻盘曲线 + 28% 永续红利收息阶梯（双轮驱动同屏） ===== */
+.ev-twin-row {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: 10px;
+}
+
+.ev.is-expanded .ev-twin-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 极简 16px 纯净滑轨（严格对齐主图 X 轴边界，无缩略图） */
+.ev-brush-wrap {
+  margin-top: 1px;
+  height: 16px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.ev-brush-svg {
+  width: 100%;
+  height: 16px;
+  display: block;
+  overflow: visible;
+}
+
+/* 右侧 28%：策略 C 永续红利 5 年实际 vs 预期收息阶梯卡 */
+.ev-div-card {
+  position: relative;
+  min-height: 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #fcfcfd 0%, #ffffff 100%);
+  padding: 8px 11px 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ev-div-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ev-div-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ev-div-yoc {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--success);
+  background: var(--success-soft);
+  border: 1px solid rgba(140, 93, 40, 0.24);
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ev-div-kpis {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  margin-bottom: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.ev-div-kpis strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ev-div-svg-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+.ev-div-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  user-select: none;
+}
+
+.ev-div-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 3px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.ev-div-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ev-div-leg span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ev-div-sw-act {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #9a6e32;
+}
+
+.ev-div-sw-exp {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: rgba(154, 110, 50, 0.14);
+  border: 1px dashed #9a6e32;
+}
+
+/* ===== 全盘总览下层：独立 5~10 年可扩展月/年收益热力网格（顶沿 26px 轻量联动贡献条） ===== */
+.ev-heat-card {
+  position: relative;
+  flex: 0 0 214px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ev-heat-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 28px;
+  padding: 0 10px;
+  background: var(--surface-tint);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.ev-heat-strip-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.ev-heat-strip-left strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.ev-heat-strip-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.ev-strip-strat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.ev-strip-strat strong { font-weight: 600; }
+
+.ev-heat-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.ev-heat-matrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  padding: 2px 6px 4px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-heat-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #ffffff;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 4px 3px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+
+.ev-heat-matrix thead th:first-child { text-align: left; padding-left: 6px; }
+
+.ev-heat-matrix td {
+  padding: 4.5px 3px;
+  text-align: center;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: filter 0.1s ease, box-shadow 0.1s ease;
+}
+
+.ev-heat-matrix td:hover {
+  filter: brightness(0.95);
+}
+
+.ev-heat-yr {
+  text-align: left !important;
+  padding-left: 6px !important;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--surface-tint);
+}
+
+.ev-heat-yr:hover {
+  color: var(--btn-primary-bg);
+}
+
+/* 5 档克制低饱和阶梯配色（曜墨酒红 × 冷石青） */
+.ev-hm-p2 { background: rgba(124, 45, 54, 0.20); color: #671f27; font-weight: 600; }
+.ev-hm-p1 { background: rgba(124, 45, 54, 0.08); color: #8c2e38; }
+.ev-hm-0  { background: #f4f5f7; color: #878c96; }
+.ev-hm-n1 { background: rgba(62, 92, 110, 0.10); color: #365263; }
+.ev-hm-n2 { background: rgba(62, 92, 110, 0.22); color: #223b4a; font-weight: 600; }
+
+.ev-heat-tot {
+  font-weight: 700;
+  background: var(--surface-tint);
+}
+
+.ev-heat-cell-active {
+  box-shadow: inset 0 0 0 1.5px var(--btn-primary-bg);
+}
+
+.ev-heat-row-active td {
+  box-shadow: inset 0 1.5px 0 var(--btn-primary-bg), inset 0 -1.5px 0 var(--btn-primary-bg);
+}
+
+.ev-heat-row-active td:first-child {
+  box-shadow: inset 1.5px 1.5px 0 var(--btn-primary-bg), inset 0 -1.5px 0 var(--btn-primary-bg);
+}
+
+.ev-heat-row-active td:last-child {
+  box-shadow: inset -1.5px 1.5px 0 var(--btn-primary-bg), inset 0 -1.5px 0 var(--btn-primary-bg);
+}
+
+.ev-sdot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.ev-sdot--a { background: #8c2d38; }
+.ev-sdot--b { background: #c26732; }
+.ev-sdot--c { background: #9a6e32; }
 
 /* 放大模式 */
 .ev.is-expanded .ev-head { display: none; }

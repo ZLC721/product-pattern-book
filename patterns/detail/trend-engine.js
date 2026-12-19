@@ -599,6 +599,53 @@
       return compute(id);
     }
 
+    function getTracks() {
+      return TRACKS.map((t) => Object.assign({}, t));
+    }
+
+    function addTrack(nameEx) {
+      const clean = String(nameEx || "").trim();
+      if (!clean) return { ok: false, error: "请输入新赛道名称" };
+      if (clean.length > 16) return { ok: false, error: "赛道名称不超过 16 字" };
+      if (TRACKS.some((t) => t.nameEx === clean)) return { ok: false, error: "赛道「" + clean + "」已存在" };
+      const id = "trk_" + Date.now().toString(36).slice(-4) + "_" + (TRACKS.length + 1);
+      const seq = String(TRACKS.length + 1).padStart(2, "0");
+      const item = { id, nameEx: clean, nameAbs: "分组 " + seq + " · " + clean };
+      TRACKS.push(item);
+      computedCache = {};
+      return { ok: true, item: Object.assign({}, item) };
+    }
+
+    function renameTrack(trackId, nextName) {
+      const target = TRACKS.find((t) => t.id === trackId);
+      if (!target) return { ok: false, error: "未找到该赛道" };
+      const clean = String(nextName || "").trim();
+      if (!clean) return { ok: false, error: "赛道名称不能为空" };
+      if (clean.length > 16) return { ok: false, error: "赛道名称不超过 16 字" };
+      if (TRACKS.some((t) => t.id !== trackId && t.nameEx === clean)) {
+        return { ok: false, error: "赛道「" + clean + "」已存在" };
+      }
+      const oldName = target.nameEx;
+      if (oldName === clean) return { ok: true, unchanged: true, oldName, item: Object.assign({}, target) };
+      target.nameEx = clean;
+      const prefix = (target.nameAbs || "").split(" · ")[0] || "分组";
+      target.nameAbs = prefix + " · " + clean;
+      computedCache = {};
+      return { ok: true, oldName, item: Object.assign({}, target) };
+    }
+
+    function deleteTrack(trackId) {
+      const idx = TRACKS.findIndex((t) => t.id === trackId);
+      if (idx === -1) return { ok: false, error: "未找到该赛道" };
+      const count = catalog.filter((e) => e.trackId === trackId).length;
+      if (count > 0) {
+        return { ok: false, error: "该赛道下仍有 " + count + " 只标的，请先将其移至其他赛道后再删除" };
+      }
+      const removed = TRACKS.splice(idx, 1)[0];
+      computedCache = {};
+      return { ok: true, removed };
+    }
+
     function getCatalog() {
       return catalog.map((e) => Object.assign({}, e, { source: sourceMap[e.id] || e.defaultSource || "index" }));
     }
@@ -716,6 +763,10 @@
       setThreshold,
       getSource,
       setSource,
+      getTracks,
+      addTrack,
+      renameTrack,
+      deleteTrack,
       getCatalog,
       setEtfEnabled,
       replaceEtf,

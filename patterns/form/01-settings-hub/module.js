@@ -22,15 +22,88 @@
       '<path d="M5.5 7V5a2.5 2.5 0 0 1 4.7-1.2"/>' +
     "</svg>";
 
-  const CADENCE_OPTIONS = [
-    { cadence: "每周一", freq: "week" },
-    { cadence: "每周五", freq: "week" },
-    { cadence: "每周日", freq: "week" },
-    { cadence: "每月 1 日", freq: "month" },
-    { cadence: "每月结余", freq: "month" },
-    { cadence: "每季末", freq: "quarter" },
-    { cadence: "每年末", freq: "year" }
-  ];
+  const WEEKDAY_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
+  const ROUTINE_TYPE_PRESETS = ["交易决策", "趋势巡检", "资金注入", "利润分流", "分红登记", "系统复盘"];
+  const ROUTINE_TARGET_OPTIONS = ["月度决策", "趋势划分", "资金台账", "股息分红", "策略评估", "工作台", "系统设置"];
+
+  function parseCadenceRule(r) {
+    if (r && r.rule && r.rule.unit) {
+      return Object.assign({
+        unit: "month", interval: 1, weekdays: [5],
+        monthMode: "day", monthDay: 1,
+        quarterMode: "last_td",
+        yearMode: "last_td", yearMonth: 12, yearDay: 31
+      }, r.rule, { weekdays: Array.isArray(r.rule.weekdays) ? r.rule.weekdays.slice() : [5] });
+    }
+    const s = String((r && r.cadence) || "每月 1 日").trim();
+    const base = {
+      unit: "month", interval: 1, weekdays: [5],
+      monthMode: "day", monthDay: 1,
+      quarterMode: "last_td",
+      yearMode: "last_td", yearMonth: 12, yearDay: 31
+    };
+    if (s.includes("周")) {
+      base.unit = "week";
+      const wk = [];
+      WEEKDAY_LABELS.forEach((lbl, idx) => { if (s.includes("周" + lbl)) wk.push(idx + 1); });
+      base.weekdays = wk.length ? wk : [5];
+      return base;
+    }
+    if (s.includes("季")) {
+      base.unit = "quarter";
+      if (s.includes("末交易日")) base.quarterMode = "last_td";
+      else if (s.includes("初")) base.quarterMode = "first";
+      else base.quarterMode = "last";
+      return base;
+    }
+    if (s.includes("年")) {
+      base.unit = "year";
+      const m = s.match(/(\d+)\s*月\s*(\d+)\s*日/);
+      if (m) { base.yearMode = "date"; base.yearMonth = Number(m[1]); base.yearDay = Number(m[2]); }
+      else if (s.includes("末交易日")) base.yearMode = "last_td";
+      else base.yearMode = "last";
+      return base;
+    }
+    base.unit = "month";
+    if (s.includes("第 1 交易日") || s.includes("首交易日")) base.monthMode = "first_td";
+    else if (s.includes("末交易日")) base.monthMode = "last_td";
+    else if (s.includes("月末")) base.monthMode = "last";
+    else {
+      base.monthMode = "day";
+      const dm = s.match(/(\d+)\s*日/);
+      base.monthDay = dm ? Math.max(1, Math.min(31, Number(dm[1]))) : 1;
+    }
+    return base;
+  }
+
+  function formatCadenceRule(rule) {
+    const iv = Math.max(1, Math.min(12, Math.round(Number(rule.interval) || 1)));
+    const pfx = iv === 1 ? "每" : ("每 " + iv + " ");
+    if (rule.unit === "week") {
+      const days = (rule.weekdays && rule.weekdays.length ? rule.weekdays : [5]).slice().sort((a, b) => a - b);
+      if (days.length === 5 && days.join(",") === "1,2,3,4,5") return iv === 1 ? "每工作日" : (pfx + "周 · 工作日");
+      if (days.length === 7) return iv === 1 ? "每日" : (pfx + "周 · 每日");
+      const lbl = days.map((d) => "周" + WEEKDAY_LABELS[d - 1]).join("、");
+      return iv === 1 ? ("每" + lbl) : (pfx + "周 · " + lbl);
+    }
+    if (rule.unit === "quarter") {
+      const qp = iv === 1 ? "每季" : (pfx + "季");
+      if (rule.quarterMode === "first") return qp + "初 1 日";
+      if (rule.quarterMode === "last_td") return qp + "末交易日";
+      return qp + "末";
+    }
+    if (rule.unit === "year") {
+      const yp = iv === 1 ? "每年" : (pfx + "年");
+      if (rule.yearMode === "date") return yp + " " + (rule.yearMonth || 12) + " 月 " + (rule.yearDay || 25) + " 日";
+      if (rule.yearMode === "last_td") return yp + "末交易日";
+      return yp + "末";
+    }
+    const mp = iv === 1 ? "每月" : (pfx + "个月");
+    if (rule.monthMode === "last") return iv === 1 ? "每月末" : (mp + "末");
+    if (rule.monthMode === "first_td") return mp + "第 1 交易日";
+    if (rule.monthMode === "last_td") return mp + "末交易日";
+    return mp + " " + Math.max(1, Math.min(31, Number(rule.monthDay) || 1)) + " 日";
+  }
 
   function escapeHtml(s) {
     return String(s || "")
@@ -76,12 +149,20 @@
     let addEtfError = "";
     let replaceEtfId = null;
     let replaceEtfError = "";
+    let trackMgrOpen = false;
+    let editingTrackId = null;
+    let trackMgrError = "";
 
     let alertDraft = null;
     let routineDraft = null;
     let addRoutineOpen = false;
     let addRoutineError = "";
     let routineReason = "";
+    let newRtTitle = "";
+    let newRtType = "趋势巡检";
+    let newRtRule = parseCadenceRule({ cadence: "每月第 1 交易日" });
+    let newRtTarget = "工作台";
+    let activePopover = null; /* { kind: "type" | "cadence", target: "new" | idx, rect: { left, top, bottom, width }, draftRule? } */
 
     let intDraft = null;
     let intReason = "";
@@ -91,6 +172,7 @@
     let aiPing = null;
 
     let revDomainFilter = "all";
+    let revQuery = "";
 
     let toastText = "";
     let toastTimer = null;
@@ -228,9 +310,6 @@
       const sp = pStore.getSystemPrefs();
       const diffs = [];
       if (sp.preCloseRemindDays !== alertDraft.preCloseRemindDays) diffs.push("备资提前 " + alertDraft.preCloseRemindDays + " 交易日");
-      if (Boolean(sp.quarterWindowRemind) !== alertDraft.quarterWindowRemind) diffs.push("季末窗提醒 " + (alertDraft.quarterWindowRemind ? "开" : "关"));
-      if (Boolean(sp.yearWindowRemind) !== alertDraft.yearWindowRemind) diffs.push("年末窗提醒 " + (alertDraft.yearWindowRemind ? "开" : "关"));
-      if (sp.staleAlertHours !== alertDraft.staleAlertHours) diffs.push("过期告警 " + alertDraft.staleAlertHours + "h");
       if (pStore.getRoutineSchedules && routineDraft) {
         const orig = pStore.getRoutineSchedules();
         const oMap = {};
@@ -241,6 +320,7 @@
           else {
             if (o.enabled !== n.enabled) diffs.push("「" + n.title.slice(0, 8) + "…」" + (n.enabled ? "启用" : "暂停"));
             if (o.cadence !== n.cadence) diffs.push("节拍改至 " + n.cadence);
+            if (o.archetype !== n.archetype) diffs.push("类型改至 " + n.archetype);
           }
         });
         orig.forEach((o) => {
@@ -253,16 +333,18 @@
     function getIntegrationDiffs() {
       if (!pStore || !pStore.getIntegrationPrefs || !intDraft) return [];
       const cur = pStore.getIntegrationPrefs();
+      const sp = pStore.getSystemPrefs();
       const diffs = [];
       if (cur.marketBaseUrl !== intDraft.marketBaseUrl) diffs.push("行情 API 地址");
       if (cur.marketToken !== intDraft.marketToken) diffs.push("行情 API Token");
       if (Boolean(cur.autoSyncEnabled) !== Boolean(intDraft.autoSyncEnabled) || cur.autoSyncTime !== intDraft.autoSyncTime) {
         diffs.push("收盘自动拉取 " + (intDraft.autoSyncEnabled ? intDraft.autoSyncTime : "关"));
       }
+      if (alertDraft && sp.staleAlertHours !== alertDraft.staleAlertHours) diffs.push("行情过期告警 " + alertDraft.staleAlertHours + "h");
       if (cur.aiBaseUrl !== intDraft.aiBaseUrl) diffs.push("AI Base URL");
       if (cur.aiModel !== intDraft.aiModel) diffs.push("AI Model " + (intDraft.aiModel || "默认"));
       if (cur.aiApiKey !== intDraft.aiApiKey) diffs.push("AI API Key");
-      if (Boolean(cur.aiReadOnlyGuard) !== Boolean(intDraft.aiReadOnlyGuard)) diffs.push("AI 只读护栏");
+      if (Boolean(cur.aiWebSearch) !== Boolean(intDraft.aiWebSearch)) diffs.push("联网检索热点 " + (intDraft.aiWebSearch ? "开" : "关"));
       return diffs;
     }
 
@@ -277,23 +359,22 @@
       const sumOk = sumExt === 100;
       return (
         '<span class="fm-st-sum-pill ' + (sumOk ? "fm-st-sum-pill--ok" : "fm-st-sum-pill--err") + '">' +
-          (sumOk ? "✓ 合计 100%" : ("⚠ 当前合计 " + sumExt + "%（须为 100%）")) +
-        "</span>" +
-        '<span class="fm-st-inline-note">演示 ¥2万注入 → ' +
-          '<span class="fm-st-dot fm-st-dot--a"></span><strong>A ¥' + fmtMoney(20000 * fundingDraft.extA / 100) + "</strong> · " +
-          '<span class="fm-st-dot fm-st-dot--b"></span><strong>B ¥' + fmtMoney(20000 * fundingDraft.extB / 100) + "</strong> · " +
-          '<span class="fm-st-dot fm-st-dot--c"></span><strong>C ¥' + fmtMoney(20000 * fundingDraft.extC / 100) + "</strong>" +
+          (sumOk ? "✓ 合计 100%" : ("⚠ 合计 " + sumExt + "%")) +
         "</span>"
       );
     }
 
-    function buildFundingRetentionHtml() {
-      const bKeep = Math.max(0, 100 - (fundingDraft.bQToC || 0) - (fundingDraft.bQToA || 0));
-      const bQOver = (fundingDraft.bQToC || 0) + (fundingDraft.bQToA || 0) > 100;
+    function buildFundingARetentionHtml() {
       const aKeep = Math.max(0, 100 - (fundingDraft.aYToC || 0));
+      return "超前高盈利留存策略 A <strong>" + aKeep + "%</strong>";
+    }
+
+    function buildFundingBRetentionHtml() {
+      const bQOver = (fundingDraft.bQToC || 0) + (fundingDraft.bQToA || 0) > 100;
+      const bKeep = Math.max(0, 100 - (fundingDraft.bQToC || 0) - (fundingDraft.bQToA || 0));
       return bQOver
-        ? '<strong style="color:var(--danger);">⚠ B 季末分流比例合计超过 100%</strong>'
-        : ("超前高盈利留存：B 留 <strong>" + bKeep + "%</strong> · A 留 <strong>" + aKeep + "%</strong>");
+        ? '<strong style="color:var(--danger);">⚠ 分流合计超 100%</strong>'
+        : ("超前高盈利留存策略 B <strong>" + bKeep + "%</strong>");
     }
 
     function syncFundingLiveDom() {
@@ -306,18 +387,38 @@
         if (sB) sB.style.width = Math.max(0, fundingDraft.extB) + "%";
         if (sC) sC.style.width = Math.max(0, fundingDraft.extC) + "%";
       }
-      const foot = container.querySelector('[data-role="split-foot"]');
-      if (foot) foot.innerHTML = buildFundingSplitSummaryHtml();
-      const ret = container.querySelector('[data-role="hwm-retention"]');
-      if (ret) ret.innerHTML = buildFundingRetentionHtml();
+      const sumSlot = container.querySelector('[data-role="split-sum"]');
+      if (sumSlot) sumSlot.innerHTML = buildFundingSplitSummaryHtml();
+      const retA = container.querySelector('[data-role="hwm-ret-a"]');
+      if (retA) retA.innerHTML = buildFundingARetentionHtml();
+      const retB = container.querySelector('[data-role="hwm-ret-b"]');
+      if (retB) retB.innerHTML = buildFundingBRetentionHtml();
+
+      /* 同步流向管道与终点沉淀池上的实时百分比 */
+      const map = {
+        extA: fundingDraft.extA + "%",
+        extB: fundingDraft.extB + "%",
+        extC: "外部直供策略 C · " + fundingDraft.extC + "% →",
+        "extC-sink": fundingDraft.extC + "%",
+        aToC: "年末 " + fundingDraft.aYToC + "%",
+        "aToC-sink": fundingDraft.aYToC + "%",
+        bToC: "季末 " + fundingDraft.bQToC + "%",
+        "bToC-sink": fundingDraft.bQToC + "%",
+        bToA: "季末超前高反哺策略 A · " + fundingDraft.bQToA + "%"
+      };
+      Object.keys(map).forEach((k) => {
+        container.querySelectorAll('[data-flow-lbl="' + k + '"]').forEach((el) => {
+          el.textContent = map[k];
+        });
+      });
     }
 
-    /* ========== 1. 资金规则（一屏完整无滚动 · 三账本工整命名零省略） ========== */
+    /* ========== 1. 资金规则（交互式资金流向逻辑图 · 三策略统一命名 · 平面零交叉） ========== */
     function renderFundingSection(isAbs) {
       const valveConfirmHtml = pendingValveConfirm
         ? '<div class="fm-st-valve-warn" role="alert">' +
             "<p>⚠ 高危确认：您正准备解除「" +
-              (pendingValveConfirm === "lockCNoOutflow" ? "单向阀一 · 账本 C 只进不出" : "单向阀二 · 禁止 A/C 向 B 补亏") +
+              (pendingValveConfirm === "lockCNoOutflow" ? "单向阀一 · 策略 C · 永续红利只进不出" : "单向阀二 · 禁止向策略 B · 趋势突破补亏") +
             "」，这会打破核心资金物理隔离纪律，确认继续？</p>" +
             '<div class="fm-st-row" style="gap:6px;">' +
               '<button type="button" class="fm-st-btn fm-st-btn--danger" data-role="confirm-unlock-valve">确认解除铁律</button>' +
@@ -326,72 +427,142 @@
           "</div>"
         : "";
 
+      /* 左侧 SVG 管道：userSpaceOnUse 精准居中箭头 + 贝塞尔中点挂载百分比标签（152.3 / 193.3 / 234.3 → 71 / 274 / 388） */
+      const leftPipesSvg =
+        '<svg class="fm-st-pipe-svg" viewBox="0 0 58 410" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+          '<defs>' +
+            '<marker id="fmArrA" markerUnits="userSpaceOnUse" viewBox="0 0 12 12" refX="10.5" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M1,1.5 L11,6 L1,10.5 Z" fill="#8c2d38"/></marker>' +
+            '<marker id="fmArrB" markerUnits="userSpaceOnUse" viewBox="0 0 12 12" refX="10.5" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M1,1.5 L11,6 L1,10.5 Z" fill="#c26732"/></marker>' +
+            '<marker id="fmArrC" markerUnits="userSpaceOnUse" viewBox="0 0 12 12" refX="10.5" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M1,1.5 L11,6 L1,10.5 Z" fill="#9a6e32"/></marker>' +
+          "</defs>" +
+          '<path d="M 0 152.3 C 28 152.3, 24 71, 57 71" fill="none" stroke="#8c2d38" stroke-width="2" marker-end="url(#fmArrA)"/>' +
+          '<path d="M 0 193.3 C 28 193.3, 24 274, 57 274" fill="none" stroke="#c26732" stroke-width="2" marker-end="url(#fmArrB)"/>' +
+          '<path d="M 0 234.3 C 26 234.3, 18 388, 58 388" fill="none" stroke="#9a6e32" stroke-width="2" stroke-opacity="0.78"/>' +
+          '<rect x="7.5" y="102.5" width="38" height="18" rx="9" fill="#ffffff" stroke="#8c2d38" stroke-width="1"/>' +
+          '<text data-flow-lbl="extA" x="26.5" y="115.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8c2d38">' + fundingDraft.extA + "%</text>" +
+          '<rect x="7.5" y="224.5" width="38" height="18" rx="9" fill="#ffffff" stroke="#c26732" stroke-width="1"/>' +
+          '<text data-flow-lbl="extB" x="26.5" y="237.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c26732">' + fundingDraft.extB + "%</text>" +
+        "</svg>";
+
+      /* 右侧 SVG 管道：策略 C 与中间列上下齐平（0..366），年末 20% / 季末 50% 精准落在各自曲线正中，箭头 0 偏移居中 */
+      const rightPipesSvg =
+        '<svg class="fm-st-pipe-svg" viewBox="0 0 86 410" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+          '<path d="M 0 71 C 40 71, 44 98.7, 85 98.7" fill="none" stroke="#8c2d38" stroke-width="2" marker-end="url(#fmArrA)"/>' +
+          '<path d="M 0 274 C 44 274, 42 180.1, 85 180.1" fill="none" stroke="#c26732" stroke-width="2" marker-end="url(#fmArrB)"/>' +
+          '<path d="M 0 388 C 44 388, 44 261.5, 85 261.5" fill="none" stroke="#9a6e32" stroke-width="2" stroke-opacity="0.82" marker-end="url(#fmArrC)"/>' +
+          (fundingDraft.lockCNoOutflow
+            ? '<line x1="74" y1="60" x2="74" y2="302" stroke="#9a6e32" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.55"/>'
+            : "") +
+          '<rect x="13" y="75.9" width="58" height="18" rx="9" fill="#ffffff" stroke="#8c2d38" stroke-width="1"/>' +
+          '<text data-flow-lbl="aToC" x="42" y="88.4" text-anchor="middle" font-size="10" font-weight="700" fill="#8c2d38">年末 ' + fundingDraft.aYToC + "%</text>" +
+          '<rect x="14" y="218.0" width="58" height="18" rx="9" fill="#ffffff" stroke="#c26732" stroke-width="1"/>' +
+          '<text data-flow-lbl="bToC" x="43" y="230.5" text-anchor="middle" font-size="10" font-weight="700" fill="#c26732">季末 ' + fundingDraft.bQToC + "%</text>" +
+        "</svg>";
+
       return (
-        '<div class="fm-st-sec-head">' +
-          "<h3>" + (isAbs ? "01 跨账本资金分配规则" : "资金规则") + "</h3>" +
-          '<span class="fm-st-sec-sub">修改仅对后续注入与分流生效，绝不回溯篡改历史流水</span>' +
+        '<div class="fm-st-flow-board" aria-label="三策略资金流向逻辑图">' +
+          '<div class="fm-st-flow-grid">' +
+            /* 列 1：源头 —— 外部结余注入 */
+            '<div class="fm-st-flow-col-left">' +
+              '<div class="fm-st-fnode fm-st-fnode--src">' +
+                '<div class="fm-st-fnode-head">' +
+                  '<span class="fm-st-fnode-title">' + (isAbs ? "外部资金源" : "外部结余注入") + "</span>" +
+                  '<span data-role="split-sum">' + buildFundingSplitSummaryHtml() + "</span>" +
+                "</div>" +
+                '<div class="fm-st-src-rows">' +
+                  '<label class="fm-st-src-row"><span class="fm-st-src-lbl"><span class="fm-st-dot fm-st-dot--a"></span>策略 A · 周期轮动</span><div class="fm-st-finput"><input type="number" min="0" max="100" step="1" data-f="extA" value="' + fundingDraft.extA + '" /><span>%</span></div></label>' +
+                  '<label class="fm-st-src-row"><span class="fm-st-src-lbl"><span class="fm-st-dot fm-st-dot--b"></span>策略 B · 趋势突破</span><div class="fm-st-finput"><input type="number" min="0" max="100" step="1" data-f="extB" value="' + fundingDraft.extB + '" /><span>%</span></div></label>' +
+                  '<label class="fm-st-src-row"><span class="fm-st-src-lbl"><span class="fm-st-dot fm-st-dot--c"></span>策略 C · 永续红利</span><div class="fm-st-finput"><input type="number" min="0" max="100" step="1" data-f="extC" value="' + fundingDraft.extC + '" /><span>%</span></div></label>' +
+                "</div>" +
+                '<div class="fm-st-split-bar" data-role="split-bar" aria-hidden="true">' +
+                  '<div class="fm-st-split-seg--a" style="width:' + Math.max(0, fundingDraft.extA) + '%"></div>' +
+                  '<div class="fm-st-split-seg--b" style="width:' + Math.max(0, fundingDraft.extB) + '%"></div>' +
+                  '<div class="fm-st-split-seg--c" style="width:' + Math.max(0, fundingDraft.extC) + '%"></div>' +
+                "</div>" +
+              "</div>" +
+            "</div>" +
+
+            /* 列 2：左侧切分管道 SVG */
+            '<div class="fm-st-flow-pipe-col">' + leftPipesSvg + "</div>" +
+
+            /* 列 3：进攻双引擎（策略 A + 反哺/防补亏桥 + 策略 B + 策略 C 直供通道） */
+            '<div class="fm-st-flow-col-mid">' +
+              '<div class="fm-st-fnode fm-st-fnode--a">' +
+                '<div class="fm-st-fnode-head">' +
+                  '<span class="fm-st-fnode-title"><span class="fm-st-dot fm-st-dot--a"></span>策略 A · 周期轮动</span>' +
+                  '<span class="fm-st-fnode-role">进攻主力</span>' +
+                "</div>" +
+                '<label class="fm-st-frule-row"><span>年末超前高利润 → <strong>策略 C · 永续红利</strong></span><div class="fm-st-finput"><input type="number" min="0" max="100" step="5" data-f="aYToC" value="' + fundingDraft.aYToC + '" /><span>%</span></div></label>' +
+                '<div class="fm-st-fnode-foot"><span data-role="hwm-ret-a">' + buildFundingARetentionHtml() + "</span><span>仅创净盈利新高时触发</span></div>" +
+              "</div>" +
+
+              '<div class="fm-st-flow-bridge">' +
+                '<span class="fm-st-bridge-up"><span class="fm-st-bridge-arrow">↑</span><span data-flow-lbl="bToA">季末超前高反哺策略 A · ' + fundingDraft.bQToA + "%</span></span>" +
+                '<span class="fm-st-bridge-lock' + (fundingDraft.lockNoBailoutB ? "" : " fm-st-bridge-lock--warn") + '">' +
+                  (fundingDraft.lockNoBailoutB ? (LOCK_SVG + "禁策略 A→B 补亏") : (UNLOCK_SVG + "补亏锁已解除")) +
+                "</span>" +
+              "</div>" +
+
+              '<div class="fm-st-fnode fm-st-fnode--b">' +
+                '<div class="fm-st-fnode-head">' +
+                  '<span class="fm-st-fnode-title"><span class="fm-st-dot fm-st-dot--b"></span>策略 B · 趋势突破</span>' +
+                  '<span class="fm-st-fnode-role">进攻奇兵 · 独立限额</span>' +
+                "</div>" +
+                '<label class="fm-st-frule-row"><span>占进攻盘（A+B）资金上限</span><div class="fm-st-finput"><input type="number" min="5" max="80" step="1" data-f="bCap" value="' + fundingDraft.bCap + '" /><span>%</span></div></label>' +
+                '<div class="fm-st-frule-pair">' +
+                  '<label class="fm-st-frule-row"><span>季末 → <strong>策略 C</strong></span><div class="fm-st-finput"><input type="number" min="0" max="100" step="5" data-f="bQToC" value="' + fundingDraft.bQToC + '" /><span>%</span></div></label>' +
+                  '<label class="fm-st-frule-row"><span>季末 → <strong>策略 A</strong></span><div class="fm-st-finput"><input type="number" min="0" max="100" step="5" data-f="bQToA" value="' + fundingDraft.bQToA + '" /><span>%</span></div></label>' +
+                "</div>" +
+                '<div class="fm-st-fnode-foot"><span data-role="hwm-ret-b">' + buildFundingBRetentionHtml() + "</span><span>季末且超前高触发</span></div>" +
+              "</div>" +
+
+              '<div class="fm-st-flow-express">' +
+                '<span class="fm-st-express-pill" data-flow-lbl="extC">外部直供策略 C · ' + fundingDraft.extC + "% →</span>" +
+              "</div>" +
+            "</div>" +
+
+            /* 列 4：右侧止盈沉淀管道 SVG */
+            '<div class="fm-st-flow-pipe-col">' + rightPipesSvg + "</div>" +
+
+            /* 列 5：终点沉淀池 —— 策略 C · 永续红利 */
+            '<div class="fm-st-flow-col-right">' +
+              '<div class="fm-st-fnode fm-st-fnode--c">' +
+                '<div class="fm-st-fnode-head">' +
+                  '<span class="fm-st-fnode-title"><span class="fm-st-dot fm-st-dot--c"></span>策略 C · 永续红利</span>' +
+                  '<span class="fm-st-fnode-role ' + (fundingDraft.lockCNoOutflow ? "fm-st-fnode-role--lock" : "fm-st-fnode-role--warn") + '">' +
+                    (fundingDraft.lockCNoOutflow ? (LOCK_SVG + "只进不出") : (UNLOCK_SVG + "已解锁")) +
+                  "</span>" +
+                "</div>" +
+                '<div class="fm-st-sink-list">' +
+                  '<div class="fm-st-sink-slot"><span><span class="fm-st-dot fm-st-dot--a"></span>策略 A 年末超前高</span><strong data-flow-lbl="aToC-sink">' + fundingDraft.aYToC + "%</strong></div>" +
+                  '<div class="fm-st-sink-slot"><span><span class="fm-st-dot fm-st-dot--b"></span>策略 B 季末超前高</span><strong data-flow-lbl="bToC-sink">' + fundingDraft.bQToC + "%</strong></div>" +
+                  '<div class="fm-st-sink-slot"><span><span class="fm-st-dot fm-st-dot--c"></span>外部结余直供</span><strong data-flow-lbl="extC-sink">' + fundingDraft.extC + "%</strong></div>" +
+                "</div>" +
+                '<div class="fm-st-sink-foot"><span>终点现金流沉淀池</span><span>永不回流 A / B</span></div>' +
+              "</div>" +
+            "</div>" +
+          "</div>" +
         "</div>" +
 
-        '<div class="fm-st-group">' +
-          '<div class="fm-st-group-desc">' +
-            "<h4>外部注入切分</h4>" +
-            "<p>三账本合计 100%</p>" +
+        /* 底部双单向阀铁律（2 列并排，保持二次确认护栏） */
+        '<div class="fm-st-valves-row">' +
+          '<div class="fm-st-toggle-item' + (fundingDraft.lockCNoOutflow ? "" : " fm-st-toggle-item--unlocked") + '">' +
+            '<div class="fm-st-toggle-info"><strong>单向阀一：策略 C · 永续红利 只进不出</strong><span>禁止从策略 C 外部提现或回流至策略 A / B</span></div>' +
+            '<button type="button" class="fm-st-switch ' + (fundingDraft.lockCNoOutflow ? "fm-st-switch--lock" : "fm-st-switch--danger") + '" data-valve="lockCNoOutflow" aria-pressed="' + fundingDraft.lockCNoOutflow + '">' + (fundingDraft.lockCNoOutflow ? (LOCK_SVG + "已锁定") : (UNLOCK_SVG + "已解除")) + "</button>" +
           "</div>" +
-          '<div class="fm-st-group-body">' +
-            '<div class="fm-st-kv-grid fm-st-kv-grid--3">' +
-              '<label class="fm-st-kv-cell"><span class="fm-st-kv-stack"><strong><span class="fm-st-dot fm-st-dot--a"></span>账本 A</strong><span>周期轮动</span></span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="0" max="100" step="1" data-f="extA" value="' + fundingDraft.extA + '" /><span class="fm-st-affix">%</span></div></label>' +
-              '<label class="fm-st-kv-cell"><span class="fm-st-kv-stack"><strong><span class="fm-st-dot fm-st-dot--b"></span>账本 B</strong><span>趋势突破</span></span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="0" max="100" step="1" data-f="extB" value="' + fundingDraft.extB + '" /><span class="fm-st-affix">%</span></div></label>' +
-              '<label class="fm-st-kv-cell"><span class="fm-st-kv-stack"><strong><span class="fm-st-dot fm-st-dot--c"></span>账本 C</strong><span>永续红利</span></span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="0" max="100" step="1" data-f="extC" value="' + fundingDraft.extC + '" /><span class="fm-st-affix">%</span></div></label>' +
-            "</div>" +
-            '<div class="fm-st-split-bar" data-role="split-bar" aria-hidden="true">' +
-              '<div class="fm-st-split-seg--a" style="width:' + Math.max(0, fundingDraft.extA) + '%"></div>' +
-              '<div class="fm-st-split-seg--b" style="width:' + Math.max(0, fundingDraft.extB) + '%"></div>' +
-              '<div class="fm-st-split-seg--c" style="width:' + Math.max(0, fundingDraft.extC) + '%"></div>' +
-            "</div>" +
-            '<div class="fm-st-split-foot" data-role="split-foot">' + buildFundingSplitSummaryHtml() + "</div>" +
+          '<div class="fm-st-toggle-item' + (fundingDraft.lockNoBailoutB ? "" : " fm-st-toggle-item--unlocked") + '">' +
+            '<div class="fm-st-toggle-info"><strong>单向阀二：禁止向策略 B · 趋势突破 补亏</strong><span>禁止从策略 A / C 向策略 B 内部划转补亏</span></div>' +
+            '<button type="button" class="fm-st-switch ' + (fundingDraft.lockNoBailoutB ? "fm-st-switch--lock" : "fm-st-switch--danger") + '" data-valve="lockNoBailoutB" aria-pressed="' + fundingDraft.lockNoBailoutB + '">' + (fundingDraft.lockNoBailoutB ? (LOCK_SVG + "已锁定") : (UNLOCK_SVG + "已解除")) + "</button>" +
           "</div>" +
         "</div>" +
-
-        '<div class="fm-st-group">' +
-          '<div class="fm-st-group-desc">' +
-            "<h4>上限与高水位分流</h4>" +
-            "<p>结算窗且超前高触发</p>" +
-          "</div>" +
-          '<div class="fm-st-group-body">' +
-            '<div class="fm-st-kv-grid">' +
-              '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">B 占进攻盘上限</span><div class="fm-st-input-box"><input type="number" min="5" max="80" step="1" data-f="bCap" value="' + fundingDraft.bCap + '" /><span class="fm-st-affix">%</span></div></label>' +
-              '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">A 年末分流 → C</span><div class="fm-st-input-box"><input type="number" min="0" max="100" step="5" data-f="aYToC" value="' + fundingDraft.aYToC + '" /><span class="fm-st-affix">%</span></div></label>' +
-              '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">B 季末分流 → C</span><div class="fm-st-input-box"><input type="number" min="0" max="100" step="5" data-f="bQToC" value="' + fundingDraft.bQToC + '" /><span class="fm-st-affix">%</span></div></label>' +
-              '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">B 季末分流 → A</span><div class="fm-st-input-box"><input type="number" min="0" max="100" step="5" data-f="bQToA" value="' + fundingDraft.bQToA + '" /><span class="fm-st-affix">%</span></div></label>' +
-            "</div>" +
-            '<span class="fm-st-inline-note" data-role="hwm-retention">' + buildFundingRetentionHtml() + "</span>" +
-          "</div>" +
-        "</div>" +
-
-        '<div class="fm-st-group">' +
-          '<div class="fm-st-group-desc">' +
-            "<h4>双单向阀铁律</h4>" +
-            "<p>解除需二次确认</p>" +
-          "</div>" +
-          '<div class="fm-st-group-body">' +
-            '<div class="fm-st-toggle-item' + (fundingDraft.lockCNoOutflow ? "" : " fm-st-toggle-item--unlocked") + '">' +
-              '<div class="fm-st-toggle-info"><strong>单向阀一：账本 C 只进不出</strong><span>禁止从账本 C · 永续红利外部提现或回流至 A / B</span></div>' +
-              '<button type="button" class="fm-st-switch ' + (fundingDraft.lockCNoOutflow ? "fm-st-switch--lock" : "fm-st-switch--danger") + '" data-valve="lockCNoOutflow" aria-pressed="' + fundingDraft.lockCNoOutflow + '">' + (fundingDraft.lockCNoOutflow ? (LOCK_SVG + "已锁定") : (UNLOCK_SVG + "已解除")) + "</button>" +
-            "</div>" +
-            '<div class="fm-st-toggle-item' + (fundingDraft.lockNoBailoutB ? "" : " fm-st-toggle-item--unlocked") + '">' +
-              '<div class="fm-st-toggle-info"><strong>单向阀二：禁止向 B 补亏</strong><span>禁止从账本 A / C 向账本 B · 趋势突破内部划转补亏</span></div>' +
-              '<button type="button" class="fm-st-switch ' + (fundingDraft.lockNoBailoutB ? "fm-st-switch--lock" : "fm-st-switch--danger") + '" data-valve="lockNoBailoutB" aria-pressed="' + fundingDraft.lockNoBailoutB + '">' + (fundingDraft.lockNoBailoutB ? (LOCK_SVG + "已锁定") : (UNLOCK_SVG + "已解除")) + "</button>" +
-            "</div>" +
-            valveConfirmHtml +
-          "</div>" +
-        "</div>"
+        valveConfirmHtml
       );
     }
 
-    /* ========== 2. 策略参数（核心参数 与 标的池 分段切换，零嵌套滚动） ========== */
+    /* ========== 2. 策略参数（去重复标题 · 3 阶段语义卡 + 3 列高级参数 + 标的池内联赛道管理） ========== */
     function renderStrategyASection(isAbs) {
       const catalog = tStore ? tStore.getCatalog() : [];
-      const tracks = tStore ? tStore.TRACKS : [];
+      const tracks = tStore ? (tStore.getTracks ? tStore.getTracks() : tStore.TRACKS) : [];
       const activeCnt = catalog.filter((e) => e.enabled !== false).length;
 
       const subTabsBarHtml =
@@ -412,9 +583,6 @@
       if (strategyTab !== "rotation") {
         const sTitle = strategyTab === "breakout" ? "策略 B · 趋势突破" : "策略 C · 永续红利";
         return (
-          '<div class="fm-st-sec-head">' +
-            "<h3>" + (isAbs ? "02 业务线参数" : "策略参数") + "</h3>" +
-          "</div>" +
           subTabsBarHtml +
           '<div class="fm-st-empty">' +
             "<strong>" + sTitle + " 参数待设计</strong>" +
@@ -436,39 +604,44 @@
             "</button>" +
             (advOpen
               ? '<div class="fm-st-adv-body">' +
-                  '<div class="fm-st-kv-grid">' +
-                    '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">短期统计窗口</span><div class="fm-st-input-box"><input type="number" min="5" max="120" step="1" data-s="statWinShortDays" value="' + stratDraft.statWinShortDays + '" /><span class="fm-st-affix">日</span></div></label>' +
-                    '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">权重统计窗口</span><div class="fm-st-input-box"><input type="number" min="10" max="250" step="5" data-s="statWinWeightDays" value="' + stratDraft.statWinWeightDays + '" /><span class="fm-st-affix">日</span></div></label>' +
-                    '<label class="fm-st-kv-cell" title="上限恒为 100%（不加杠杆）"><span class="fm-st-kv-label">仓位缩放下限</span><div class="fm-st-input-box"><input type="number" min="0" max="100" step="5" data-s="scaleFloorPct" value="' + stratDraft.scaleFloorPct + '" /><span class="fm-st-affix">%</span></div></label>' +
-                    '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">最小统计样本期</span><div class="fm-st-input-box"><input type="number" min="1" max="36" step="1" data-s="minSampleMonths" value="' + stratDraft.minSampleMonths + '" /><span class="fm-st-affix">月</span></div></label>' +
-                    '<label class="fm-st-kv-cell" title="样本不足时补足；留空则系数取 1"><span class="fm-st-kv-label">基准参考预置值</span><div class="fm-st-input-box"><input type="number" min="1" max="60" step="0.5" placeholder="留空" data-s="baseMetricPresetPct" value="' + escapeHtml(stratDraft.baseMetricPresetPct) + '" /><span class="fm-st-affix">%</span></div></label>' +
-                    '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">状态评估样本数</span><div class="fm-st-input-box"><input type="number" min="1" max="50" step="1" data-s="evalSampleCount" value="' + stratDraft.evalSampleCount + '" /><span class="fm-st-affix">个</span></div></label>' +
-                    '<label class="fm-st-kv-cell" title="0.00 表示不设下限"><span class="fm-st-kv-label">状态系数下限</span><div class="fm-st-input-box"><input type="number" min="0" max="1" step="0.05" data-s="evalFloor" value="' + Number(stratDraft.evalFloor || 0).toFixed(2) + '" /><span class="fm-st-affix">倍</span></div></label>' +
+                  '<div class="fm-st-kv-grid fm-st-kv-grid--3">' +
+                    '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">短期统计窗口</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="5" max="120" step="1" data-s="statWinShortDays" value="' + stratDraft.statWinShortDays + '" /><span class="fm-st-affix">日</span></div></label>' +
+                    '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">权重统计窗口</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="10" max="250" step="5" data-s="statWinWeightDays" value="' + stratDraft.statWinWeightDays + '" /><span class="fm-st-affix">日</span></div></label>' +
+                    '<label class="fm-st-kv-cell" title="上限恒为 100%（不加杠杆）"><span class="fm-st-kv-label">仓位缩放下限</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="0" max="100" step="5" data-s="scaleFloorPct" value="' + stratDraft.scaleFloorPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                    '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">最小统计样本期</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="1" max="36" step="1" data-s="minSampleMonths" value="' + stratDraft.minSampleMonths + '" /><span class="fm-st-affix">月</span></div></label>' +
+                    '<label class="fm-st-kv-cell" title="样本不足时补足；留空则系数取 1"><span class="fm-st-kv-label">基准参考预置值</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="1" max="60" step="0.5" placeholder="留空" data-s="baseMetricPresetPct" value="' + escapeHtml(stratDraft.baseMetricPresetPct) + '" /><span class="fm-st-affix">%</span></div></label>' +
+                    '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">状态评估样本数</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="1" max="50" step="1" data-s="evalSampleCount" value="' + stratDraft.evalSampleCount + '" /><span class="fm-st-affix">个</span></div></label>' +
+                    '<label class="fm-st-kv-cell" title="0.00 表示不设下限"><span class="fm-st-kv-label">状态系数下限</span><div class="fm-st-input-box fm-st-input-box--sm"><input type="number" min="0" max="1" step="0.05" data-s="evalFloor" value="' + Number(stratDraft.evalFloor || 0).toFixed(2) + '" /><span class="fm-st-affix">倍</span></div></label>' +
                   "</div>" +
                 "</div>"
               : "") +
           "</div>";
 
         return (
-          '<div class="fm-st-sec-head">' +
-            "<h3>" + (isAbs ? "02 业务线参数" : "策略参数") + "</h3>" +
-            '<span class="fm-st-sec-sub">所有业务线参数与标的口径均在此唯一维护</span>' +
-          "</div>" +
           subTabsBarHtml +
-          '<div class="fm-st-group">' +
-            '<div class="fm-st-group-desc">' +
-              "<h4>核心参数</h4>" +
-              "<p>信号 · 释放 · 风控</p>" +
+          '<div class="fm-st-phase-grid">' +
+            '<div class="fm-st-phase-card fm-st-phase-card--entry">' +
+              '<div class="fm-st-phase-head"><h4>① 趋势与入场</h4><span>波段判型</span></div>' +
+              '<div class="fm-st-phase-body">' +
+                '<label class="fm-st-phase-row"><span class="fm-st-kv-label">周期切换阈值</span><div class="fm-st-input-box" style="width:94px;"><span class="fm-st-affix fm-st-affix--pre">±</span><input type="number" min="5" max="35" step="1" data-s="waveThresholdPct" value="' + stratDraft.waveThresholdPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<label class="fm-st-phase-row"><span class="fm-st-kv-label">入场判定阈值</span><div class="fm-st-input-box" style="width:94px;"><input type="number" min="5" max="40" step="1" data-s="entryThresholdPct" value="' + stratDraft.entryThresholdPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+              "</div>" +
             "</div>" +
-            '<div class="fm-st-group-body">' +
-              '<div class="fm-st-kv-grid">' +
-                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">周期切换阈值</span><div class="fm-st-input-box"><span class="fm-st-affix fm-st-affix--pre">±</span><input type="number" min="5" max="35" step="1" data-s="waveThresholdPct" value="' + stratDraft.waveThresholdPct + '" /><span class="fm-st-affix">%</span></div></label>' +
-                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">入场判定阈值</span><div class="fm-st-input-box"><input type="number" min="5" max="40" step="1" data-s="entryThresholdPct" value="' + stratDraft.entryThresholdPct + '" /><span class="fm-st-affix">%</span></div></label>' +
-                '<label class="fm-st-kv-cell" title="释放比例 = 入选组数 / 分母"><span class="fm-st-kv-label">释放分母</span><div class="fm-st-input-box"><input type="number" min="1" max="30" step="1" data-s="releaseDivisor" value="' + stratDraft.releaseDivisor + '" /></div></label>' +
-                '<label class="fm-st-kv-cell" title="单期最低释放金额，不超过可用现金池"><span class="fm-st-kv-label">单期释放下限</span><div class="fm-st-input-box fm-st-input-box--money"><span class="fm-st-affix fm-st-affix--pre">¥</span><input type="number" min="0" max="500000" step="1000" data-s="releaseMinYuan" value="' + stratDraft.releaseMinYuan + '" /></div></label>' +
-                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">单标风控 / 破位线</span><div class="fm-st-input-box"><span class="fm-st-affix fm-st-affix--pre">−</span><input type="number" min="3" max="35" step="0.5" data-s="riskLinePct" value="' + stratDraft.riskLinePct + '" /><span class="fm-st-affix">%</span></div></label>' +
-                '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">风控冷却期</span><div class="fm-st-input-box"><input type="number" min="0" max="12" step="1" data-s="cooldownMonths" value="' + stratDraft.cooldownMonths + '" /><span class="fm-st-affix">月</span></div></label>' +
-                '<label class="fm-st-kv-cell fm-st-kv-cell--full"><span class="fm-st-kv-label">现金停泊债清单</span><div class="fm-st-input-box fm-st-input-box--text"><input type="text" data-s="parkingBondsText" value="' + escapeHtml(stratDraft.parkingBondsText) + '" /></div></label>' +
+
+            '<div class="fm-st-phase-card fm-st-phase-card--sizing">' +
+              '<div class="fm-st-phase-head"><h4>② 释放与停泊</h4><span>月度定投节奏</span></div>' +
+              '<div class="fm-st-phase-body">' +
+                '<label class="fm-st-phase-row" title="释放比例 = 入选组数 / 分母"><span class="fm-st-kv-label">释放分母</span><div class="fm-st-input-box" style="width:94px;"><input type="number" min="1" max="30" step="1" data-s="releaseDivisor" value="' + stratDraft.releaseDivisor + '" /></div></label>' +
+                '<label class="fm-st-phase-row" title="单期最低释放金额，不超过可用现金池"><span class="fm-st-kv-label">单期释放下限</span><div class="fm-st-input-box" style="width:112px;"><span class="fm-st-affix fm-st-affix--pre">¥</span><input type="number" min="0" max="500000" step="1000" data-s="releaseMinYuan" value="' + stratDraft.releaseMinYuan + '" /></div></label>' +
+                '<label class="fm-st-phase-row fm-st-phase-row--stack"><span class="fm-st-kv-label">现金停泊债清单</span><div class="fm-st-input-box fm-st-input-box--wide"><input type="text" data-s="parkingBondsText" value="' + escapeHtml(stratDraft.parkingBondsText) + '" /></div></label>' +
+              "</div>" +
+            "</div>" +
+
+            '<div class="fm-st-phase-card fm-st-phase-card--risk">' +
+              '<div class="fm-st-phase-head"><h4>③ 风控与冷却</h4><span>回撤护栏</span></div>' +
+              '<div class="fm-st-phase-body">' +
+                '<label class="fm-st-phase-row"><span class="fm-st-kv-label">单标风控 / 破位线</span><div class="fm-st-input-box" style="width:94px;"><span class="fm-st-affix fm-st-affix--pre">−</span><input type="number" min="3" max="35" step="0.5" data-s="riskLinePct" value="' + stratDraft.riskLinePct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<label class="fm-st-phase-row"><span class="fm-st-kv-label">风控冷却期</span><div class="fm-st-input-box" style="width:94px;"><input type="number" min="0" max="12" step="1" data-s="cooldownMonths" value="' + stratDraft.cooldownMonths + '" /><span class="fm-st-affix">月</span></div></label>' +
               "</div>" +
             "</div>" +
           "</div>" +
@@ -476,7 +649,7 @@
         );
       }
 
-      /* 子视图 2：标的池与固定口径 */
+      /* 子视图 2：标的池与固定口径（含内联「管理赛道」面板） */
       const q = poolQuery.trim().toLowerCase();
       const filtered = catalog.filter((e) => {
         if (poolTrackFilter !== "all" && e.trackId !== poolTrackFilter) return false;
@@ -484,6 +657,44 @@
         return (e.nameEx + " " + e.code + " " + e.indexName).toLowerCase().includes(q);
       });
       const trackOptions = tracks.map((t) => '<option value="' + t.id + '">' + escapeHtml(t.nameEx) + "</option>").join("");
+
+      const trackMgrHtml = trackMgrOpen
+        ? '<div class="fm-st-inline-panel" data-role="track-mgr-panel">' +
+            '<div class="fm-st-track-bar">' +
+              '<div class="fm-st-panel-head" style="margin:0;"><span class="fm-st-panel-badge">赛道分组管理 (' + tracks.length + ')</span><span class="fm-st-inline-note">新增或改名后立即同步「趋势划分」左侧栏；仅空赛道可删除</span></div>' +
+              '<div class="fm-st-track-add">' +
+                '<input type="text" class="fm-st-input" style="height:26px;width:154px;font-size:var(--fs-sm);" placeholder="输入新赛道名称…" data-role="new-track-name" />' +
+                '<button type="button" class="fm-st-btn fm-st-btn--primary" style="height:26px;" data-role="submit-add-track">+ 新增赛道</button>' +
+              "</div>" +
+            "</div>" +
+            '<div class="fm-st-track-grid">' +
+              tracks.map((t) => {
+                const cnt = catalog.filter((e) => e.trackId === t.id).length;
+                if (editingTrackId === t.id) {
+                  return (
+                    '<div class="fm-st-track-chip fm-st-track-chip--edit" data-track-chip="' + escapeHtml(t.id) + '">' +
+                      '<input type="text" class="fm-st-track-edit-inp" data-role="edit-track-inp" data-id="' + escapeHtml(t.id) + '" value="' + escapeHtml(t.nameEx) + '" />' +
+                      '<div class="fm-st-track-acts">' +
+                        '<button type="button" class="fm-st-track-act" data-save-track="' + escapeHtml(t.id) + '" title="保存">✓</button>' +
+                        '<button type="button" class="fm-st-track-act" data-cancel-track="1" title="取消">✕</button>' +
+                      "</div>" +
+                    "</div>"
+                  );
+                }
+                return (
+                  '<div class="fm-st-track-chip" data-track-chip="' + escapeHtml(t.id) + '">' +
+                    '<span class="fm-st-track-name" title="' + escapeHtml(t.nameEx) + '">' + escapeHtml(t.nameEx) + '<span class="fm-st-track-cnt">(' + cnt + ")</span></span>" +
+                    '<div class="fm-st-track-acts">' +
+                      '<button type="button" class="fm-st-track-act" data-edit-track="' + escapeHtml(t.id) + '">改名</button>' +
+                      (cnt === 0 ? '<button type="button" class="fm-st-track-act fm-st-track-act--danger" data-del-track="' + escapeHtml(t.id) + '">删</button>' : "") +
+                    "</div>" +
+                  "</div>"
+                );
+              }).join("") +
+            "</div>" +
+            (trackMgrError ? '<span class="fm-st-error">' + escapeHtml(trackMgrError) + "</span>" : "") +
+          "</div>"
+        : "";
 
       const addPanelHtml = addEtfOpen
         ? '<div class="fm-st-inline-panel" data-role="add-etf-panel">' +
@@ -563,10 +774,6 @@
       }).join("");
 
       return (
-        '<div class="fm-st-sec-head">' +
-          "<h3>" + (isAbs ? "02 业务线参数" : "策略参数") + "</h3>" +
-          '<span class="fm-st-sec-sub">固化每只标的单一统计口径，防止波段顶底漂移</span>' +
-        "</div>" +
         subTabsBarHtml +
         '<div class="fm-st-group fm-st-group--full">' +
           '<div class="fm-st-pool-head">' +
@@ -577,8 +784,12 @@
               "</select>" +
               '<input type="search" class="fm-st-input" style="height:28px;width:176px;font-size:var(--fs-sm);" placeholder="搜名称 / 代码 / 指数…" data-role="pool-search" value="' + escapeHtml(poolQuery) + '" />' +
             "</div>" +
-            '<button type="button" class="fm-st-btn fm-st-btn--primary" data-role="open-add-etf">+ 新增标的</button>' +
+            '<div class="fm-st-row" style="gap:6px;">' +
+              '<button type="button" class="fm-st-btn" data-role="toggle-track-mgr" aria-pressed="' + trackMgrOpen + '">管理赛道 (' + tracks.length + ")</button>" +
+              '<button type="button" class="fm-st-btn fm-st-btn--primary" data-role="open-add-etf">+ 新增标的</button>' +
+            "</div>" +
           "</div>" +
+          trackMgrHtml +
           addPanelHtml +
           '<div class="fm-st-table-wrap">' +
             '<table class="fm-st-table">' +
@@ -590,19 +801,133 @@
       );
     }
 
-    /* ========== 3. 周期待办（节点提醒 + 周期例行任务全量管理，均支持删除） ========== */
+    /* ========== 3. 周期待办（单一任务表 + 自绘任务类型浮层 + 滴答清单式灵活重复选择器） ========== */
+    function getAllRoutineTypes() {
+      const list = ROUTINE_TYPE_PRESETS.slice();
+      (routineDraft || []).forEach((r) => {
+        const t = String(r.archetype || "").trim();
+        if (t && list.indexOf(t) === -1) list.push(t);
+      });
+      if (newRtType && list.indexOf(newRtType) === -1) list.push(newRtType);
+      return list;
+    }
+
+    function buildRoutinePopoverHtml() {
+      if (!activePopover || section !== "routines") return "";
+      const rect = activePopover.rect || { left: 400, top: 300, bottom: 330 };
+      const popW = activePopover.kind === "type" ? 236 : 296;
+      const popEstH = activePopover.kind === "type" ? 168 : 238;
+      const vw = window.innerWidth || 1440;
+      const vh = window.innerHeight || 900;
+      const left = Math.max(12, Math.min(vw - popW - 12, rect.left));
+      const flipUp = rect.bottom + popEstH + 12 > vh && rect.top - popEstH - 8 > 12;
+      const top = flipUp ? Math.max(12, rect.top - popEstH - 6) : (rect.bottom + 6);
+      const posStyle = "left:" + Math.round(left) + "px;top:" + Math.round(top) + "px;";
+
+      if (activePopover.kind === "type") {
+        const curType = activePopover.target === "new"
+          ? newRtType
+          : ((routineDraft && routineDraft[activePopover.target]) ? routineDraft[activePopover.target].archetype : "");
+        const types = getAllRoutineTypes();
+        return (
+          '<div class="fm-st-popover fm-st-popover--type" data-role="rt-popover" style="' + posStyle + '" role="dialog" aria-label="选择或自定义任务类型">' +
+            '<div class="fm-st-pop-title"><span>选择任务类型</span><button type="button" class="fm-st-track-act" data-pop-close="1" title="关闭">✕</button></div>' +
+            '<div class="fm-st-pop-chips">' +
+              types.map((t) => '<button type="button" class="fm-st-pop-chip" data-pop-pick-type="' + escapeHtml(t) + '" aria-pressed="' + (t === curType) + '">' + escapeHtml(t) + "</button>").join("") +
+            "</div>" +
+            '<div class="fm-st-pop-add">' +
+              '<input type="text" class="fm-st-input" style="flex:1;height:26px;font-size:12px;" placeholder="输入自定义类型…" data-role="pop-custom-type" />' +
+              '<button type="button" class="fm-st-btn fm-st-btn--primary" style="height:26px;padding:0 9px;" data-role="pop-apply-type">确定</button>' +
+            "</div>" +
+          "</div>"
+        );
+      }
+
+      /* 滴答清单式灵活重复周期选择器 */
+      const rule = activePopover.draftRule || parseCadenceRule({});
+      const unitLbl = rule.unit === "week" ? "周" : rule.unit === "quarter" ? "季" : rule.unit === "year" ? "年" : "个月";
+      let detailHtml = "";
+
+      if (rule.unit === "week") {
+        const wSet = rule.weekdays || [5];
+        detailHtml =
+          '<div class="fm-st-wk-grid">' +
+            WEEKDAY_LABELS.map((lbl, idx) => {
+              const d = idx + 1;
+              return '<button type="button" class="fm-st-wk-btn" data-cad-wk="' + d + '" aria-pressed="' + (wSet.indexOf(d) !== -1) + '">' + lbl + "</button>";
+            }).join("") +
+          "</div>" +
+          '<div class="fm-st-pop-chips">' +
+            '<button type="button" class="fm-st-pop-chip" data-cad-wk-preset="workday" aria-pressed="' + (wSet.length === 5 && wSet.join(",") === "1,2,3,4,5") + '">工作日（周一至五）</button>' +
+          "</div>";
+      } else if (rule.unit === "month") {
+        detailHtml =
+          '<div class="fm-st-pop-chips">' +
+            '<button type="button" class="fm-st-pop-chip" data-cad-mmode="day" aria-pressed="' + (rule.monthMode === "day") + '">指定日期</button>' +
+            '<button type="button" class="fm-st-pop-chip" data-cad-mmode="last" aria-pressed="' + (rule.monthMode === "last") + '">月末最后一日</button>' +
+            '<button type="button" class="fm-st-pop-chip" data-cad-mmode="first_td" aria-pressed="' + (rule.monthMode === "first_td") + '">第 1 交易日</button>' +
+            '<button type="button" class="fm-st-pop-chip" data-cad-mmode="last_td" aria-pressed="' + (rule.monthMode === "last_td") + '">末交易日</button>' +
+          "</div>" +
+          (rule.monthMode === "day"
+            ? '<div class="fm-st-pop-row"><span>每月第</span><div class="fm-st-input-box" style="width:94px;height:26px;"><input type="number" min="1" max="31" step="1" data-cad-mday="1" value="' + (rule.monthDay || 1) + '" /><span class="fm-st-affix">日</span></div></div>'
+            : "");
+      } else if (rule.unit === "quarter") {
+        detailHtml =
+          '<div class="fm-st-pop-chips">' +
+            '<button type="button" class="fm-st-pop-chip" data-cad-qmode="first" aria-pressed="' + (rule.quarterMode === "first") + '">季初 1 日</button>' +
+            '<button type="button" class="fm-st-pop-chip" data-cad-qmode="last" aria-pressed="' + (rule.quarterMode === "last") + '">季末最后一日</button>' +
+            '<button type="button" class="fm-st-pop-chip" data-cad-qmode="last_td" aria-pressed="' + (rule.quarterMode === "last_td") + '">季末交易日</button>' +
+          "</div>";
+      } else {
+        detailHtml =
+          '<div class="fm-st-pop-chips">' +
+            '<button type="button" class="fm-st-pop-chip" data-cad-ymode="last" aria-pressed="' + (rule.yearMode === "last") + '">年末最后一日</button>' +
+            '<button type="button" class="fm-st-pop-chip" data-cad-ymode="last_td" aria-pressed="' + (rule.yearMode === "last_td") + '">年末交易日</button>' +
+            '<button type="button" class="fm-st-pop-chip" data-cad-ymode="date" aria-pressed="' + (rule.yearMode === "date") + '">指定月日</button>' +
+          "</div>" +
+          (rule.yearMode === "date"
+            ? '<div class="fm-st-pop-row">' +
+                '<div class="fm-st-input-box" style="width:96px;height:26px;"><input type="number" min="1" max="12" step="1" data-cad-ymonth="1" value="' + (rule.yearMonth || 12) + '" /><span class="fm-st-affix">月</span></div>' +
+                '<div class="fm-st-input-box" style="width:96px;height:26px;"><input type="number" min="1" max="31" step="1" data-cad-yday="1" value="' + (rule.yearDay || 25) + '" /><span class="fm-st-affix">日</span></div>' +
+              "</div>"
+            : "");
+      }
+
+      return (
+        '<div class="fm-st-popover fm-st-popover--cad" data-role="rt-popover" style="' + posStyle + '" role="dialog" aria-label="设置重复节拍">' +
+          '<div class="fm-st-pop-title"><span>重复周期设置</span><button type="button" class="fm-st-track-act" data-pop-close="1" title="关闭">✕</button></div>' +
+          '<div class="fm-st-seg" style="width:100%;justify-content:space-between;" role="group">' +
+            '<button type="button" class="fm-st-seg-btn" style="flex:1;" data-cad-unit="week" aria-pressed="' + (rule.unit === "week") + '">按周</button>' +
+            '<button type="button" class="fm-st-seg-btn" style="flex:1;" data-cad-unit="month" aria-pressed="' + (rule.unit === "month") + '">按月</button>' +
+            '<button type="button" class="fm-st-seg-btn" style="flex:1;" data-cad-unit="quarter" aria-pressed="' + (rule.unit === "quarter") + '">按季</button>' +
+            '<button type="button" class="fm-st-seg-btn" style="flex:1;" data-cad-unit="year" aria-pressed="' + (rule.unit === "year") + '">按年</button>' +
+          "</div>" +
+          '<div class="fm-st-pop-row">' +
+            "<span>重复间隔</span>" +
+            '<div class="fm-st-input-box" style="width:112px;height:26px;"><span class="fm-st-affix fm-st-affix--pre">每</span><input type="number" min="1" max="12" step="1" data-cad-interval="1" value="' + (rule.interval || 1) + '" /><span class="fm-st-affix">' + unitLbl + "</span></div>" +
+          "</div>" +
+          detailHtml +
+          '<div class="fm-st-pop-foot">' +
+            '<span class="fm-st-pop-preview" data-role="cad-preview">' + escapeHtml(formatCadenceRule(rule)) + "</span>" +
+            '<button type="button" class="fm-st-btn fm-st-btn--primary" style="height:26px;padding:0 11px;" data-role="pop-apply-cad">确定</button>' +
+          "</div>" +
+        "</div>"
+      );
+    }
+
     function renderRoutinesSection(isAbs) {
       const routines = routineDraft || [];
+      const newCadLbl = formatCadenceRule(newRtRule);
+
       const addRtPanel = addRoutineOpen
         ? '<div class="fm-st-inline-panel" data-role="add-rt-panel">' +
-            '<div class="fm-st-panel-head"><span class="fm-st-panel-badge">+ 新增周期待办</span><span class="fm-st-inline-note">保存后自动同步工作台「定期待办」与「未来计划」</span></div>' +
+            '<div class="fm-st-panel-head"><span class="fm-st-panel-badge">+ 新增周期待办</span><span class="fm-st-inline-note">支持自定义任务类型与灵活重复周期，保存后同步工作台</span></div>' +
             '<div class="fm-st-row">' +
-              '<label class="fm-st-field"><span>任务名称</span><input type="text" class="fm-st-input" style="width:220px;" placeholder="如：每周核对场外闲置现金" data-role="rt-new-title" /></label>' +
-              '<label class="fm-st-field"><span>触发节拍</span><select class="fm-st-select" data-role="rt-new-cadence">' +
-                CADENCE_OPTIONS.map((c) => '<option value="' + escapeHtml(c.cadence) + '" data-freq="' + c.freq + '">' + escapeHtml(c.cadence) + "</option>").join("") +
-              "</select></label>" +
-              '<label class="fm-st-field"><span>任务类型</span><select class="fm-st-select" data-role="rt-new-type">' +
-                '<option value="周期巡检">周期巡检</option><option value="核对补录">核对补录</option><option value="复盘保养">复盘保养</option><option value="资金分配">资金分配</option>' +
+              '<label class="fm-st-field"><span>任务名称</span><input type="text" class="fm-st-input" style="width:210px;" placeholder="如：每月核对场外闲置现金" data-role="rt-new-title" value="' + escapeHtml(newRtTitle) + '" /></label>' +
+              '<div class="fm-st-field"><span>任务类型</span><button type="button" class="fm-st-pill-btn" style="height:30px;border-radius:var(--radius-sm);padding:0 10px;" data-open-type="new" aria-expanded="' + Boolean(activePopover && activePopover.kind === "type" && activePopover.target === "new") + '"><span>' + escapeHtml(newRtType) + '</span><span class="fm-st-caret">▾</span></button></div>' +
+              '<div class="fm-st-field"><span>重复周期</span><button type="button" class="fm-st-cad-btn" style="height:30px;" data-open-cad="new" aria-expanded="' + Boolean(activePopover && activePopover.kind === "cadence" && activePopover.target === "new") + '"><span>' + escapeHtml(newCadLbl) + '</span><span class="fm-st-caret">▾</span></button></div>' +
+              '<label class="fm-st-field"><span>关联页面</span><select class="fm-st-select" data-role="rt-new-target">' +
+                ROUTINE_TARGET_OPTIONS.map((t) => '<option value="' + escapeHtml(t) + '"' + (t === newRtTarget ? " selected" : "") + ">" + escapeHtml(t) + "</option>").join("") +
               "</select></label>" +
             "</div>" +
             '<div class="fm-st-row" style="justify-content:space-between;">' +
@@ -617,14 +942,13 @@
 
       const rtRowsHtml = routines.length
         ? routines.map((r, idx) => {
-            const cadOpts = CADENCE_OPTIONS.map((c) =>
-              '<option value="' + escapeHtml(c.cadence) + '"' + (c.cadence === r.cadence ? " selected" : "") + ">" + escapeHtml(c.cadence) + "</option>"
-            ).join("");
+            const isTypeOpen = Boolean(activePopover && activePopover.kind === "type" && activePopover.target === idx);
+            const isCadOpen = Boolean(activePopover && activePopover.kind === "cadence" && activePopover.target === idx);
             return (
               '<tr class="' + (r.enabled ? "" : "is-paused") + '">' +
                 "<td><strong>" + escapeHtml(r.title) + "</strong></td>" +
-                '<td><span class="fm-st-pill">' + escapeHtml(r.archetype) + "</span></td>" +
-                '<td><select class="fm-st-select" style="height:26px;font-size:var(--fs-sm);" data-rt-cadence="' + idx + '">' + cadOpts + "</select></td>" +
+                '<td><button type="button" class="fm-st-pill-btn" data-open-type="' + idx + '" aria-expanded="' + isTypeOpen + '"><span>' + escapeHtml(r.archetype) + '</span><span class="fm-st-caret">▾</span></button></td>' +
+                '<td><button type="button" class="fm-st-cad-btn" data-open-cad="' + idx + '" aria-expanded="' + isCadOpen + '"><span>' + escapeHtml(r.cadence) + '</span><span class="fm-st-caret">▾</span></button></td>' +
                 '<td style="color:var(--text-secondary);">' + escapeHtml(r.target || "工作台") + "</td>" +
                 '<td class="fm-st-num">' +
                   '<button type="button" class="fm-st-switch" style="height:24px;padding:0 8px;font-size:var(--fs-xs);" data-rt-toggle="' + idx + '" aria-pressed="' + r.enabled + '">' + (r.enabled ? "启用中" : "已暂停") + "</button>" +
@@ -636,135 +960,124 @@
         : '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:18px;">暂无周期待办，点击右上角「+ 新增待办」添加</td></tr>';
 
       return (
-        '<div class="fm-st-sec-head">' +
-          "<h3>" + (isAbs ? "03 周期待办与提醒规则" : "周期待办") + "</h3>" +
-          '<span class="fm-st-sec-sub">统一驱动工作台「定期待办」与「未来计划」</span>' +
-        "</div>" +
-
-        '<div class="fm-st-group">' +
-          '<div class="fm-st-group-desc">' +
-            "<h4>节点与过期提醒</h4>" +
-            "<p>触发工作台预警</p>" +
-          "</div>" +
-          '<div class="fm-st-group-body">' +
-            '<div class="fm-st-kv-grid">' +
-              '<label class="fm-st-kv-cell" title="在每月月底倒数第 N 个交易日提醒变现停泊债以备次月买入"><span class="fm-st-kv-label">备资提醒（月底倒数）</span><div class="fm-st-input-box"><input type="number" min="1" max="5" step="1" data-a="preCloseRemindDays" value="' + alertDraft.preCloseRemindDays + '" /><span class="fm-st-affix">交易日</span></div></label>' +
-              '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">行情过期告警</span><div class="fm-st-input-box"><input type="number" min="1" max="168" step="1" data-a="staleAlertHours" value="' + alertDraft.staleAlertHours + '" /><span class="fm-st-affix">小时</span></div></label>' +
-            "</div>" +
-            '<div class="fm-st-kv-grid">' +
-              '<div class="fm-st-toggle-item">' +
-                '<div class="fm-st-toggle-info"><strong>季末结算窗提醒</strong><span>季末检查账本 B 超前高分流</span></div>' +
-                '<button type="button" class="fm-st-switch" data-atoggle="quarterWindowRemind" aria-pressed="' + alertDraft.quarterWindowRemind + '">' + (alertDraft.quarterWindowRemind ? "已开启" : "已关闭") + "</button>" +
-              "</div>" +
-              '<div class="fm-st-toggle-item">' +
-                '<div class="fm-st-toggle-info"><strong>年末结算窗提醒</strong><span>年末检查账本 A / B 锁定盈利</span></div>' +
-                '<button type="button" class="fm-st-switch" data-atoggle="yearWindowRemind" aria-pressed="' + alertDraft.yearWindowRemind + '">' + (alertDraft.yearWindowRemind ? "已开启" : "已关闭") + "</button>" +
-              "</div>" +
-            "</div>" +
-          "</div>" +
-        "</div>" +
-
         '<div class="fm-st-group fm-st-group--full">' +
           '<div class="fm-st-pool-head">' +
             '<div class="fm-st-pool-left">' +
               '<h4 class="fm-st-card-title">周期例行任务（' + routines.filter((r) => r.enabled).length + " / " + routines.length + " 启用）</h4>" +
-              '<span class="fm-st-inline-note">支持调整节拍、启停、删除与新增，保存后同步工作台</span>' +
+              '<span class="fm-st-inline-note">点击类型或节拍即可灵活配置 · 支持按周/月/季/年与交易日自定义</span>' +
             "</div>" +
-            '<button type="button" class="fm-st-btn fm-st-btn--primary" data-role="open-add-rt">+ 新增待办</button>' +
+            '<div class="fm-st-row" style="gap:10px;">' +
+              '<label class="fm-st-inline-param" title="每月月底倒数第 N 个交易日提醒变现停泊债以备次月买入">' +
+                "<span>备资提前</span>" +
+                '<div class="fm-st-input-box" style="width:94px;height:28px;"><input type="number" min="1" max="5" step="1" data-a="preCloseRemindDays" value="' + alertDraft.preCloseRemindDays + '" /><span class="fm-st-affix">交易日</span></div>' +
+              "</label>" +
+              '<button type="button" class="fm-st-btn fm-st-btn--primary" data-role="open-add-rt">+ 新增待办</button>' +
+            "</div>" +
           "</div>" +
           addRtPanel +
           '<div class="fm-st-table-wrap">' +
             '<table class="fm-st-table">' +
-              '<thead><tr><th>例行任务</th><th>类型</th><th>触发节拍</th><th>关联页面</th><th class="fm-st-num">操作</th></tr></thead>' +
+              '<thead><tr><th>例行任务</th><th>任务类型</th><th>重复周期</th><th>关联页面</th><th class="fm-st-num">操作</th></tr></thead>' +
               "<tbody>" + rtRowsHtml + "</tbody>" +
             "</table>" +
           "</div>" +
-        "</div>"
+        "</div>" +
+        buildRoutinePopoverHtml()
       );
     }
 
-    /* ========== 4. 数据与 AI（纯 API 配置，去服务商枚举，零耦合） ========== */
+    /* ========== 4. 数据与 AI（左右 50:50 双卡并排 + 联网热点开关 + 本地数据备份条） ========== */
     function renderIntegrationsSection(isAbs) {
       const id = intDraft || {};
       const mPingHtml = marketPing
         ? '<span class="fm-st-ping-res ' + (marketPing.ok ? "fm-st-ping-res--ok" : "fm-st-ping-res--warn") + '">' + escapeHtml(marketPing.text) + "</span>"
-        : '<span class="fm-st-inline-note">统一走自定义 HTTP 行情接口，Token 仅存本机环境</span>';
+        : '<span class="fm-st-inline-note">HTTP 行情协议 · Token 仅存本机</span>';
       const aPingHtml = aiPing
         ? '<span class="fm-st-ping-res ' + (aiPing.ok ? "fm-st-ping-res--ok" : "fm-st-ping-res--warn") + '">' + escapeHtml(aiPing.text) + "</span>"
-        : '<span class="fm-st-inline-note">通用 OpenAI 兼容协议，支持任意云端代理或本地模型</span>';
+        : '<span class="fm-st-inline-note">OpenAI 兼容协议 · 支持云端或本地模型</span>';
 
       return (
-        '<div class="fm-st-sec-head">' +
-          "<h3>" + (isAbs ? "04 数据与 AI 接口配置" : "数据与 AI") + "</h3>" +
-          '<span class="fm-st-sec-sub">纯 API 协议接入，不绑定特定服务商，密钥脱敏留痕</span>' +
-        "</div>" +
-
-        '<div class="fm-st-group">' +
-          '<div class="fm-st-group-desc">' +
-            "<h4>行情数据接口</h4>" +
-            "<p>驱动指数与净值更新</p>" +
-          "</div>" +
-          '<div class="fm-st-group-body">' +
-            '<div class="fm-st-kv-grid">' +
-              '<label class="fm-st-kv-cell fm-st-kv-cell--full"><span class="fm-st-kv-label">接口 Base URL</span><div class="fm-st-input-box fm-st-input-box--wide fm-st-input-box--mono"><input type="text" data-i="marketBaseUrl" placeholder="http://127.0.0.1:8080/api/market" value="' + escapeHtml(id.marketBaseUrl || "") + '" /></div></label>' +
-              '<label class="fm-st-kv-cell fm-st-kv-cell--full"><span class="fm-st-kv-label">API Token</span>' +
+        '<div class="fm-st-int-grid">' +
+          /* 左卡：行情数据接口 */
+          '<div class="fm-st-int-card fm-st-int-card--mkt">' +
+            '<div class="fm-st-phase-head"><h4>行情数据接口</h4><span>驱动指数与净值更新</span></div>' +
+            '<div class="fm-st-int-fields">' +
+              '<label class="fm-st-int-field"><span>接口 Base URL</span><div class="fm-st-input-box fm-st-input-box--wide fm-st-input-box--mono"><input type="text" data-i="marketBaseUrl" placeholder="http://127.0.0.1:8080/api/market" value="' + escapeHtml(id.marketBaseUrl || "") + '" /></div></label>' +
+              '<label class="fm-st-int-field"><span>API Token</span>' +
                 '<div class="fm-st-input-box fm-st-input-box--wide fm-st-input-box--mono">' +
-                  '<input type="' + (showMarketToken ? "text" : "password") + '" data-i="marketToken" placeholder="选填：行情接口鉴权 Token（本地服务可留空）" value="' + escapeHtml(id.marketToken || "") + '" autocomplete="off" />' +
+                  '<input type="' + (showMarketToken ? "text" : "password") + '" data-i="marketToken" placeholder="选填：本地行情服务可留空" value="' + escapeHtml(id.marketToken || "") + '" autocomplete="off" />' +
                   '<button type="button" class="fm-st-affix-btn" data-role="toggle-m-token">' + (showMarketToken ? "隐藏" : "显示") + "</button>" +
                 "</div>" +
               "</label>" +
-              '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">收盘自动拉取</span><div class="fm-st-input-box"><input type="text" data-i="autoSyncTime" value="' + escapeHtml(id.autoSyncTime || "15:35") + '" style="text-align:center;" /><span class="fm-st-affix">交易日</span></div></label>' +
+              '<div class="fm-st-int-pair">' +
+                '<label class="fm-st-int-field"><span>收盘自动拉取</span><div class="fm-st-input-box fm-st-input-box--wide"><input type="text" data-i="autoSyncTime" value="' + escapeHtml(id.autoSyncTime || "15:35") + '" style="text-align:center;" /><span class="fm-st-affix">交易日</span></div></label>' +
+                '<label class="fm-st-int-field" title="超过 N 小时未同步行情时在顶栏与工作台触发数据过期提醒"><span>行情过期告警</span><div class="fm-st-input-box fm-st-input-box--wide"><input type="number" min="1" max="168" step="1" data-a="staleAlertHours" value="' + (alertDraft ? alertDraft.staleAlertHours : 24) + '" /><span class="fm-st-affix">小时</span></div></label>' +
+              "</div>" +
               '<div class="fm-st-toggle-item">' +
-                '<div class="fm-st-toggle-info"><strong>自动拉取并重算趋势</strong><span>关闭后需手动同步</span></div>' +
+                '<div class="fm-st-toggle-info"><strong>自动拉取并重算趋势</strong><span>关闭后需手动触发同步</span></div>' +
                 '<button type="button" class="fm-st-switch" data-itoggle="autoSyncEnabled" aria-pressed="' + Boolean(id.autoSyncEnabled) + '">' + (id.autoSyncEnabled ? "已开启" : "已关闭") + "</button>" +
               "</div>" +
             "</div>" +
-            '<div class="fm-st-row" style="justify-content:space-between;">' +
+            '<div class="fm-st-int-foot">' +
               mPingHtml +
               '<button type="button" class="fm-st-btn" data-role="ping-market">测试行情连通</button>' +
             "</div>" +
           "</div>" +
-        "</div>" +
 
-        '<div class="fm-st-group">' +
-          '<div class="fm-st-group-desc">' +
-            "<h4>AI 模型接口</h4>" +
-            "<p>OpenAI 兼容协议</p>" +
-          "</div>" +
-          '<div class="fm-st-group-body">' +
-            '<div class="fm-st-kv-grid">' +
-              '<label class="fm-st-kv-cell fm-st-kv-cell--full"><span class="fm-st-kv-label">API Base URL</span><div class="fm-st-input-box fm-st-input-box--wide fm-st-input-box--mono"><input type="text" data-i="aiBaseUrl" placeholder="https://api.openai.com/v1 或自定义中转/本地地址" value="' + escapeHtml(id.aiBaseUrl || "") + '" /></div></label>' +
-              '<label class="fm-st-kv-cell"><span class="fm-st-kv-label">Model ID</span><div class="fm-st-input-box fm-st-input-box--mono" style="width:158px;"><input type="text" data-i="aiModel" placeholder="如 gemini-2.5-pro / deepseek-chat" value="' + escapeHtml(id.aiModel || "") + '" /></div></label>' +
-              '<div class="fm-st-toggle-item">' +
-                '<div class="fm-st-toggle-info"><strong>AI 只读安全护栏</strong><span>仅分析审计，禁自动下单</span></div>' +
-                '<button type="button" class="fm-st-switch fm-st-switch--lock" data-itoggle="aiReadOnlyGuard" aria-pressed="' + Boolean(id.aiReadOnlyGuard) + '">' + (id.aiReadOnlyGuard ? (LOCK_SVG + "只读已锁") : (UNLOCK_SVG + "已放宽")) + "</button>" +
-              "</div>" +
-              '<label class="fm-st-kv-cell fm-st-kv-cell--full"><span class="fm-st-kv-label">API Key</span>' +
+          /* 右卡：AI 审稿模型接口 */
+          '<div class="fm-st-int-card fm-st-int-card--ai">' +
+            '<div class="fm-st-phase-head"><h4>AI 审稿模型接口</h4><span class="fm-st-fnode-role fm-st-fnode-role--lock">' + LOCK_SVG + "只读审计</span></div>" +
+            '<div class="fm-st-int-fields">' +
+              '<label class="fm-st-int-field"><span>API Base URL</span><div class="fm-st-input-box fm-st-input-box--wide fm-st-input-box--mono"><input type="text" data-i="aiBaseUrl" placeholder="https://api.openai.com/v1 或中转/本地地址" value="' + escapeHtml(id.aiBaseUrl || "") + '" /></div></label>' +
+              '<label class="fm-st-int-field"><span>Model ID</span><div class="fm-st-input-box fm-st-input-box--wide fm-st-input-box--mono"><input type="text" data-i="aiModel" placeholder="如 gemini-2.5-pro / gpt-4.1 / deepseek-chat" value="' + escapeHtml(id.aiModel || "") + '" /></div></label>' +
+              '<label class="fm-st-int-field"><span>API Key</span>' +
                 '<div class="fm-st-input-box fm-st-input-box--wide fm-st-input-box--mono">' +
                   '<input type="' + (showAiKey ? "text" : "password") + '" data-i="aiApiKey" placeholder="输入模型 API Key（本地模型可留空）" value="' + escapeHtml(id.aiApiKey || "") + '" autocomplete="off" />' +
                   '<button type="button" class="fm-st-affix-btn" data-role="toggle-ai-key">' + (showAiKey ? "隐藏" : "显示") + "</button>" +
                 "</div>" +
               "</label>" +
+              '<div class="fm-st-toggle-item">' +
+                '<div class="fm-st-toggle-info"><strong>联网检索外部热点</strong><span>策略 B 选股与日复盘时核对外部主线</span></div>' +
+                '<button type="button" class="fm-st-switch" data-itoggle="aiWebSearch" aria-pressed="' + Boolean(id.aiWebSearch) + '">' + (id.aiWebSearch ? "已开启" : "已关闭") + "</button>" +
+              "</div>" +
             "</div>" +
-            '<div class="fm-st-row" style="justify-content:space-between;">' +
+            '<div class="fm-st-int-foot">' +
               aPingHtml +
               '<button type="button" class="fm-st-btn" data-role="ping-ai">测试 AI 连通</button>' +
             "</div>" +
+          "</div>" +
+        "</div>" +
+
+        /* 底部极轻本地数据备份条 */
+        '<div class="fm-st-backup-bar">' +
+          '<div class="fm-st-backup-info">' +
+            "<strong>本地数据备份</strong>" +
+            "<span>一键导出策略参数、周期待办、规则版本日志与历史日复盘归档（JSON 快照，不含明文密钥）</span>" +
+          "</div>" +
+          '<div class="fm-st-row" style="gap:8px;flex-shrink:0;">' +
+            '<input type="file" accept=".json,application/json" data-role="backup-file" style="display:none;" />' +
+            '<button type="button" class="fm-st-btn" data-role="import-backup">导入恢复</button>' +
+            '<button type="button" class="fm-st-btn fm-st-btn--primary" data-role="export-backup">导出备份 (JSON)</button>' +
           "</div>" +
         "</div>"
       );
     }
 
-    /* ========== 5. 版本日志（独立不可变审计页签，带领域轻筛） ========== */
+    /* ========== 5. 版本日志（独立不可变审计页签 · 领域轻筛 + 关键词搜索 + 定高内滚） ========== */
     function renderAuditSection(isAbs) {
       const revsAll = pStore ? pStore.getRuleRevisions() : [];
+      const rq = revQuery.trim().toLowerCase();
       const revs = revsAll.filter((r) => {
-        if (revDomainFilter === "all") return true;
-        const d = String(r.domain || "");
-        if (revDomainFilter === "funding") return d.includes("资金");
-        if (revDomainFilter === "strategy") return d.includes("策略");
-        if (revDomainFilter === "routines") return d.includes("待办") || d.includes("定期") || d.includes("提醒");
-        return d.includes("数据") || d.includes("AI");
+        if (revDomainFilter !== "all") {
+          const d = String(r.domain || "");
+          if (revDomainFilter === "funding" && !d.includes("资金")) return false;
+          if (revDomainFilter === "strategy" && !d.includes("策略")) return false;
+          if (revDomainFilter === "routines" && !(d.includes("待办") || d.includes("定期") || d.includes("提醒"))) return false;
+          if (revDomainFilter === "integrations" && !(d.includes("数据") || d.includes("AI"))) return false;
+        }
+        if (!rq) return true;
+        const hay = [r.version, r.domain, r.summary, r.reason, (r.changes || []).join(" ")].join(" ").toLowerCase();
+        return hay.includes(rq);
       });
 
       const revHtml = revs.length
@@ -784,17 +1097,15 @@
                 : "") +
             "</div>"
           ).join("")
-        : '<div class="fm-st-inline-note" style="padding:18px 0;text-align:center;">该分类下暂无规则变更记录。</div>';
+        : '<div class="fm-st-inline-note" style="padding:28px 0;text-align:center;">未找到匹配的规则变更记录。</div>';
 
       return (
-        '<div class="fm-st-sec-head">' +
-          "<h3>" + (isAbs ? "05 规则版本审计日志" : "版本日志") + "</h3>" +
-          '<span class="fm-st-sec-sub">不可变规则演变留痕 · 每次保存递增版本，密钥自动脱敏</span>' +
-        "</div>" +
-
-        '<div class="fm-st-group fm-st-group--full">' +
+        '<div class="fm-st-audit-card">' +
           '<div class="fm-st-pool-head">' +
-            '<h4 class="fm-st-card-title">全部规则变更记录（' + revs.length + " / " + revsAll.length + " 版）</h4>" +
+            '<div class="fm-st-pool-left">' +
+              '<h4 class="fm-st-card-title">规则变更记录（' + revs.length + " / " + revsAll.length + " 版）</h4>" +
+              '<input type="search" class="fm-st-input" style="height:28px;width:186px;font-size:var(--fs-sm);" placeholder="搜版本号 / 关键词…" data-role="rev-search" value="' + escapeHtml(revQuery) + '" />' +
+            "</div>" +
             '<div class="fm-st-seg" role="group" aria-label="日志分类筛选">' +
               '<button type="button" class="fm-st-seg-btn" data-rdom="all" aria-pressed="' + (revDomainFilter === "all") + '">全部</button>' +
               '<button type="button" class="fm-st-seg-btn" data-rdom="funding" aria-pressed="' + (revDomainFilter === "funding") + '">资金规则</button>' +
@@ -960,20 +1271,20 @@
             if (opts.onSaved) opts.onSaved({ section: "strategy", type: "params" });
           } else if (section === "routines" && pStore) {
             pStore.setSystemPrefs({
-              preCloseRemindDays: alertDraft.preCloseRemindDays,
-              quarterWindowRemind: alertDraft.quarterWindowRemind,
-              yearWindowRemind: alertDraft.yearWindowRemind,
-              staleAlertHours: alertDraft.staleAlertHours
-            }, { domain: "周期待办", reason: routineReason || "更新提醒节点偏好", recordRevision: true });
+              preCloseRemindDays: alertDraft.preCloseRemindDays
+            }, { domain: "周期待办", reason: routineReason || "更新周期待办与备资提前天数", recordRevision: false });
             if (pStore.setRoutineSchedules && routineDraft) {
               pStore.setRoutineSchedules(routineDraft, { domain: "周期待办", reason: routineReason || "更新工作台周期例行任务" });
             }
             routineReason = "";
             syncDraftsFromStores(true);
-            markBackContextDone("周期待办与提醒已保存并同步工作台");
-            showToast("周期待办与提醒已保存并同步工作台");
+            markBackContextDone("周期待办已保存并同步工作台");
+            showToast("周期待办已保存并同步工作台");
             if (opts.onSaved) opts.onSaved({ section: "routines" });
           } else if (section === "integrations" && pStore && pStore.setIntegrationPrefs) {
+            if (alertDraft) {
+              pStore.setSystemPrefs({ staleAlertHours: alertDraft.staleAlertHours }, { domain: "数据与 AI", reason: intReason || "更新行情过期告警阈值", recordRevision: false });
+            }
             pStore.setIntegrationPrefs(intDraft, { reason: intReason || "维护行情接口与 AI 模型配置" });
             intReason = "";
             syncDraftsFromStores(true);
@@ -1044,21 +1355,38 @@
       const toastHtml = toastText && !dirtyBarHtml
         ? '<div class="fm-st-toast" role="status">✓ ' + escapeHtml(toastText) + "</div>"
         : "";
-      const mainCls = "fm-st-main" + ((section === "funding" || section === "integrations") && !dirtyBarHtml && !pendingValveConfirm ? " fm-st-main--tight" : "");
+      const mainCls = "fm-st-main" +
+        (section === "funding" && !isEmpty ? " fm-st-main--flow" : "") +
+        (section === "audit" && !isEmpty ? " fm-st-main--audit" : "") +
+        ((section === "funding" || section === "integrations") && !dirtyBarHtml && !pendingValveConfirm ? " fm-st-main--tight" : "");
+
+      const headNoteHtml = !isEmpty
+        ? (section === "funding"
+            ? '<span class="fm-st-head-note">修改仅对后续注入与分流生效，绝不回溯历史流水</span>'
+            : section === "strategies"
+              ? '<span class="fm-st-head-note">' + (strategySubView === "pool" && strategyTab === "rotation" ? "固化每只标的单一统计口径，防止波段顶底漂移" : "所有策略参数与标的口径均在此唯一维护") + "</span>"
+              : section === "routines"
+                ? '<span class="fm-st-head-note">统一驱动工作台「定期待办」与「未来计划」</span>'
+                : section === "integrations"
+                  ? '<span class="fm-st-head-note">纯 API 协议接入，不绑定特定服务商，密钥脱敏留痕</span>'
+                  : '<span class="fm-st-head-note">不可变规则演变留痕 · 每次保存递增版本，密钥自动脱敏</span>')
+        : "";
 
       container.innerHTML =
         '<div class="fm-st' + (fixedHeight ? " fm-st--fixed" : "") + '" data-stale="' + (isStale ? "true" : "false") + '">' +
           '<div class="fm-st-card">' +
             contextBarHtml +
+            '<header class="fm-st-head">' +
+              '<div class="fm-st-tabs" role="tablist" aria-label="系统设置分区">' +
+                '<button type="button" class="fm-st-tab" role="tab" data-sec="funding" aria-selected="' + (section === "funding") + '">资金规则</button>' +
+                '<button type="button" class="fm-st-tab" role="tab" data-sec="strategies" aria-selected="' + (section === "strategies") + '">策略参数</button>' +
+                '<button type="button" class="fm-st-tab" role="tab" data-sec="routines" aria-selected="' + (section === "routines") + '">周期待办</button>' +
+                '<button type="button" class="fm-st-tab" role="tab" data-sec="integrations" aria-selected="' + (section === "integrations") + '">数据与 AI</button>' +
+                '<button type="button" class="fm-st-tab" role="tab" data-sec="audit" aria-selected="' + (section === "audit") + '">版本日志</button>' +
+              "</div>" +
+              headNoteHtml +
+            "</header>" +
             '<div class="fm-st-shell">' +
-              '<nav class="fm-st-nav" aria-label="系统设置分区">' +
-                '<div class="fm-st-nav-title"><span>系统设置</span><span class="fm-st-ver-pill">' + escapeHtml(curVer) + "</span></div>" +
-                '<button type="button" class="fm-st-nav-btn" data-sec="funding" aria-current="' + (section === "funding" ? "page" : "false") + '"><span>资金规则</span></button>' +
-                '<button type="button" class="fm-st-nav-btn" data-sec="strategies" aria-current="' + (section === "strategies" ? "page" : "false") + '"><span>策略参数</span></button>' +
-                '<button type="button" class="fm-st-nav-btn" data-sec="routines" aria-current="' + (section === "routines" ? "page" : "false") + '"><span>周期待办</span></button>' +
-                '<button type="button" class="fm-st-nav-btn" data-sec="integrations" aria-current="' + (section === "integrations" ? "page" : "false") + '"><span>数据与 AI</span></button>' +
-                '<button type="button" class="fm-st-nav-btn" data-sec="audit" aria-current="' + (section === "audit" ? "page" : "false") + '"><span>版本日志</span></button>' +
-              "</nav>" +
               '<div class="fm-st-main-wrap">' +
                 '<div class="' + mainCls + '">' + bodyHtml + "</div>" +
                 '<div data-role="dirty-slot">' + dirtyBarHtml + "</div>" +
@@ -1083,6 +1411,7 @@
         btn.addEventListener("click", () => {
           section = normalizeSection(btn.getAttribute("data-sec"));
           pendingValveConfirm = null;
+          activePopover = null;
           render(false);
         });
       });
@@ -1223,7 +1552,116 @@
       });
 
       const openAddBtn = container.querySelector('[data-role="open-add-etf"]');
-      if (openAddBtn) openAddBtn.addEventListener("click", () => { addEtfOpen = !addEtfOpen; replaceEtfId = null; addEtfError = ""; render(true); });
+      if (openAddBtn) openAddBtn.addEventListener("click", () => { addEtfOpen = !addEtfOpen; trackMgrOpen = false; replaceEtfId = null; addEtfError = ""; render(true); });
+
+      /* 2b. 赛道分组内联管理（新增 / 改名 / 删除空赛道，实时同步趋势划分） */
+      const toggleTrackMgrBtn = container.querySelector('[data-role="toggle-track-mgr"]');
+      if (toggleTrackMgrBtn) {
+        toggleTrackMgrBtn.addEventListener("click", () => {
+          trackMgrOpen = !trackMgrOpen;
+          if (trackMgrOpen) { addEtfOpen = false; replaceEtfId = null; }
+          editingTrackId = null;
+          trackMgrError = "";
+          render(true);
+        });
+      }
+
+      const submitAddTrack = () => {
+        if (!tStore || !tStore.addTrack) return;
+        const inp = container.querySelector('[data-role="new-track-name"]');
+        const res = tStore.addTrack(inp ? inp.value : "");
+        if (!res.ok) { trackMgrError = res.error; render(true); return; }
+        if (pStore) {
+          pStore.recordRuleRevision({
+            domain: "策略 A · 赛道分组",
+            summary: "新增赛道「" + res.item.nameEx + "」",
+            reason: "策略 A 赛道池维护",
+            changes: ["新增赛道：" + res.item.nameEx]
+          });
+        }
+        trackMgrError = "";
+        markBackContextDone("已新增赛道并同步至趋势划分");
+        showToast("已新增赛道「" + res.item.nameEx + "」并同步趋势划分");
+        if (opts.onSaved) opts.onSaved({ section: "strategy", type: "track-add", item: res.item });
+        render(true);
+      };
+
+      const addTrackBtn = container.querySelector('[data-role="submit-add-track"]');
+      if (addTrackBtn) addTrackBtn.addEventListener("click", submitAddTrack);
+      const newTrackInp = container.querySelector('[data-role="new-track-name"]');
+      if (newTrackInp) {
+        newTrackInp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); submitAddTrack(); }
+        });
+      }
+
+      container.querySelectorAll("[data-edit-track]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          editingTrackId = btn.getAttribute("data-edit-track");
+          trackMgrError = "";
+          render(true);
+          const ref = container.querySelector('[data-role="edit-track-inp"]');
+          if (ref) { ref.focus(); ref.select(); }
+        });
+      });
+
+      const cancelTrackBtn = container.querySelector("[data-cancel-track]");
+      if (cancelTrackBtn) cancelTrackBtn.addEventListener("click", () => { editingTrackId = null; trackMgrError = ""; render(true); });
+
+      const saveTrackRename = (id) => {
+        if (!tStore || !tStore.renameTrack) return;
+        const inp = container.querySelector('[data-role="edit-track-inp"]');
+        const res = tStore.renameTrack(id, inp ? inp.value : "");
+        if (!res.ok) { trackMgrError = res.error; render(true); return; }
+        editingTrackId = null;
+        trackMgrError = "";
+        if (!res.unchanged) {
+          if (pStore) {
+            pStore.recordRuleRevision({
+              domain: "策略 A · 赛道分组",
+              summary: "赛道改名「" + res.oldName + "」→「" + res.item.nameEx + "」",
+              reason: "策略 A 赛道名称维护",
+              changes: [res.oldName + " → " + res.item.nameEx]
+            });
+          }
+          markBackContextDone("赛道名称已更新并同步至趋势划分");
+          showToast("已将「" + res.oldName + "」改名为「" + res.item.nameEx + "」");
+          if (opts.onSaved) opts.onSaved({ section: "strategy", type: "track-rename", item: res.item });
+        }
+        render(true);
+      };
+
+      const saveTrackBtn = container.querySelector("[data-save-track]");
+      if (saveTrackBtn) saveTrackBtn.addEventListener("click", () => saveTrackRename(saveTrackBtn.getAttribute("data-save-track")));
+      const editTrackInp = container.querySelector('[data-role="edit-track-inp"]');
+      if (editTrackInp) {
+        editTrackInp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); saveTrackRename(editTrackInp.getAttribute("data-id")); }
+          if (e.key === "Escape") { editingTrackId = null; trackMgrError = ""; render(true); }
+        });
+      }
+
+      container.querySelectorAll("[data-del-track]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!tStore || !tStore.deleteTrack) return;
+          const id = btn.getAttribute("data-del-track");
+          const res = tStore.deleteTrack(id);
+          if (!res.ok) { trackMgrError = res.error; render(true); return; }
+          if (poolTrackFilter === id) poolTrackFilter = "all";
+          if (pStore) {
+            pStore.recordRuleRevision({
+              domain: "策略 A · 赛道分组",
+              summary: "删除空赛道「" + res.removed.nameEx + "」",
+              reason: "清理空赛道分组",
+              changes: ["删除空赛道：" + res.removed.nameEx]
+            });
+          }
+          trackMgrError = "";
+          showToast("已删除空赛道「" + res.removed.nameEx + "」");
+          if (opts.onSaved) opts.onSaved({ section: "strategy", type: "track-delete", id });
+          render(true);
+        });
+      });
       const cancelAddBtn = container.querySelector('[data-role="cancel-add-etf"]');
       if (cancelAddBtn) cancelAddBtn.addEventListener("click", () => { addEtfOpen = false; addEtfError = ""; render(true); });
       const submitAddBtn = container.querySelector('[data-role="submit-add-etf"]');
@@ -1310,22 +1748,181 @@
         });
       });
 
-      container.querySelectorAll("[data-rt-cadence]").forEach((sel) => {
-        sel.addEventListener("change", () => {
-          const idx = Number(sel.getAttribute("data-rt-cadence"));
-          if (routineDraft && routineDraft[idx]) {
-            const opt = CADENCE_OPTIONS.find((c) => c.cadence === sel.value) || { cadence: sel.value, freq: "month" };
-            routineDraft[idx].cadence = opt.cadence;
-            routineDraft[idx].freq = opt.freq;
-            syncDirtyBarInPlace();
+      /* 3. 周期待办：自绘任务类型浮层 + 滴答清单式灵活重复选择器 */
+      const newTitleInp = container.querySelector('[data-role="rt-new-title"]');
+      if (newTitleInp) newTitleInp.addEventListener("input", () => { newRtTitle = newTitleInp.value; });
+      const newTargetSel = container.querySelector('[data-role="rt-new-target"]');
+      if (newTargetSel) newTargetSel.addEventListener("change", () => { newRtTarget = newTargetSel.value; });
+
+      container.querySelectorAll("[data-open-type]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const raw = btn.getAttribute("data-open-type");
+          const target = raw === "new" ? "new" : Number(raw);
+          if (activePopover && activePopover.kind === "type" && activePopover.target === target) {
+            activePopover = null;
+          } else {
+            const r = btn.getBoundingClientRect();
+            activePopover = { kind: "type", target, rect: { left: r.left, top: r.top, bottom: r.bottom, width: r.width } };
           }
+          render(true);
         });
       });
+
+      container.querySelectorAll("[data-open-cad]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const raw = btn.getAttribute("data-open-cad");
+          const target = raw === "new" ? "new" : Number(raw);
+          if (activePopover && activePopover.kind === "cadence" && activePopover.target === target) {
+            activePopover = null;
+          } else {
+            const r = btn.getBoundingClientRect();
+            const srcRule = target === "new"
+              ? parseCadenceRule({ rule: newRtRule })
+              : parseCadenceRule(routineDraft && routineDraft[target]);
+            activePopover = { kind: "cadence", target, rect: { left: r.left, top: r.top, bottom: r.bottom, width: r.width }, draftRule: srcRule };
+          }
+          render(true);
+        });
+      });
+
+      const popEl = container.querySelector('[data-role="rt-popover"]');
+      if (popEl) {
+        popEl.addEventListener("click", (e) => e.stopPropagation());
+        const closeBtn = popEl.querySelector("[data-pop-close]");
+        if (closeBtn) closeBtn.addEventListener("click", () => { activePopover = null; render(true); });
+
+        /* 任务类型选择与自定义 */
+        const applyTypeVal = (val) => {
+          const clean = String(val || "").trim();
+          if (!clean || !activePopover) return;
+          if (activePopover.target === "new") newRtType = clean;
+          else if (routineDraft && routineDraft[activePopover.target]) routineDraft[activePopover.target].archetype = clean;
+          activePopover = null;
+          render(true);
+        };
+        popEl.querySelectorAll("[data-pop-pick-type]").forEach((chip) => {
+          chip.addEventListener("click", () => applyTypeVal(chip.getAttribute("data-pop-pick-type")));
+        });
+        const customTypeInp = popEl.querySelector('[data-role="pop-custom-type"]');
+        const applyTypeBtn = popEl.querySelector('[data-role="pop-apply-type"]');
+        if (applyTypeBtn) applyTypeBtn.addEventListener("click", () => applyTypeVal(customTypeInp ? customTypeInp.value : ""));
+        if (customTypeInp) {
+          customTypeInp.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { e.preventDefault(); applyTypeVal(customTypeInp.value); }
+          });
+        }
+
+        /* 滴答式重复周期交互 */
+        const syncCadPreview = () => {
+          const pv = popEl.querySelector('[data-role="cad-preview"]');
+          if (pv && activePopover && activePopover.draftRule) pv.textContent = formatCadenceRule(activePopover.draftRule);
+        };
+        popEl.querySelectorAll("[data-cad-unit]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!activePopover || !activePopover.draftRule) return;
+            activePopover.draftRule.unit = btn.getAttribute("data-cad-unit");
+            render(true);
+          });
+        });
+        const ivInp = popEl.querySelector("[data-cad-interval]");
+        if (ivInp) {
+          ivInp.addEventListener("input", () => {
+            if (!activePopover || !activePopover.draftRule) return;
+            activePopover.draftRule.interval = Math.max(1, Math.min(12, Math.round(Number(ivInp.value) || 1)));
+            syncCadPreview();
+          });
+        }
+        popEl.querySelectorAll("[data-cad-wk]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!activePopover || !activePopover.draftRule) return;
+            const d = Number(btn.getAttribute("data-cad-wk"));
+            const arr = activePopover.draftRule.weekdays ? activePopover.draftRule.weekdays.slice() : [];
+            const i = arr.indexOf(d);
+            if (i >= 0) { if (arr.length > 1) arr.splice(i, 1); } else arr.push(d);
+            activePopover.draftRule.weekdays = arr.sort((a, b) => a - b);
+            render(true);
+          });
+        });
+        popEl.querySelectorAll("[data-cad-wk-preset]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!activePopover || !activePopover.draftRule) return;
+            const p = btn.getAttribute("data-cad-wk-preset");
+            activePopover.draftRule.weekdays = p === "workday" ? [1, 2, 3, 4, 5] : p === "mon" ? [1] : p === "sun" ? [7] : [5];
+            render(true);
+          });
+        });
+        popEl.querySelectorAll("[data-cad-mmode]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!activePopover || !activePopover.draftRule) return;
+            activePopover.draftRule.monthMode = btn.getAttribute("data-cad-mmode");
+            render(true);
+          });
+        });
+        const mdayInp = popEl.querySelector("[data-cad-mday]");
+        if (mdayInp) {
+          mdayInp.addEventListener("input", () => {
+            if (!activePopover || !activePopover.draftRule) return;
+            activePopover.draftRule.monthDay = Math.max(1, Math.min(31, Math.round(Number(mdayInp.value) || 1)));
+            syncCadPreview();
+          });
+        }
+        popEl.querySelectorAll("[data-cad-qmode]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!activePopover || !activePopover.draftRule) return;
+            activePopover.draftRule.quarterMode = btn.getAttribute("data-cad-qmode");
+            render(true);
+          });
+        });
+        popEl.querySelectorAll("[data-cad-ymode]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!activePopover || !activePopover.draftRule) return;
+            activePopover.draftRule.yearMode = btn.getAttribute("data-cad-ymode");
+            render(true);
+          });
+        });
+        const ymInp = popEl.querySelector("[data-cad-ymonth]");
+        if (ymInp) {
+          ymInp.addEventListener("input", () => {
+            if (!activePopover || !activePopover.draftRule) return;
+            activePopover.draftRule.yearMonth = Math.max(1, Math.min(12, Math.round(Number(ymInp.value) || 12)));
+            syncCadPreview();
+          });
+        }
+        const ydInp = popEl.querySelector("[data-cad-yday]");
+        if (ydInp) {
+          ydInp.addEventListener("input", () => {
+            if (!activePopover || !activePopover.draftRule) return;
+            activePopover.draftRule.yearDay = Math.max(1, Math.min(31, Math.round(Number(ydInp.value) || 25)));
+            syncCadPreview();
+          });
+        }
+        const applyCadBtn = popEl.querySelector('[data-role="pop-apply-cad"]');
+        if (applyCadBtn) {
+          applyCadBtn.addEventListener("click", () => {
+            if (!activePopover || !activePopover.draftRule) return;
+            const ruleCopy = parseCadenceRule({ rule: activePopover.draftRule });
+            const lbl = formatCadenceRule(ruleCopy);
+            if (activePopover.target === "new") {
+              newRtRule = ruleCopy;
+            } else if (routineDraft && routineDraft[activePopover.target]) {
+              routineDraft[activePopover.target].rule = ruleCopy;
+              routineDraft[activePopover.target].cadence = lbl;
+              routineDraft[activePopover.target].freq = ruleCopy.unit;
+            }
+            activePopover = null;
+            render(true);
+          });
+        }
+      }
+
       container.querySelectorAll("[data-rt-toggle]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const idx = Number(btn.getAttribute("data-rt-toggle"));
           if (routineDraft && routineDraft[idx]) {
             routineDraft[idx].enabled = !routineDraft[idx].enabled;
+            activePopover = null;
             render(true);
           }
         });
@@ -1335,35 +1932,39 @@
           const idx = Number(btn.getAttribute("data-rt-del"));
           if (routineDraft) {
             routineDraft.splice(idx, 1);
+            activePopover = null;
             render(true);
           }
         });
       });
 
       const openAddRt = container.querySelector('[data-role="open-add-rt"]');
-      if (openAddRt) openAddRt.addEventListener("click", () => { addRoutineOpen = !addRoutineOpen; addRoutineError = ""; render(true); });
+      if (openAddRt) openAddRt.addEventListener("click", () => { addRoutineOpen = !addRoutineOpen; activePopover = null; addRoutineError = ""; render(true); });
       const cancelAddRt = container.querySelector('[data-role="cancel-add-rt"]');
-      if (cancelAddRt) cancelAddRt.addEventListener("click", () => { addRoutineOpen = false; addRoutineError = ""; render(true); });
+      if (cancelAddRt) cancelAddRt.addEventListener("click", () => { addRoutineOpen = false; activePopover = null; addRoutineError = ""; render(true); });
       const submitAddRt = container.querySelector('[data-role="submit-add-rt"]');
       if (submitAddRt) {
         submitAddRt.addEventListener("click", () => {
-          const title = ((container.querySelector('[data-role="rt-new-title"]') || {}).value || "").trim();
-          const cadSel = container.querySelector('[data-role="rt-new-cadence"]');
-          const cadence = cadSel ? cadSel.value : "每月 1 日";
-          const opt = CADENCE_OPTIONS.find((c) => c.cadence === cadence) || { freq: "month" };
-          const archetype = (container.querySelector('[data-role="rt-new-type"]') || {}).value || "周期巡检";
+          const title = String(newRtTitle || "").trim();
           if (!title) { addRoutineError = "请输入待办名称"; render(true); return; }
           if (!routineDraft) routineDraft = [];
+          const ruleCopy = parseCadenceRule({ rule: newRtRule });
           routineDraft.push({
             id: "custom-" + Date.now(),
             title,
-            cadence,
-            freq: opt.freq,
-            archetype,
-            target: "工作台",
+            cadence: formatCadenceRule(ruleCopy),
+            freq: ruleCopy.unit,
+            rule: ruleCopy,
+            archetype: String(newRtType || "趋势巡检").trim() || "趋势巡检",
+            target: newRtTarget || "工作台",
             enabled: true
           });
+          newRtTitle = "";
+          newRtType = "趋势巡检";
+          newRtRule = parseCadenceRule({ cadence: "每月第 1 交易日" });
+          newRtTarget = "工作台";
           addRoutineOpen = false;
+          activePopover = null;
           addRoutineError = "";
           render(true);
         });
@@ -1423,7 +2024,77 @@
         });
       }
 
-      /* 5. 版本日志分类筛选 */
+      /* 4b. 本地数据备份（导出脱敏 JSON 快照 / 导入校验恢复） */
+      const exportBtn = container.querySelector('[data-role="export-backup"]');
+      if (exportBtn) {
+        exportBtn.addEventListener("click", () => {
+          let reviews = [];
+          try { reviews = JSON.parse(window.localStorage.getItem("ppb_daily_reviews_v1") || "[]"); } catch (e) {}
+          const payload = {
+            exportedAt: new Date().toISOString(),
+            fundingPolicy: pStore ? pStore.getFundingPolicy() : null,
+            systemPrefs: pStore ? pStore.getSystemPrefs() : null,
+            routineSchedules: pStore && pStore.getRoutineSchedules ? pStore.getRoutineSchedules() : [],
+            ruleRevisions: pStore ? pStore.getRuleRevisions() : [],
+            tracks: tStore && tStore.getTracks ? tStore.getTracks() : [],
+            dailyReviews: reviews
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "investment-system-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 500);
+          showToast("已导出本地配置与复盘备份（JSON，已剔除明文密钥）");
+          render(true);
+        });
+      }
+      const importBtn = container.querySelector('[data-role="import-backup"]');
+      const backupFile = container.querySelector('[data-role="backup-file"]');
+      if (importBtn && backupFile) {
+        importBtn.addEventListener("click", () => backupFile.click());
+        backupFile.addEventListener("change", () => {
+          const f = backupFile.files && backupFile.files[0];
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const obj = JSON.parse(String(reader.result || "{}"));
+              if (!obj || typeof obj !== "object" || (!obj.fundingPolicy && !obj.systemPrefs && !obj.routineSchedules)) {
+                showToast("备份文件格式无效，未执行导入");
+              } else {
+                if (obj.fundingPolicy && pStore) pStore.setFundingPolicy(obj.fundingPolicy, { reason: "从本地备份 JSON 导入恢复" });
+                if (obj.systemPrefs && pStore) pStore.setSystemPrefs(obj.systemPrefs, { domain: "系统备份", reason: "从本地备份导入系统参数", recordRevision: false });
+                if (Array.isArray(obj.routineSchedules) && pStore && pStore.setRoutineSchedules) {
+                  pStore.setRoutineSchedules(obj.routineSchedules, { domain: "周期待办", reason: "从本地备份导入周期待办" });
+                }
+                syncDraftsFromStores(true);
+                showToast("已从「" + f.name + "」恢复配置并同步全站");
+                if (opts.onSaved) opts.onSaved({ section: "integrations", type: "import-backup" });
+              }
+            } catch (err) {
+              showToast("JSON 解析失败，请确认备份文件完整");
+            }
+            render(true);
+          };
+          reader.readAsText(f, "utf-8");
+        });
+      }
+
+      /* 5. 版本日志分类筛选与关键词搜索 */
+      const revSearchInp = container.querySelector('[data-role="rev-search"]');
+      if (revSearchInp) {
+        revSearchInp.addEventListener("input", () => {
+          revQuery = revSearchInp.value;
+          const pos = revSearchInp.selectionStart;
+          render(true);
+          const ref = container.querySelector('[data-role="rev-search"]');
+          if (ref) { ref.focus(); if (pos !== null) ref.setSelectionRange(pos, pos); }
+        });
+      }
       container.querySelectorAll("[data-rdom]").forEach((btn) => {
         btn.addEventListener("click", () => {
           revDomainFilter = btn.getAttribute("data-rdom") || "all";
@@ -1434,6 +2105,15 @@
       bindDirtyBarEvents();
     }
 
+    function onDocClickClosePop() {
+      if (activePopover) { activePopover = null; render(true); }
+    }
+    function onDocKeyClosePop(e) {
+      if (e.key === "Escape" && activePopover) { activePopover = null; render(true); }
+    }
+    document.addEventListener("click", onDocClickClosePop);
+    document.addEventListener("keydown", onDocKeyClosePop);
+
     render(false);
 
     return {
@@ -1441,6 +2121,7 @@
         section = normalizeSection(nextSec);
         if (nextSec === "strategy-a") { strategyTab = "rotation"; strategySubView = "params"; }
         pendingValveConfirm = null;
+        activePopover = null;
         syncDraftsFromStores(true);
         render(false);
       },
@@ -1462,6 +2143,8 @@
       },
       destroy() {
         if (toastTimer) clearTimeout(toastTimer);
+        document.removeEventListener("click", onDocClickClosePop);
+        document.removeEventListener("keydown", onDocKeyClosePop);
         container.innerHTML = "";
       }
     };

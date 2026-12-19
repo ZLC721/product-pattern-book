@@ -62,12 +62,12 @@
   };
 
   const DEFAULT_ROUTINE_SCHEDULES = [
-    { id: "rt-rot-monthly", title: "策略 A · 本月配置决策与买入回填", cadence: "每月 1 日", freq: "month", archetype: "周期执行", target: "月度决策", enabled: true },
-    { id: "rt-funds-inject", title: "资金台账 · 外部结余注入与三账本切分", cadence: "每月结余", freq: "month", archetype: "资金分配", target: "资金台账", enabled: true },
-    { id: "rt-funds-div", title: "资金台账 · 统一核对并录入到账股息分红", cadence: "每月 1 日", freq: "month", archetype: "核对补录", target: "股息分红", enabled: true },
-    { id: "rt-rot-trend", title: "策略 A · 巡检 25 只 ETF 趋势阶段变化", cadence: "每周五", freq: "week", archetype: "周期巡检", target: "趋势划分", enabled: true },
-    { id: "rt-q-hwm", title: "季末账本高水位分流复核", cadence: "每季末", freq: "quarter", archetype: "资金分流", target: "资金台账", enabled: true },
-    { id: "rt-y-goal", title: "年度系统参数与长期目标复核", cadence: "每年末", freq: "year", archetype: "复盘保养", target: "系统设置", enabled: true }
+    { id: "rt-rot-monthly", title: "策略 A · 本月配置决策与买入回填", cadence: "每月第 1 交易日", freq: "month", archetype: "交易决策", target: "月度决策", enabled: true },
+    { id: "rt-funds-inject", title: "资金台账 · 外部结余注入与三策略切分", cadence: "每月末交易日", freq: "month", archetype: "资金注入", target: "资金台账", enabled: true },
+    { id: "rt-funds-div", title: "资金台账 · 统一核对并录入到账股息分红", cadence: "每月 1 日", freq: "month", archetype: "分红登记", target: "股息分红", enabled: true },
+    { id: "rt-rot-trend", title: "策略 A · 巡检标的池趋势阶段变化", cadence: "每周五", freq: "week", archetype: "趋势巡检", target: "趋势划分", enabled: true },
+    { id: "rt-q-hwm", title: "策略 B · 季末超前高分流复核", cadence: "每季末交易日", freq: "quarter", archetype: "利润分流", target: "资金台账", enabled: true },
+    { id: "rt-y-hwm", title: "策略 A · 年末超前高分流与系统参数复核", cadence: "每年末交易日", freq: "year", archetype: "系统复盘", target: "资金台账", enabled: true }
   ];
 
   const DEFAULT_INTEGRATION_PREFS = {
@@ -80,6 +80,7 @@
     aiBaseUrl: "https://api.openai.com/v1",
     aiModel: "gpt-4.1",
     aiApiKey: "",
+    aiWebSearch: true,
     aiReadOnlyGuard: true
   };
 
@@ -97,10 +98,10 @@
           id: "REV-400",
           version: "v4.0",
           date: "2026-01-05",
-          domain: "三账本资金规则",
-          summary: "确立 60/25/15 外部注入切分、B 占进攻盘 30% 上限与双单向阀铁律",
-          reason: "2026 年度投资框架定稿，启用三账本物理隔离与净值高水位分流机制",
-          changes: ["外部注入切分 60% / 25% / 15%", "账本 B 占进攻盘上限 30%", "双单向阀启用（只进不出 / 禁补亏）"]
+          domain: "三策略资金规则",
+          summary: "确立 60/25/15 外部注入切分、策略 B 占进攻盘 30% 上限与双单向阀铁律",
+          reason: "2026 年度投资框架定稿，启用三策略物理隔离与净值高水位分流机制",
+          changes: ["外部注入切分 60% / 25% / 15%", "策略 B 占进攻盘上限 30%", "双单向阀启用（只进不出 / 禁补亏）"]
         },
         {
           id: "REV-320",
@@ -641,7 +642,8 @@
       next.aiBaseUrl = String(next.aiBaseUrl || "").trim();
       next.aiModel = String(next.aiModel || "").trim();
       next.aiApiKey = String(next.aiApiKey || "").trim();
-      next.aiReadOnlyGuard = Boolean(next.aiReadOnlyGuard);
+      next.aiWebSearch = Boolean(next.aiWebSearch);
+      next.aiReadOnlyGuard = true;
       state.integrationPrefs = next;
       if (meta && meta.recordRevision !== false) {
         const changes = [];
@@ -653,7 +655,7 @@
         if (prev.aiBaseUrl !== next.aiBaseUrl) changes.push("更新 AI 接口 Base URL");
         if (prev.aiModel !== next.aiModel) changes.push("AI Model 切换为 " + (next.aiModel || "默认"));
         if (prev.aiApiKey !== next.aiApiKey) changes.push(next.aiApiKey ? "更新 AI API Key（已脱敏）" : "清空 AI API Key");
-        if (Boolean(prev.aiReadOnlyGuard) !== Boolean(next.aiReadOnlyGuard)) changes.push("AI 只读安全护栏：" + (next.aiReadOnlyGuard ? "锁定" : "放宽"));
+        if (Boolean(prev.aiWebSearch) !== Boolean(next.aiWebSearch)) changes.push("联网检索外部热点：" + (next.aiWebSearch ? "开启" : "关闭"));
         if (changes.length) {
           recordRuleRevision({
             domain: "数据与 AI",
