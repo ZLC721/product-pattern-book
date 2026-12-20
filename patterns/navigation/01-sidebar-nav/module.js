@@ -46,10 +46,9 @@
           labelAbs: "业务线 B（独立）",
           tagEx: "B",
           tagAbs: "B",
-          defaultChild: "brk-scan",
+          defaultChild: "brk-desk",
           children: [
-            { key: "brk-scan", labelEx: "突破扫描", labelAbs: "信号队列（03）", tagEx: "规划", tagAbs: "规划", pattern: "03 集合列表" },
-            { key: "brk-check", labelEx: "开仓核对", labelAbs: "执行裁决（05）", tagEx: "规划", tagAbs: "规划", pattern: "05 决策工作" }
+            { key: "brk-desk", labelEx: "突破作业台", labelAbs: "突破作业台（05）", tagEx: "", tagAbs: "05 突破", pattern: "05 决策工作" }
           ]
         },
         {

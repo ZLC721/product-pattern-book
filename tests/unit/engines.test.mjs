@@ -39,6 +39,7 @@ function loadBrowserModules(relPaths) {
 const MODS = loadBrowserModules([
   "patterns/list/portfolio-store.js",
   "patterns/decision/decision-engine.js",
+  "patterns/breakout/breakout-engine.js",
   "patterns/dividend/dividend-engine.js",
   "patterns/detail/real-etf-data.js",
   "patterns/detail/trend-engine.js"
@@ -410,4 +411,58 @@ test("dividendEngine: [P0-4 & P1] 总盘 >= 20万严格上限截断 + 日终更�
   assert.equal(synced.completedDelistsToday.length, 0);
   const cdRow = synced.rows.find((r) => r.code === "600301.SH");
   assert.match(cdRow.statusLabel, /冷却 17d/);
+});
+
+test("breakoutEngine: 策略 B 三栖宏观门控、多只独立 1R 调仓算资金、开仓/加仓/止损平仓及可逆撤销", () => {
+  const brk = MODS.breakoutEngine.createStore();
+  const s0 = brk.compute();
+  assert.equal(s0.macro.id, "freezing");
+  assert.equal(s0.signals.length, 4, "冰点阶段平台/中继/反转三子策略均应开火");
+
+  // 切换至通道：仅平台+中继开火（2 只）；切换至退潮：全军静默（0 只）
+  assert.equal(brk.setMacroStage("channel").signals.length, 2);
+  assert.equal(brk.setMacroStage("ebbing").signals.length, 0);
+  brk.setMacroStage("freezing");
+
+  // 自由调配单笔风险 1R 自动重算股数与预计占用资金（可同时采纳多只）
+  const r1 = brk.setSignalRisk("603101.SH", 2000);
+  assert.equal(r1.ok, true);
+  const sigA = r1.data.signals.find((x) => x.code === "603101.SH");
+  assert.equal(sigA.sizing.shares, 1400);
+  assert.equal(sigA.sizing.estCapital, Number((1400 * 18.60).toFixed(2)));
+
+  const adoptA = brk.adoptSignal("603101.SH");
+  const adoptB = brk.adoptSignal("002804.SZ");
+  assert.equal(adoptA.ok, true);
+  assert.equal(adoptB.ok, true);
+  assert.equal(adoptB.data.adoptedCount, 2);
+  assert.ok(adoptB.data.tickets.some((t) => t.id === adoptA.ticketId && t.kind === "open_buy"));
+
+  // 在持仓管理确认开仓成交 → 扣减资金并新增在途持仓；撤销成交精确还原
+  const cashBefore = brk.compute().cashPool;
+  const holdBefore = brk.compute().holdings.length;
+  const execOpen = brk.executeTicket(adoptA.ticketId, { fillPrice: 18.50, shares: 1400 });
+  assert.equal(execOpen.ok, true);
+  assert.equal(execOpen.data.holdings.length, holdBefore + 1);
+  assert.ok(execOpen.data.cashPool < cashBefore);
+
+  // 已确认成交的开仓票不允许直接从开仓审图撤销，必须先撤销成交
+  assert.equal(brk.undoSignalDecision("603101.SH").ok, false);
+  assert.equal(brk.undoTicket(adoptA.ticketId).ok, true);
+  assert.equal(brk.compute().cashPool, cashBefore);
+  assert.equal(brk.compute().holdings.length, holdBefore);
+  assert.equal(brk.undoSignalDecision("603101.SH").ok, true);
+
+  // 验证止损平仓票与释放加仓票可逆闭环
+  const stopExec = brk.executeTicket("TK-101", { fillPrice: 16.18 });
+  assert.equal(stopExec.ok, true);
+  assert.ok(!stopExec.data.holdings.some((h) => h.id === "B-603205"));
+  assert.equal(brk.undoTicket("TK-101").ok, true);
+  assert.ok(brk.compute().holdings.some((h) => h.id === "B-603205" && h.shares === 2000));
+
+  const addExec = brk.executeTicket("TK-102", { fillPrice: 25.40, shares: 1100 });
+  assert.equal(addExec.ok, true);
+  assert.equal(addExec.data.holdings.find((h) => h.id === "B-300811").shares, 2500);
+  assert.equal(brk.undoTicket("TK-102").ok, true);
+  assert.equal(brk.compute().holdings.find((h) => h.id === "B-300811").shares, 1400);
 });

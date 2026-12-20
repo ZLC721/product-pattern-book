@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="./patterns/decision/01-budget-bar/module.css" />
   <link rel="stylesheet" href="./patterns/decision/02-stop-strip/module.css" />
   <link rel="stylesheet" href="./patterns/decision/03-allocation-sheet/module.css" />
+  <link rel="stylesheet" href="./patterns/breakout/01-breakout-desk/module.css" />
   <link rel="stylesheet" href="./patterns/dividend/01-funnel-view/module.css" />
   <link rel="stylesheet" href="./patterns/form/01-settings-hub/module.css" />
   <link rel="stylesheet" href="./patterns/workbench/06-ai-copilot/module.css" />
@@ -1405,7 +1406,12 @@
                 <div id="dc-slot-stop"></div>
               </section>
 
-              <!-- 页面 03-D：策略 C · 永续红利（股息漏斗与 L3 买点监控 · 严格等高 628px） -->
+              <!-- 页面 03-D：策略 B · 趋势突破（开仓审图与持仓管理 · 严格等高 628px） -->
+              <section id="page-brk-desk" class="pf-view" aria-label="策略 B · 趋势突破" hidden>
+                <div id="brk-slot-desk" style="height:100%;"></div>
+              </section>
+
+              <!-- 页面 03-E：策略 C · 永续红利（股息漏斗与 L3 买点监控 · 严格等高 628px） -->
               <section id="page-div-funnel" class="pf-view" aria-label="策略 C · 股息漏斗" hidden>
                 <div id="dv-slot-funnel" style="height:100%;"></div>
               </section>
@@ -1608,6 +1614,8 @@
   <script src="./patterns/decision/01-budget-bar/module.js"></script>
   <script src="./patterns/decision/02-stop-strip/module.js"></script>
   <script src="./patterns/decision/03-allocation-sheet/module.js"></script>
+  <script src="./patterns/breakout/breakout-engine.js"></script>
+  <script src="./patterns/breakout/01-breakout-desk/module.js"></script>
   <script src="./patterns/dividend/dividend-engine.js"></script>
   <script src="./patterns/dividend/01-funnel-view/module.js"></script>
   <script src="./patterns/form/01-settings-hub/module.js"></script>
@@ -1628,6 +1636,7 @@
       const pageLedger = document.getElementById("page-ledger");
       const pageDetail = document.getElementById("page-detail");
       const pageDecision = document.getElementById("page-decision");
+      const pageBrkDesk = document.getElementById("page-brk-desk");
       const pageDivFunnel = document.getElementById("page-div-funnel");
       const pageForm = document.getElementById("page-form");
       const pageSpoke = document.getElementById("page-spoke");
@@ -1671,6 +1680,8 @@
       let dtBackContext = null;
       let dcStore = null, dcBudget = null, dcStop = null, dcSheet = null;
       let dcBackContext = null;
+      let brkStore = null, brkView = null;
+      let brkBackContext = null;
       let dvStore = null, dvView = null;
       let dvBackContext = null;
       let fmSettings = null;
@@ -1912,6 +1923,9 @@
         } else if (currentRoute === "decision") {
           headerTitle.textContent = isAbs ? "05 决策工作（批量配额执行单）" : "策略 A · 月度决策";
           ai.setActivePage({ key: "rot-decision", label: headerTitle.textContent, route: "/strategy-a/decision" });
+        } else if (currentRoute === "brk-desk") {
+          headerTitle.textContent = isAbs ? "业务线 B · 突破作业台" : "策略 B · 趋势突破";
+          ai.setActivePage({ key: "brk-desk", label: headerTitle.textContent, route: "/strategy-b/desk" });
         } else if (currentRoute === "div-funnel") {
           headerTitle.textContent = isAbs ? "业务线 C · 股息漏斗" : "策略 C · 永续红利";
           ai.setActivePage({ key: "div-funnel", label: headerTitle.textContent, route: "/strategy-c/funnel" });
@@ -1931,6 +1945,7 @@
         pageLedger.hidden = true;
         pageDetail.hidden = true;
         pageDecision.hidden = true;
+        pageBrkDesk.hidden = true;
         pageDivFunnel.hidden = true;
         pageForm.hidden = true;
         pageSpoke.hidden = true;
@@ -2163,6 +2178,31 @@
         if (!opts || !opts.silentLog) {
           const d = dcStore.compute();
           ai.logEvent("已切至「" + title + "」· 本期入场 " + d.signalCount + " 只（实付 ¥" + d.totalPaid.toLocaleString("zh-CN") + "），可直接回填实盘成交价。");
+        }
+      }
+
+      function showBreakoutDesk(opts) {
+        spokeContext = null;
+        currentRoute = "brk-desk";
+        lastPrimaryRoute = "brk-desk";
+        hideAllPages();
+        pageBrkDesk.hidden = false;
+        setNavActive("brk-desk");
+
+        brkBackContext = (opts && opts.backContext) ? opts.backContext : null;
+
+        const title = currentView === "abstract" ? "业务线 B · 突破作业台" : "策略 B · 趋势突破";
+        headerTitle.textContent = title;
+        ai.setActivePage({ key: "brk-desk", label: title, route: "/strategy-b/desk" });
+
+        if (brkView) {
+          brkView.setMode(sceneToDtMode());
+          if (brkView.setBackContext) brkView.setBackContext(brkBackContext);
+          brkView.setTab((opts && opts.tab) ? opts.tab : "open");
+          brkView.refresh();
+        }
+        if (!opts || !opts.silentLog) {
+          ai.logEvent("已切至「" + title + "」——左侧审图拍板（独立 1R 自动算股数资金），右侧持仓管理统一处理开仓、加仓与平仓票据。");
         }
       }
 
@@ -3934,6 +3974,22 @@
         }
       });
 
+      /* ========== 挂载策略 B · 趋势突破（开仓审图 & 持仓管理） ========== */
+      brkStore = window.PPBModules.breakoutEngine.createStore();
+      brkView = window.PPBModules.breakoutDeskView.mount(document.getElementById("brk-slot-desk"), {
+        store: brkStore,
+        viewMode: currentView,
+        mode: sceneToDtMode(),
+        onBack() {
+          brkBackContext = null;
+          brkView.setBackContext(null);
+          showWorkbench(true);
+        },
+        onMutate(msg) {
+          ai.logEvent(msg);
+        }
+      });
+
       /* ========== 挂载策略 C · 永续红利（股息漏斗与 L3 买点监控，共享 portfolioStore） ========== */
       dvStore = window.PPBModules.dividendEngine.createStore(pfStore);
       dvView = window.PPBModules.dividendFunnelView.mount(document.getElementById("dv-slot-funnel"), {
@@ -4127,6 +4183,10 @@
         }
         if (target === "rot-decision") {
           showDecision({ backContext: null });
+          return;
+        }
+        if (target === "brk-desk") {
+          showBreakoutDesk({ backContext: null });
           return;
         }
         if (target === "div-funnel") {
@@ -4365,6 +4425,7 @@
         syncListAll();
         if (pfHoldings) pfHoldings.setMode(sceneToDtMode());
         if (pfLedger) pfLedger.setMode(sceneToDtMode());
+        if (brkView) brkView.setMode(sceneToDtMode());
         if (dvView) dvView.setMode(sceneToDtMode());
         if (fmSettings) fmSettings.setMode(sceneToDtMode());
         syncDetailAll();
@@ -4408,6 +4469,7 @@
           if (dcBudget) dcBudget.setViewMode(currentView);
           if (dcStop) dcStop.setViewMode(currentView);
           if (dcSheet) dcSheet.setViewMode(currentView);
+          if (brkView) brkView.setViewMode(currentView);
           if (dvView) dvView.setViewMode(currentView);
           if (fmSettings) fmSettings.setViewMode(currentView);
           ai.setViewMode(currentView);
