@@ -75,6 +75,7 @@
   ];
 
   function createStore(portfolioStore) {
+    let currentDate = "2026-12-01";
     let rf10yPct = 1.95; // 演示基准：10Y 国债收益率（%）
     let monthlyBuysUsed = 0;
     let todayDecision = null; // null | { kind: "bought" | "voided", order, ... }
@@ -118,11 +119,34 @@
       };
     }
 
+    function reconcileWithLedger() {
+      if (!portfolioStore || !portfolioStore.getTrades) return;
+      const trades = portfolioStore.getTrades("dividend");
+      if (todayDecision && todayDecision.kind === "bought" && todayDecision.tradeId) {
+        const tr = trades.find((t) => t.id === todayDecision.tradeId);
+        if (tr && tr.reversed) {
+          monthlyBuysUsed = Math.max(0, monthlyBuysUsed - 1);
+          if (todayDecision.prevCooldown) cooldownMap[todayDecision.code] = todayDecision.prevCooldown;
+          else delete cooldownMap[todayDecision.code];
+          todayDecision = null;
+        }
+      }
+      if (completedDelistsToday.length) {
+        completedDelistsToday = completedDelistsToday.filter((rec) => {
+          const tr = trades.find((t) => t.id === rec.tradeId);
+          return !(tr && tr.reversed);
+        });
+      }
+    }
+
     function compute() {
+      reconcileWithLedger();
       const p = getParams();
       const lots = portfolioStore ? portfolioStore.getHoldingsByLot("dividend", { showParking: false }) : [];
-      const sum = portfolioStore ? portfolioStore.getSummary("dividend") : { liquidCash: 18200, strategyMv: 0, totalAssets: 18200 };
-      const cashPool = Math.round(sum.liquidCash || 0);
+      const sum = portfolioStore ? portfolioStore.getSummary("dividend") : { liquidCash: 18200, parkingMv: 0, idlePoolTotal: 18200, strategyMv: 0, totalAssets: 18200 };
+      const liquidCash = Math.round(sum.liquidCash || 0);
+      const parkingCash = Math.round(sum.parkingMv || 0);
+      const cashPool = Math.round(sum.idlePoolTotal !== undefined ? sum.idlePoolTotal : (liquidCash + parkingCash));
 
       const heldCostTotal = lots.reduce((s, l) => s + l.costVal, 0);
       const totalCap = Math.max(1, heldCostTotal + cashPool);
@@ -179,8 +203,15 @@
         const inCooldown = Boolean(cd && cd.daysLeft > 0 && (yieldPct - cd.lastYieldPct) < 0.4);
         const trackCountFull = !held && (trackCountMap[c.track] || 0) >= p.l3MaxPerTrack;
         const totalCountFull = !held && lots.length >= p.l3MaxStocks;
-        const trackCapReached = totalCap >= 200000 && trackPct >= p.l3TrackCapPct - 0.1;
-        const stockCapReached = totalCap >= 200000 && stockPct >= p.l3StockCapPct - 0.1;
+        const remainTrackAmt = totalCap >= 200000
+          ? Math.max(0, totalCap * (p.l3TrackCapPct / 100) - trackCost)
+          : Infinity;
+        const remainStockAmt = totalCap >= 200000
+          ? Math.max(0, totalCap * (p.l3StockCapPct / 100) - (held ? held.costVal : 0))
+          : Infinity;
+        const capRoomAmt = Math.min(remainTrackAmt, remainStockAmt);
+        const trackCapReached = totalCap >= 200000 && remainTrackAmt < p.l3MinCashYuan;
+        const stockCapReached = totalCap >= 200000 && remainStockAmt < p.l3MinCashYuan;
 
         let status = "watch";
         let statusLabel = "观望";
@@ -227,6 +258,7 @@
           heldCost: held ? held.costVal : 0,
           trackPct: Number(trackPct.toFixed(1)),
           stockPct: Number(stockPct.toFixed(1)),
+          capRoomAmt: Number.isFinite(capRoomAmt) ? Math.round(capRoomAmt) : null,
           status,
           statusLabel,
           blockReason,
@@ -254,15 +286,25 @@
         const manualPick = manualPickCode ? greenRows.find((r) => r.code === manualPickCode) : null;
         const pick = manualPick || rulePick;
         const isManualOverride = Boolean(manualPick && manualPick.code !== rulePick.code);
-        const budgetForPick = Math.max(0, Math.min(cashPool, stdBudget || cashPool) * 0.998);
+        const rawBudget = Math.min(cashPool, stdBudget || cashPool);
+        const effBudget = pick.capRoomAmt !== null && pick.capRoomAmt !== undefined
+          ? Math.min(rawBudget, pick.capRoomAmt)
+          : rawBudget;
+        const wasCapTruncated = pick.capRoomAmt !== null && pick.capRoomAmt !== undefined && pick.capRoomAmt < rawBudget;
+        const budgetForPick = Math.max(0, effBudget * 0.998);
         const rawShares = Math.floor(budgetForPick / pick.price / 100) * 100;
         const shares = Math.max(100, rawShares);
         const estAmt = Number((shares * pick.price).toFixed(2));
         const estFee = Number(Math.max(1, estAmt * 0.00025).toFixed(2));
+        const estOutlay = Number((estAmt + estFee).toFixed(2));
+        const cashShortfall = Math.max(0, Number((estOutlay - liquidCash).toFixed(2)));
+        const needRedeemBond = Boolean(cashShortfall > 0 && parkingCash > 0);
         const addAnnualDiv = Number((shares * pick.dps).toFixed(2));
-        const capNote = totalCap >= 200000
-          ? ("单标上限 " + p.l3StockCapPct + "% / 赛道上限 " + p.l3TrackCapPct + "%")
-          : (cashPool < 20000 ? "待投池 < ¥2万全额作一笔" : "单笔取 max(¥2万, 池/3) 且 ≤ 总盘 10%");
+        const capNote = wasCapTruncated
+          ? ("按单标 " + p.l3StockCapPct + "% / 赛道 " + p.l3TrackCapPct + "% 上限截断至 ¥" + Math.round(effBudget).toLocaleString("zh-CN"))
+          : totalCap >= 200000
+            ? ("单标上限 " + p.l3StockCapPct + "% / 赛道上限 " + p.l3TrackCapPct + "%")
+            : (cashPool < 20000 ? "待投池 < ¥2万全额作一笔" : "单笔取 max(¥2万, 池/3) 且 ≤ 总盘 10%");
         topOrder = {
           code: pick.code,
           name: pick.name,
@@ -277,10 +319,14 @@
           qtrProfitYoY: pick.qtrProfitYoY,
           qtrWarn: pick.qtrWarn,
           shares,
-          stdBudget: stdBudget || cashPool,
+          stdBudget: Math.round(effBudget),
+          wasCapTruncated,
           capNote,
           estAmt,
           estFee,
+          estOutlay,
+          cashShortfall,
+          needRedeemBond,
           addAnnualDiv,
           isManualOverride,
           rulePickCode: rulePick.code,
@@ -312,9 +358,12 @@
       });
 
       return {
+        currentDate,
         rf10yPct,
         params: p,
         cashPool,
+        liquidCash,
+        parkingCash,
         heldCostTotal: Number(heldCostTotal.toFixed(2)),
         totalCap: Number(totalCap.toFixed(2)),
         expectedAnnualDiv,
@@ -355,11 +404,12 @@
       const o = opts || {};
       const fillPrice = Number(o.fillPrice) > 0 ? Number(o.fillPrice) : snap.topOrder.limitPrice;
       const shares = Number(o.shares) >= 100 ? Math.floor(Number(o.shares) / 100) * 100 : snap.topOrder.shares;
-      const fee = o.fee !== undefined ? Math.max(0, Number(o.fee) || 0) : snap.topOrder.estFee;
+      const grossAmt = Number((fillPrice * shares).toFixed(2));
+      const fee = o.fee !== undefined ? Math.max(0, Number(o.fee) || 0) : Number(Math.max(1, grossAmt * 0.00025).toFixed(2));
       const prevCooldown = cooldownMap[snap.topOrder.code] ? Object.assign({}, cooldownMap[snap.topOrder.code]) : null;
       const res = portfolioStore
         ? portfolioStore.recordDividendBuy({
-            date: "2026-12-01",
+            date: currentDate,
             code: snap.topOrder.code,
             name: snap.topOrder.name,
             track: snap.topOrder.track,
@@ -367,16 +417,16 @@
             shares,
             fee,
             dps: snap.topOrder.dps,
-            note: "策略 C · L3 绿灯限价买入（" + snap.topOrder.rankReason + "）"
+            note: "策略 C · 绿灯限价买入（" + snap.topOrder.rankReason + "）"
           })
-        : { ok: true, tradeId: "TR-MOCK-" + Date.now(), outlay: Number((shares * fillPrice + fee).toFixed(2)), lotId: "C-" + snap.topOrder.code, prevLotSnapshot: { existed: false } };
+        : { ok: true, tradeId: "TR-MOCK-" + Date.now(), outlay: Number((grossAmt + fee).toFixed(2)), lotId: "C-" + snap.topOrder.code, prevLotSnapshot: { existed: false } };
       if (!res.ok) return res;
       monthlyBuysUsed += 1;
       cooldownMap[snap.topOrder.code] = { daysLeft: snap.params.l3CooldownDays, lastYieldPct: snap.topOrder.yieldPct };
       const addAnnualDiv = Number((shares * snap.topOrder.dps).toFixed(2));
       todayDecision = {
         kind: "bought",
-        order: Object.assign({}, snap.topOrder, { limitPrice: fillPrice, shares, addAnnualDiv }),
+        order: Object.assign({}, snap.topOrder, { limitPrice: fillPrice, shares, estAmt: grossAmt, estFee: fee, addAnnualDiv }),
         tradeId: res.tradeId,
         lotId: res.lotId,
         code: snap.topOrder.code,
@@ -487,7 +537,7 @@
     function executeL4Delist(code, fillPrice) {
       if (!portfolioStore) return { ok: false, reason: "未绑定账本存储" };
       const res = portfolioStore.recordDividendDelist({
-        date: "2026-12-01",
+        date: currentDate,
         code,
         price: Number(fillPrice) > 0 ? Number(fillPrice) : undefined,
         note: "策略 C · 年度除名清仓（回流红利待投池）"
@@ -520,6 +570,20 @@
       return { ok: true, data: compute() };
     }
 
+    function applyDailySync(nextDate) {
+      if (nextDate) currentDate = String(nextDate);
+      todayDecision = null;
+      completedDelistsToday = [];
+      Object.keys(cooldownMap).forEach((code) => {
+        const entry = cooldownMap[code];
+        if (!entry) return;
+        entry.daysLeft = Math.max(0, (Number(entry.daysLeft) || 0) - 1);
+        if (entry.daysLeft <= 0) delete cooldownMap[code];
+      });
+      lastExecLog = { type: "sync", text: "策略 C 已推进至 " + currentDate + "（冷却 −1 日，已完成除名清仓与昨日挂单已清场）" };
+      return compute();
+    }
+
     return {
       TRACKS,
       compute,
@@ -533,7 +597,8 @@
       markManualDelist,
       undoManualDelist,
       executeL4Delist,
-      undoL4Delist
+      undoL4Delist,
+      applyDailySync
     };
   }
 

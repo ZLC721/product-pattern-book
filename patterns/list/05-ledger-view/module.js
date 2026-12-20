@@ -37,6 +37,8 @@
     let entryOpen = false; // 用于「停泊债调配」「提现/划转」或「录入分红」
     let entryMode = "transfer"; // transfer | bond | dividend
     let xferDraft = { type: "withdraw", fromId: "rotation", toId: "dividend", amount: 2000, note: "" };
+    let bondDraft = { strategyId: "rotation", dir: "redeem", name: "", amount: 3000, fee: "0.20" };
+    let divDraft = { strategyId: "rotation", presetKey: "", name: "", code: "", shares: 0, dps: 0, tax: 0, netAmt: 0, taxHint: "" };
     let entryError = "";
     let confirmReverseId = null;
     let backContext = opts.backContext || null;
@@ -48,6 +50,62 @@
     const fmtSigned = (v) => (PS ? PS.fmtSignedMoney(v) : String(v));
     const fmtFee = (v) => (PS ? PS.fmtFee(v) : String(v));
     const fmtPrice = (v) => (PS ? PS.fmtPrice(v) : String(v));
+    const fmtTradePrice = (v, sid, type) => {
+      if (v === null || v === undefined || Number.isNaN(v)) return "—";
+      if (sid === "dividend" && type !== "bond_park" && type !== "bond_redeem") return Number(v).toFixed(2);
+      return fmtPrice(v);
+    };
+
+    function syncBondDraftForBook(sid, keepDir) {
+      const ov = store && store.getFundingOverview ? store.getFundingOverview() : null;
+      const b = ov && ov.books && ov.books[sid] ? ov.books[sid] : { liquidCash: 0, parkingMv: 0 };
+      bondDraft.strategyId = sid || "rotation";
+      if (!keepDir) {
+        bondDraft.dir = b.parkingMv > 0 ? "redeem" : "park";
+      }
+      bondDraft.amount = bondDraft.dir === "redeem"
+        ? (b.parkingMv > 0 ? Math.min(Math.round(b.parkingMv), 3000) : 0)
+        : (b.liquidCash > 0 ? Math.min(Math.round(b.liquidCash), 5000) : 0);
+    }
+
+    function syncDivDraftForStrategy(sid, targetCode) {
+      const s = sid || "rotation";
+      const syms = store && store.getHoldingsBySymbol ? store.getHoldingsBySymbol(s, { showParking: false }) : [];
+      const pick = targetCode
+        ? syms.find((x) => x.code === targetCode)
+        : syms[0];
+      if (pick) {
+        const dps = s === "dividend" ? Number(pick.dps || 0.30) : 0.05;
+        const gross = Number((pick.shares * dps).toFixed(2));
+        const tax = (s === "dividend" && !pick.taxFree) ? Number((gross * 0.10).toFixed(2)) : 0;
+        const netAmt = Math.max(0, Number((gross - tax).toFixed(2)));
+        divDraft = {
+          strategyId: s,
+          presetKey: pick.code,
+          name: pick.name,
+          code: pick.code,
+          shares: pick.shares,
+          dps: s === "dividend" ? Number(dps.toFixed(2)) : Number(dps.toFixed(3)),
+          tax,
+          netAmt,
+          taxHint: s === "dividend"
+            ? (pick.taxFree ? "持股满 1 年免税 (0%)" : ("持股 " + (pick.heldDays || 0) + " 天 · 未满 1 年预估 10% 红利税"))
+            : "ETF 基金分红免红利税"
+        };
+      } else {
+        divDraft = {
+          strategyId: s,
+          presetKey: "__custom__",
+          name: "",
+          code: "",
+          shares: 0,
+          dps: 0,
+          tax: 0,
+          netAmt: 0,
+          taxHint: "手动录入标的与分红金额"
+        };
+      }
+    }
 
     const unsub = store && store.subscribe ? store.subscribe(() => render(true)) : null;
 
@@ -124,19 +182,25 @@
     }
 
     function renderReverseCell(id, reversed, reversalOf, batchId) {
-      if (reversalOf) return '<span class="pf-lg-pill pf-lg-pill--contra">已撤销</span>';
-      if (reversed) return '<span class="pf-lg-muted">已冲正</span>';
+      if (reversalOf) return '<span class="pf-lg-act-cell"><span class="pf-lg-pill pf-lg-pill--contra">已撤销</span></span>';
+      if (reversed) return '<span class="pf-lg-act-cell"><span class="pf-lg-muted">已冲正</span></span>';
       if (confirmReverseId === id) {
         return (
-          '<button type="button" class="pf-lg-btn pf-lg-btn--sm pf-lg-btn--danger" data-do-rev="' + escapeHtml(id) + '">' +
-            (batchId ? "确认整批撤销" : "确认冲正") +
-          "</button> " +
-          '<button type="button" class="pf-lg-rev-btn" data-cancel-rev="1">取消</button>'
+          '<span class="pf-lg-act-cell">' +
+            '<button type="button" class="pf-lg-btn pf-lg-btn--sm pf-lg-btn--danger" data-do-rev="' + escapeHtml(id) + '">' +
+              (batchId ? "确认撤销" : "确认冲正") +
+            "</button>" +
+            '<button type="button" class="pf-lg-rev-btn" data-cancel-rev="1">取消</button>' +
+          "</span>"
         );
       }
-      return '<button type="button" class="pf-lg-rev-btn" data-ask-rev="' + escapeHtml(id) + '" title="' +
-        (batchId ? "整批撤销本次注入/分流，三账本现金与高水位同步回退" : "不可变台账：生成反向红冲记录") +
-      '">' + (batchId ? "撤销" : "冲正") + "</button>";
+      return (
+        '<span class="pf-lg-act-cell">' +
+          '<button type="button" class="pf-lg-rev-btn" data-ask-rev="' + escapeHtml(id) + '" title="' +
+            (batchId ? "整批撤销本次注入/分流，三账本现金与高水位同步回退" : "不可变台账：生成反向红冲记录") +
+          '">' + (batchId ? "撤销" : "冲正") + "</button>" +
+        "</span>"
+      );
     }
 
     /* 主角区：外部结余直出注入条 + 三账本资金与可分流金额卡片 */
@@ -299,14 +363,14 @@
             '<div class="pf-lg-book pf-lg-book--c' + (scope === "dividend" ? " is-active" : "") + '" data-book-pick="dividend" title="点击按账本 C 筛选下方流水">' +
               '<div class="pf-lg-book-hd">' +
                 '<span class="pf-lg-book-name">账本 C · 永续红利</span>' +
-                '<span class="pf-lg-lock-tag">' + (p.lockCNoOutflow ? (LOCK_SVG + "只进不出") : "未锁") + "</span>" +
+                '<span class="pf-lg-book-role">持仓 ¥' + fmtMoney(bC.strategyMv) + ' · <span class="pf-lg-lock-tag">' + (p.lockCNoOutflow ? (LOCK_SVG + "只进不出") : "未锁") + "</span></span>" +
               "</div>" +
               '<div class="pf-lg-book-main">' +
                 '<span class="pf-lg-book-eq">¥' + fmtMoney(bC.totalAssets) + "</span>" +
                 '<span class="pf-lg-book-pool">可用池 <strong>¥' + fmtMoney(bC.idlePool) + "</strong></span>" +
               "</div>" +
               '<div class="pf-lg-book-sub">' +
-                "<span>占总权益 " + (ov.grandTotal > 0 ? ((bC.totalAssets / ov.grandTotal) * 100).toFixed(1) : "0.0") + "%</span>" +
+                "<span>活期 ¥" + fmtMoney(bC.liquidCash) + " · 停泊债 ¥" + fmtMoney(bC.parkingMv) + "</span>" +
                 '<span class="pf-lg-book-inflow">本期分入 ¥' + fmtMoney(bC.periodInflow) + "</span>" +
               "</div>" +
               cBoxHtml +
@@ -320,28 +384,35 @@
       if (!entryOpen || mode === "empty" || activeTab === "trades") return "";
       const p = ov ? ov.policy : store.getFundingPolicy();
       const defSid = scope === "all" ? "rotation" : scope;
-      const stratOpts =
-        '<option value="rotation"' + (defSid === "rotation" ? " selected" : "") + ">策略 A · 周期轮动</option>" +
-        '<option value="breakout"' + (defSid === "breakout" ? " selected" : "") + ">策略 B · 趋势突破</option>" +
-        '<option value="dividend"' + (defSid === "dividend" ? " selected" : "") + ">策略 C · 永续红利</option>";
 
       if (activeTab === "dividends") {
+        const dSid = divDraft.strategyId || defSid;
+        const dStratOpts =
+          '<option value="rotation"' + (dSid === "rotation" ? " selected" : "") + ">策略 A · 周期轮动</option>" +
+          '<option value="breakout"' + (dSid === "breakout" ? " selected" : "") + ">策略 B · 趋势突破</option>" +
+          '<option value="dividend"' + (dSid === "dividend" ? " selected" : "") + ">策略 C · 永续红利</option>";
+        const heldSyms = store.getHoldingsBySymbol ? store.getHoldingsBySymbol(dSid, { showParking: false }) : [];
+        const presetOpts = heldSyms
+          .map((h) => '<option value="' + escapeHtml(h.code) + '"' + (divDraft.presetKey === h.code ? " selected" : "") + ">" + escapeHtml(h.name + " (" + h.code.replace(/\.(SH|SZ)$/i, "") + ")") + "</option>")
+          .join("") +
+          '<option value="__custom__"' + (divDraft.presetKey === "__custom__" ? " selected" : "") + ">手动填写其他标的</option>";
         return (
           '<div class="pf-lg-entry-bar">' +
             '<div class="pf-lg-entry-head">' +
-              '<div style="display:flex;align-items:center;gap:8px;">' +
+              '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
                 '<span class="pf-lg-pop-badge">统一录入股息分红</span>' +
-                '<span class="pf-lg-entry-hint">全站唯一分红录入入口 · 按归属策略自动计入对应现金池并同步 05 决策页</span>' +
+                '<span class="pf-lg-entry-hint">' + escapeHtml(divDraft.taxHint || "按归属策略自动计入对应现金池并实时同步") + "</span>" +
               "</div>" +
             "</div>" +
             '<div class="pf-lg-form-row">' +
-              '<label class="pf-lg-field"><span>归属策略</span><select data-f="strategyId">' + stratOpts + "</select></label>" +
-              '<label class="pf-lg-field"><span>标的名称</span><input type="text" data-f="name" value="央企红利" style="width:86px;" placeholder="名称" /></label>' +
-              '<label class="pf-lg-field"><span>标的代码</span><input type="text" data-f="code" value="561580.SH" style="width:86px;" placeholder="代码" /></label>' +
-              '<label class="pf-lg-field"><span>分红持股数</span><input type="number" step="100" min="0" data-f="shares" value="6000" style="width:78px;text-align:right;" /></label>' +
-              '<label class="pf-lg-field"><span>每股派息 (¥)</span><input type="number" step="0.001" min="0" data-f="dps" value="0.050" style="width:76px;text-align:right;" /></label>' +
-              '<label class="pf-lg-field"><span>红利税 (¥)</span><input type="number" step="1" min="0" data-f="tax" value="0" style="width:66px;text-align:right;" /></label>' +
-              '<label class="pf-lg-field"><span>实到金额 (¥)</span><input type="number" step="1" min="0" data-f="netAmt" value="300" style="width:84px;text-align:right;font-weight:600;" /></label>' +
+              '<label class="pf-lg-field"><span>归属策略</span><select data-f="strategyId">' + dStratOpts + "</select></label>" +
+              '<label class="pf-lg-field"><span>在途持仓速选</span><select data-f="divPreset">' + presetOpts + "</select></label>" +
+              '<label class="pf-lg-field"><span>标的名称</span><input type="text" data-f="name" value="' + escapeHtml(divDraft.name) + '" style="width:84px;" placeholder="名称" /></label>' +
+              '<label class="pf-lg-field"><span>标的代码</span><input type="text" data-f="code" value="' + escapeHtml(divDraft.code) + '" style="width:82px;" placeholder="代码" /></label>' +
+              '<label class="pf-lg-field"><span>分红持股数</span><input type="number" step="100" min="0" data-f="shares" value="' + escapeHtml(divDraft.shares) + '" style="width:74px;text-align:right;" /></label>' +
+              '<label class="pf-lg-field"><span>每股派息 (¥)</span><input type="number" step="0.001" min="0" data-f="dps" value="' + escapeHtml(divDraft.dps) + '" style="width:70px;text-align:right;" /></label>' +
+              '<label class="pf-lg-field"><span>红利税 (¥)</span><input type="number" step="0.01" min="0" data-f="tax" value="' + escapeHtml(divDraft.tax) + '" style="width:64px;text-align:right;" /></label>' +
+              '<label class="pf-lg-field"><span>实到金额 (¥)</span><input type="number" step="0.01" min="0" data-f="netAmt" value="' + escapeHtml(divDraft.netAmt) + '" style="width:80px;text-align:right;font-weight:600;" /></label>' +
               '<div class="pf-lg-form-acts">' +
                 '<button type="button" class="pf-lg-btn pf-lg-btn--sm pf-lg-btn--primary" data-role="save-entry">确认入账</button>' +
                 '<button type="button" class="pf-lg-btn pf-lg-btn--sm" data-role="close-entry">取消</button>' +
@@ -352,31 +423,32 @@
       }
 
       if (activeTab === "transfers" && entryMode === "bond") {
-        const bA = ov && ov.books ? ov.books.rotation : { liquidCash: 0, parkingMv: 0 };
+        const bSid = bondDraft.strategyId || "rotation";
+        const curBook = (ov && ov.books && ov.books[bSid]) || { label: "账本 A · 周期轮动", liquidCash: 0, parkingMv: 0 };
         const bonds = (store.getSystemPrefs && store.getSystemPrefs().parkingBonds) || ["低波债券 A", "国债指数 B", "货币增强 C"];
-        const bondOpts = bonds.map((bn) => '<option value="' + escapeHtml(bn) + '">' + escapeHtml(bn) + "</option>").join("");
-        const defRedeemAmt = bA.parkingMv > 0 ? Math.min(Math.round(bA.parkingMv), 3000) : 0;
+        const selBond = bondDraft.name || bonds[0];
+        const bondOpts = bonds.map((bn) => '<option value="' + escapeHtml(bn) + '"' + (selBond === bn ? " selected" : "") + ">" + escapeHtml(bn) + "</option>").join("");
         return (
           '<div class="pf-lg-entry-bar">' +
             '<div class="pf-lg-entry-head">' +
               '<div style="display:flex;align-items:center;gap:8px;">' +
                 '<span class="pf-lg-pop-badge">停泊债调配</span>' +
-                '<span class="pf-lg-entry-hint">账本 A 当前活期 ¥' + fmtMoney(bA.liquidCash) + " · 停泊债 ¥" + fmtMoney(bA.parkingMv) + "（确认后实时同步月度决策与持仓）</span>" +
+                '<span class="pf-lg-entry-hint" data-role="bond-hint">' + escapeHtml(curBook.label) + " 当前活期 ¥" + fmtMoney(curBook.liquidCash) + " · 停泊债 ¥" + fmtMoney(curBook.parkingMv) + "（确认后实时同步策略与持仓）</span>" +
               "</div>" +
             "</div>" +
             '<div class="pf-lg-form-row">' +
               '<label class="pf-lg-field"><span>所属账本</span><select data-f="bondStrategy">' +
-                '<option value="rotation" selected>账本 A · 周期轮动</option>' +
-                '<option value="breakout">账本 B · 趋势突破</option>' +
-                '<option value="dividend">账本 C · 永续红利</option>' +
+                '<option value="rotation"' + (bSid === "rotation" ? " selected" : "") + ">账本 A · 周期轮动</option>" +
+                '<option value="breakout"' + (bSid === "breakout" ? " selected" : "") + ">账本 B · 趋势突破</option>" +
+                '<option value="dividend"' + (bSid === "dividend" ? " selected" : "") + ">账本 C · 永续红利</option>" +
               "</select></label>" +
               '<label class="pf-lg-field"><span>调配方向</span><select data-f="bondDir">' +
-                '<option value="redeem" selected>债券变现 → 活期</option>' +
-                '<option value="park">活期转入 → 停泊债券</option>' +
+                '<option value="redeem"' + (bondDraft.dir === "redeem" ? " selected" : "") + ">债券变现 → 活期</option>" +
+                '<option value="park"' + (bondDraft.dir === "park" ? " selected" : "") + ">活期转入 → 停泊债券</option>" +
               "</select></label>" +
               '<label class="pf-lg-field"><span>停泊标的</span><select data-f="bondName">' + bondOpts + "</select></label>" +
-              '<label class="pf-lg-field"><span>调配金额 (¥)</span><input type="number" step="100" min="0" data-f="bondAmt" value="' + defRedeemAmt + '" style="width:88px;text-align:right;font-weight:600;" /></label>' +
-              '<label class="pf-lg-field"><span>手续费 (¥)</span><input type="number" step="0.1" min="0" data-f="bondFee" value="0.20" style="width:66px;text-align:right;" /></label>' +
+              '<label class="pf-lg-field"><span>调配金额 (¥)</span><input type="number" step="100" min="0" data-f="bondAmt" value="' + escapeHtml(bondDraft.amount) + '" style="width:88px;text-align:right;font-weight:600;" /></label>' +
+              '<label class="pf-lg-field"><span>手续费 (¥)</span><input type="number" step="0.1" min="0" data-f="bondFee" value="' + escapeHtml(bondDraft.fee) + '" style="width:66px;text-align:right;" /></label>' +
               '<div class="pf-lg-form-acts">' +
                 '<button type="button" class="pf-lg-btn pf-lg-btn--sm pf-lg-btn--primary" data-role="save-entry">确认调配</button>' +
                 '<button type="button" class="pf-lg-btn pf-lg-btn--sm" data-role="close-entry">取消</button>' +
@@ -513,21 +585,34 @@
               "<td>" + typePill(t.type) + "</td>" +
               (showStratCol ? "<td>" + escapeHtml(t.strategyLabel) + "</td>" : "") +
               "<td><strong>" + escapeHtml(t.name) + '</strong><span class="pf-lg-code">' + escapeHtml(t.lotId) + "</span></td>" +
-              '<td class="pf-lg-num">' + fmtPrice(t.price) + "</td>" +
+              '<td class="pf-lg-num">' + fmtTradePrice(t.price, t.strategyId, t.type) + "</td>" +
               '<td class="pf-lg-num">' + t.shares.toLocaleString("zh-CN") + "</td>" +
               '<td class="pf-lg-num">' + fmtMoney(t.grossAmt) + "</td>" +
               '<td class="pf-lg-num">' + fmtFee(t.fee) + "</td>" +
               '<td class="pf-lg-num ' + cfCls + '">' + fmtSigned(t.netCashflow) + "</td>" +
               '<td class="pf-lg-num">' + pnlHtml + "</td>" +
-              '<td class="pf-lg-note-cell" style="max-width:170px;" title="' + escapeHtml(t.note) + '">' + escapeHtml(t.note) + "</td>" +
+              '<td class="pf-lg-note-cell" title="' + escapeHtml(t.note) + '">' + escapeHtml(t.note) + "</td>" +
               '<td class="pf-lg-num">' + renderReverseCell(t.id, t.reversed, t.reversalOf, null) + "</td>" +
             "</tr>"
           );
         })
         .join("");
 
+      const trCols = showStratCol
+        ? "<colgroup>" +
+            '<col style="width:8.5%;"><col style="width:7%;"><col style="width:5.5%;"><col style="width:15.5%;">' +
+            '<col style="width:6.5%;"><col style="width:6%;"><col style="width:7.5%;"><col style="width:5.5%;">' +
+            '<col style="width:7.5%;"><col style="width:8%;"><col style="width:11%;"><col style="width:11.5%;">' +
+          "</colgroup>"
+        : "<colgroup>" +
+            '<col style="width:9%;"><col style="width:7.5%;"><col style="width:17%;">' +
+            '<col style="width:7%;"><col style="width:6.5%;"><col style="width:8%;"><col style="width:6%;">' +
+            '<col style="width:8%;"><col style="width:8.5%;"><col style="width:11%;"><col style="width:11.5%;">' +
+          "</colgroup>";
+
       return (
-        '<table class="pf-lg-table">' +
+        '<table class="pf-lg-table pf-lg-table--dense">' +
+          trCols +
           "<thead><tr>" +
             "<th>日期</th><th>类型</th>" + (showStratCol ? "<th>策略</th>" : "") + "<th>标的 / 批次</th>" +
             '<th class="pf-lg-num">成交价</th><th class="pf-lg-num">股数</th><th class="pf-lg-num">成交额</th>' +
@@ -548,18 +633,31 @@
             (showStratCol ? "<td>" + escapeHtml(d.strategyLabel) + "</td>" : "") +
             "<td><strong>" + escapeHtml(d.name) + '</strong><span class="pf-lg-code">' + escapeHtml(d.code) + "</span></td>" +
             '<td class="pf-lg-num">' + (d.shares ? d.shares.toLocaleString("zh-CN") : "—") + "</td>" +
-            '<td class="pf-lg-num">' + (d.dps ? d.dps.toFixed(3) : "—") + "</td>" +
+            '<td class="pf-lg-num">' + (d.dps ? (d.strategyId === "dividend" ? Number(d.dps).toFixed(2) : Number(d.dps).toFixed(3)) : "—") + "</td>" +
             '<td class="pf-lg-num">' + fmtFee(d.tax) + "</td>" +
             '<td class="pf-lg-num pf-lg-pos">¥' + fmtSigned(d.netAmt) + "</td>" +
             "<td>" + escapeHtml(d.dest) + "</td>" +
-            '<td class="pf-lg-note-cell">' + escapeHtml(d.note) + "</td>" +
+            '<td class="pf-lg-note-cell" title="' + escapeHtml(d.note) + '">' + escapeHtml(d.note) + "</td>" +
             '<td class="pf-lg-num">' + renderReverseCell(d.id, d.reversed, d.reversalOf, null) + "</td>" +
           "</tr>"
         )
         .join("");
 
+      const divCols = showStratCol
+        ? "<colgroup>" +
+            '<col style="width:9%;"><col style="width:7.5%;"><col style="width:6%;"><col style="width:14.5%;">' +
+            '<col style="width:6.5%;"><col style="width:7%;"><col style="width:6%;"><col style="width:8%;">' +
+            '<col style="width:10.5%;"><col style="width:13.5%;"><col style="width:11.5%;">' +
+          "</colgroup>"
+        : "<colgroup>" +
+            '<col style="width:9.5%;"><col style="width:8%;"><col style="width:15.5%;">' +
+            '<col style="width:7%;"><col style="width:7.5%;"><col style="width:6.5%;"><col style="width:8.5%;">' +
+            '<col style="width:11%;"><col style="width:15%;"><col style="width:11.5%;">' +
+          "</colgroup>";
+
       return (
-        '<table class="pf-lg-table">' +
+        '<table class="pf-lg-table pf-lg-table--dense">' +
+          divCols +
           "<thead><tr>" +
             "<th>派息日</th><th>类型</th>" + (showStratCol ? "<th>策略</th>" : "") + "<th>标的</th>" +
             '<th class="pf-lg-num">持股数</th><th class="pf-lg-num">每股派息</th><th class="pf-lg-num">红利税</th>' +
@@ -616,6 +714,14 @@
 
       return (
         '<table class="pf-lg-table">' +
+          "<colgroup>" +
+            '<col style="width:16%;">' +
+            '<col style="width:9%;">' +
+            '<col style="width:28%;">' +
+            '<col style="width:10%;">' +
+            '<col style="width:22%;">' +
+            '<col style="width:15%;">' +
+          "</colgroup>" +
           "<thead><tr>" +
             "<th>日期 / 批次</th><th>规则类型</th><th>资金流向</th>" +
             '<th class="pf-lg-num">金额</th><th>说明</th><th class="pf-lg-num">操作</th>' +
@@ -737,26 +843,14 @@
           "</span>"
         : "";
 
-      const backDone = Boolean(backContext && backContext.done);
-      const contextBarHtml = backContext
-        ? '<div class="pf-lg-context-bar">' +
-            '<div class="pf-lg-context-left">' +
-              '<button type="button" class="pf-lg-back' + (backDone ? " pf-lg-back--done" : "") + '" data-role="back-btn">' +
-                escapeHtml(isAbs ? (backContext.labelAbstract || "← 返回工作台") : (backContext.labelExample || "← 返回工作台")) +
-              "</button>" +
-              (backContext.guideText
-                ? (backDone
-                    ? '<span class="pf-lg-guide pf-lg-guide--done" title="' + escapeHtml(backContext.doneText || "已完成并核销待办") + '">✓ ' + escapeHtml(backContext.doneText || "已核销待办") + "</span>"
-                    : '<span class="pf-lg-guide" title="' + escapeHtml(backContext.guideText) + '（悬停可暂停滚动）">' +
-                        '<span class="pf-lg-guide__tag">指引</span>' +
-                        '<span class="pf-lg-guide__view"><span class="pf-lg-guide__rail"><span>' + escapeHtml(backContext.guideText) + '</span><span aria-hidden="true">' + escapeHtml(backContext.guideText) + "</span></span></span>" +
-                      "</span>")
-                : "") +
-            "</div>" +
-            '<span class="pf-lg-context-tag' + (backDone ? " pf-lg-context-tag--done" : "") + '">' +
-              (backDone ? "✓ 待办已核销 · 点击左侧返航" : "来自工作台待办") +
-            "</span>" +
-          "</div>"
+      const CB = window.PPBModules && window.PPBModules.contextBar;
+      const contextBarHtml = backContext && CB
+        ? CB.renderBarHtml(backContext, {
+            isAbs,
+            defaultLabelExample: "← 返回工作台",
+            defaultLabelAbstract: "← 返回工作台",
+            defaultDoneText: "已核销待办"
+          })
         : "";
 
       container.innerHTML =
@@ -934,6 +1028,7 @@
           } else {
             entryOpen = true;
             entryMode = "bond";
+            syncBondDraftForBook(scope !== "all" ? scope : "rotation", false);
           }
           entryError = "";
           render(true);
@@ -949,6 +1044,9 @@
           } else {
             entryOpen = true;
             entryMode = targetMode;
+            if (targetMode === "dividend") {
+              syncDivDraftForStrategy(scope !== "all" ? scope : "rotation");
+            }
           }
           entryError = "";
           render(true);
@@ -957,6 +1055,33 @@
 
       const closeEntry = container.querySelector('[data-role="close-entry"]');
       if (closeEntry) closeEntry.addEventListener("click", () => { entryOpen = false; entryError = ""; render(true); });
+
+      /* 停泊债调配浮框内动态联动（切换所属账本 / 调配方向时实时刷新对应账本活期与停泊债余额） */
+      if (activeTab === "transfers" && entryOpen && entryMode === "bond") {
+        const bStratSel = container.querySelector('[data-f="bondStrategy"]');
+        const bDirSel = container.querySelector('[data-f="bondDir"]');
+        const bNameSel = container.querySelector('[data-f="bondName"]');
+        const bFeeInp = container.querySelector('[data-f="bondFee"]');
+        if (bStratSel) {
+          bStratSel.addEventListener("change", () => {
+            if (bNameSel) bondDraft.name = bNameSel.value;
+            if (bFeeInp) bondDraft.fee = bFeeInp.value;
+            syncBondDraftForBook(bStratSel.value, false);
+            entryError = "";
+            render(true);
+          });
+        }
+        if (bDirSel) {
+          bDirSel.addEventListener("change", () => {
+            if (bNameSel) bondDraft.name = bNameSel.value;
+            if (bFeeInp) bondDraft.fee = bFeeInp.value;
+            bondDraft.dir = bDirSel.value;
+            syncBondDraftForBook(bondDraft.strategyId, true);
+            entryError = "";
+            render(true);
+          });
+        }
+      }
 
       /* 提现 / 划转 / 定向转入浮框内动态联动（切换类型或源账本时原地刷新合法源/目标并保留已填草稿） */
       if (activeTab === "transfers" && entryOpen && entryMode === "transfer") {
@@ -994,8 +1119,33 @@
         }
       }
 
-      /* 分红浮框内修改持股数 / 每股派息 / 红利税时自动推算实到金额（仍可手动改实到） */
+      /* 分红浮框内联动：切换归属策略或持仓速选自动带出代码/股数/DPS/免税预估；手改仍自动推算实到 */
       if (activeTab === "dividends" && entryOpen) {
+        const dStratSel = container.querySelector('[data-f="strategyId"]');
+        const dPresetSel = container.querySelector('[data-f="divPreset"]');
+        if (dStratSel) {
+          dStratSel.addEventListener("change", () => {
+            syncDivDraftForStrategy(dStratSel.value);
+            render(true);
+          });
+        }
+        if (dPresetSel) {
+          dPresetSel.addEventListener("change", () => {
+            if (dPresetSel.value === "__custom__") {
+              divDraft.presetKey = "__custom__";
+              divDraft.name = "";
+              divDraft.code = "";
+              divDraft.shares = 0;
+              divDraft.dps = 0;
+              divDraft.tax = 0;
+              divDraft.netAmt = 0;
+              divDraft.taxHint = "手动录入标的与分红金额";
+            } else {
+              syncDivDraftForStrategy(divDraft.strategyId, dPresetSel.value);
+            }
+            render(true);
+          });
+        }
         const recalcDiv = () => {
           const sh = Number((container.querySelector('[data-f="shares"]') || {}).value) || 0;
           const dps = Number((container.querySelector('[data-f="dps"]') || {}).value) || 0;
@@ -1153,6 +1303,7 @@
         entryOpen = true;
         entryMode = "bond";
         entryError = "";
+        syncBondDraftForBook(scope !== "all" ? scope : "rotation", false);
         render(false);
       },
       openDividendEntry(targetScope) {
@@ -1162,6 +1313,7 @@
         entryOpen = true;
         entryMode = "dividend";
         entryError = "";
+        syncDivDraftForStrategy(scope !== "all" ? scope : "rotation");
         render(false);
       },
       setQuery(q) {

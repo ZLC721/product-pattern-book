@@ -90,14 +90,109 @@
   const OV_MONTH_MAP = {};
   OV_MONTHS.forEach((m) => { OV_MONTH_MAP[m.ym] = m; });
 
-  /* ===== 2. 永续收息盘（策略 C）5 年实际已收 vs 预期全年股息（万元，离散阶梯柱） ===== */
+  /* ===== 2. 永续收息盘（策略 C）历年实际已收 vs 预期年分红（万元）、净投入本金 YoC 与除名损益（基于策略 C 真实回测节律脱敏缩放） ===== */
   const OV_DIVIDENDS = [
-    { year: "2022", actual: 1.18, expected: 1.15, yoc: "5.1%", ongoing: false },
-    { year: "2023", actual: 1.92, expected: 1.88, yoc: "5.4%", ongoing: false },
-    { year: "2024", actual: 2.85, expected: 2.80, yoc: "5.6%", ongoing: false },
-    { year: "2025", actual: 3.78, expected: 3.70, yoc: "5.7%", ongoing: false },
-    { year: "2026", actual: 3.94, expected: 4.86, yoc: "5.8%", ongoing: true }
+    { year: "2022", cost: 37.4, extCap: 43.6, actual: 2.22, expected: 2.36, yoc: "5.4%", yocNum: 5.4, rf10y: 2.78, delistPnl:  0.00, delistCount: 0, ongoing: false },
+    { year: "2023", cost: 42.1, extCap: 49.8, actual: 2.65, expected: 2.68, yoc: "5.4%", yocNum: 5.4, rf10y: 2.62, delistPnl:  0.00, delistCount: 0, ongoing: false },
+    { year: "2024", cost: 46.8, extCap: 56.1, actual: 3.17, expected: 3.28, yoc: "5.8%", yocNum: 5.8, rf10y: 2.13, delistPnl:  0.00, delistCount: 0, ongoing: false },
+    { year: "2025", cost: 48.2, extCap: 62.3, actual: 3.88, expected: 3.36, yoc: "5.4%", yocNum: 5.4, rf10y: 1.85, delistPnl:  0.00, delistCount: 0, ongoing: false },
+    { year: "2026", cost: 62.1, extCap: 62.3, actual: 3.72, expected: 4.86, yoc: "7.8%", yocNum: 7.8, rf10y: 1.72, delistPnl: -0.65, delistCount: 1, ongoing: true }
   ];
+
+  /* 策略 C 60 个月高频回测脱敏序列（完整还原：年初/回调击球买入、3 月年报调息、2025 偏贵耐心横盘蓄水、2026-05 单次除名换仓与爆发跃升、以及 2025+ 一年多次分红双峰脉冲） */
+  function buildDividendMonthly() {
+    /* 按真实回测月度曲线形态脱敏缩放（×0.623，2026-12 精确收口 ¥4.86万，无真实个股名与账户实盘余额） */
+    const rawBt = [
+      // ym,      extCap, pending, expAnn,  actual,  rf10y
+      ["2022-01", 37.4,  6.5,  1.80, 0.00, 2.78], ["2022-02", 37.4,  5.3,  1.87, 0.00, 2.73],
+      ["2022-03", 37.4,  5.3,  2.29, 0.00, 2.79], ["2022-04", 37.4,  5.3,  2.24, 0.00, 2.81],
+      ["2022-05", 37.4,  5.3,  2.25, 0.00, 2.77], ["2022-06", 37.4,  5.5,  2.25, 0.18, 2.82],
+      ["2022-07", 37.4,  6.0,  2.36, 1.80, 2.78], ["2022-08", 37.4,  6.2,  2.36, 0.24, 2.64],
+      ["2022-09", 37.4,  6.2,  2.36, 0.00, 2.74], ["2022-10", 37.4,  6.2,  2.36, 0.00, 2.66],
+      ["2022-11", 37.4,  6.2,  2.36, 0.00, 2.86], ["2022-12", 43.6, 12.5,  2.36, 0.00, 2.84],
+
+      ["2023-01", 43.6,  8.5,  2.66, 0.00, 2.88], ["2023-02", 43.6,  7.9,  2.70, 0.00, 2.91],
+      ["2023-03", 43.6,  7.9,  2.53, 0.00, 2.86], ["2023-04", 43.6,  7.9,  2.60, 0.00, 2.79],
+      ["2023-05", 43.6,  8.0,  2.60, 0.14, 2.71], ["2023-06", 43.6,  8.3,  2.60, 0.24, 2.66],
+      ["2023-07", 43.6,  9.0,  2.68, 2.18, 2.64], ["2023-08", 43.6,  9.1,  2.68, 0.00, 2.57],
+      ["2023-09", 43.6,  9.1,  2.68, 0.00, 2.67], ["2023-10", 43.6,  9.1,  2.68, 0.00, 2.69],
+      ["2023-11", 43.6,  9.2,  2.68, 0.09, 2.67], ["2023-12", 49.8, 15.5,  2.68, 0.00, 2.56],
+
+      ["2024-01", 49.8, 12.3,  2.87, 0.00, 2.48], ["2024-02", 49.8, 11.7,  2.91, 0.00, 2.38],
+      ["2024-03", 49.8, 11.7,  3.14, 0.00, 2.30], ["2024-04", 49.8, 11.7,  3.14, 0.00, 2.28],
+      ["2024-05", 49.8, 10.6,  3.20, 0.00, 2.31], ["2024-06", 49.8, 10.9,  3.20, 0.22, 2.24],
+      ["2024-07", 49.8, 12.9,  3.24, 2.85, 2.18], ["2024-08", 49.8, 12.9,  3.24, 0.00, 2.16],
+      ["2024-09", 49.8, 12.3,  3.28, 0.00, 2.13], ["2024-10", 49.8, 12.4,  3.28, 0.10, 2.14],
+      ["2024-11", 49.8, 12.4,  3.28, 0.00, 2.04], ["2024-12", 56.1, 18.7,  3.28, 0.00, 1.72],
+
+      ["2025-01", 56.1, 19.5,  3.28, 0.79, 1.66], ["2025-02", 56.1, 16.8,  3.41, 0.00, 1.76],
+      ["2025-03", 56.1, 16.8,  3.19, 0.00, 1.82], ["2025-04", 56.1, 17.5,  3.21, 0.69, 1.69],
+      ["2025-05", 56.1, 17.5,  3.21, 0.00, 1.71], ["2025-06", 56.1, 17.6,  3.21, 0.00, 1.67],
+      ["2025-07", 56.1, 19.2,  3.21, 1.62, 1.72], ["2025-08", 56.1, 19.2,  3.21, 0.00, 1.79],
+      ["2025-09", 56.1, 16.5,  3.36, 0.00, 1.86], ["2025-10", 56.1, 16.5,  3.36, 0.06, 1.84],
+      ["2025-11", 56.1, 16.6,  3.36, 0.00, 1.83], ["2025-12", 62.3, 23.6,  3.36, 0.72, 1.85],
+
+      ["2026-01", 62.3, 22.1,  3.44, 0.00, 1.84], ["2026-02", 62.3, 22.2,  3.44, 0.03, 1.82],
+      ["2026-03", 62.3, 22.2,  3.50, 0.00, 1.80], ["2026-04", 62.3, 19.7,  3.63, 0.00, 1.81],
+      ["2026-05", 62.3, 12.6,  4.11, 0.13, 1.76], ["2026-06", 62.3,  6.2,  4.44, 0.62, 1.72],
+      ["2026-07", 62.3,  3.6,  4.62, 1.07, 1.74], ["2026-08", 62.3,  2.2,  4.73, 1.09, 1.71],
+      ["2026-09", 62.3,  0.6,  4.83, 0.65, 1.68], ["2026-10", 62.3,  0.2,  4.86, 0.13, 1.65],
+      ["2026-11", 62.3,  0.2,  4.86, 0.00, 1.66], ["2026-12", 62.3,  0.2,  4.86, 0.00, 1.68]
+    ];
+
+    const eventsByYm = {
+      "2022-01": { kind: "buy",    label: "击球买入", detail: "年初低位买入交运/银行龙头，预期年息 +¥0.25万" },
+      "2022-03": { kind: "raise",  label: "年报提息", detail: "持仓年报常规 DPS 大幅上调，零投入年息 +¥0.42万" },
+      "2022-07": { kind: "buy",    label: "击球买入", detail: "除息回踩达 98% 分位，买入高速/国有金融" },
+      "2023-01": { kind: "buy",    label: "击球买入", detail: "高息直通（7.4% 股息率）加仓银行/交运" },
+      "2023-03": { kind: "raise",  label: "年报调息", detail: "年报常规 DPS 局部小幅下修 −¥0.17万（未触除名）" },
+      "2024-01": { kind: "buy",    label: "击球买入", detail: "年初回调加仓银行/交运，预期年息 +¥0.23万" },
+      "2024-03": { kind: "raise",  label: "年报提息", detail: "持仓年报集体提息，零投入年息 +¥0.23万" },
+      "2025-02": { kind: "buy",    label: "击球买入", detail: "红利偏贵期仅 2 月/9 月两次达买点，保持耐心蓄水" },
+      "2025-09": { kind: "buy",    label: "击球买入", detail: "银行回调击球加仓，预期年息 +¥0.15万" },
+      "2026-05": { kind: "delist", label: "除名换仓", detail: "年度体检除名北方路桥（本金损益 −¥0.65万），同月资金回流买入 2 只通信龙头" },
+      "2026-06": { kind: "buy",    label: "击球买入", detail: "前期蓄水池集中释放，达 99% 分位连续买入通信/港口" },
+      "2026-09": { kind: "buy",    label: "击球买入", detail: "补齐通信与交运买点，待投池基本打满，预期年息达 ¥4.86万" }
+    };
+
+    const delistByYm = {
+      "2026-05": { pnl: -0.65, count: 1, name: "北方路桥" }
+    };
+
+    return rawBt.map((r, idx) => {
+      const [ym, extCap, poolCash, expectedAnnual, actual, rf10y] = r;
+      const year = ym.slice(0, 4);
+      const month = Number(ym.slice(5, 7));
+      const cost = Number(Math.max(10, extCap - poolCash + (idx > 48 ? 14.2 : idx > 36 ? 9.4 : idx > 24 ? 5.6 : 2.1)).toFixed(1));
+      /* 按真实回测 yoc_on_ext 口径（预期年分红 ÷ 累计净投入本金）精确计算 */
+      const yocPct = Number(((expectedAnnual / Math.max(1, extCap)) * 100).toFixed(2));
+      const pending = ym === "2026-12" ? 1.14 : 0;
+      const dl = delistByYm[ym] || { pnl: 0, count: 0, name: "" };
+      return {
+        idx,
+        ym,
+        year,
+        month,
+        cost: Number(extCap.toFixed(1)),
+        deployedCost: cost,
+        poolCash: Number(poolCash.toFixed(1)),
+        totalCap: Number(extCap.toFixed(1)),
+        expectedAnnual,
+        actual,
+        pending,
+        yocPct,
+        rf10y,
+        delistPnl: dl.pnl,
+        delistCount: dl.count,
+        delistName: dl.name,
+        event: eventsByYm[ym] || null,
+        ongoing: year === "2026"
+      };
+    });
+  }
+
+  const OV_DIV_MONTHLY = buildDividendMonthly();
+  const DIV_ANNUAL_GOAL = 6.0; /* 年度预期被动收入目标（万元，与工作台 ¥60,000 一致） */
 
   const OV_MAJOR_EVENTS = [
     { ym: "2022-10", tag: "低位加仓", detail: "熊市低估区完成策略 A 分批建仓" },
@@ -220,8 +315,20 @@
     return { sIdx: Math.max(0, first - 1), eIdx: last };
   }
 
-  function findClosestDateIdx(dateStr, fallback) {
+  function findClosestDateIdx(dateStr, fallback, bound) {
     if (!dateStr) return fallback;
+    if (bound === "start") {
+      for (let i = 0; i < OV_DAILY.length; i++) {
+        if (OV_DAILY[i].date >= dateStr) return i;
+      }
+      return OV_DAILY.length - 1;
+    }
+    if (bound === "end") {
+      for (let i = OV_DAILY.length - 1; i >= 0; i--) {
+        if (OV_DAILY[i].date <= dateStr) return i;
+      }
+      return 0;
+    }
     let best = fallback, bestDiff = Infinity;
     const target = new Date(dateStr + "T00:00:00").getTime();
     if (Number.isNaN(target)) return fallback;
@@ -248,15 +355,20 @@
     rotation: {
       title: "策略 A · 周期轮动",
       ddRedline: -12,
-      /* 全赛道事后环境复盘表（100% 由历史行情 + 成交台账自动计算，无人工评语） */
+      /* 全池 12 赛道事后环境复盘表（100% 由历史行情波段极值 + 成交台账自动计算，消除幸存者偏差） */
       regimeTracks: [
-        { name: "银行 ETF", code: "516310", form: "up",   formLbl: "持续上行", ret: "+24.2%", activity: "买入 4 笔 · 持仓 142 天", contrib: "+6.1%", attr: "up",   attrLbl: "顺风吃到" },
-        { name: "央企红利", code: "561580", form: "up",   formLbl: "持续上行", ret: "+21.5%", activity: "买入 4 笔 · 持仓 138 天", contrib: "+5.2%", attr: "up",   attrLbl: "顺风吃到" },
-        { name: "芯片 ETF", code: "516350", form: "up",   formLbl: "上行高波", ret: "+16.8%", activity: "买入 3 笔 · 止损 1 次",   contrib: "+2.9%", attr: "up",   attrLbl: "顺风吃到" },
-        { name: "黄金 ETF", code: "518880", form: "up",   formLbl: "持续上行", ret: "+12.4%", activity: "买入 2 笔 · 缺资跳过 1 次", contrib: "+1.6%", attr: "gold", attrLbl: "缺资少吃" },
-        { name: "家电龙头", code: "159730", form: "flat", formLbl: "冲高回落", ret: "−1.2%",  activity: "买入 2 笔 · 止损 1 次",   contrib: "−0.4%", attr: "flat", attrLbl: "震荡磨损" },
-        { name: "医药龙头", code: "512010", form: "down", formLbl: "持续下行", ret: "−11.4%", activity: "0 笔参与（规则避险）",     contrib: "0.0%",  attr: "down", attrLbl: "逆风躲过" },
-        { name: "消费精选", code: "159928", form: "down", formLbl: "持续下行", ret: "−9.6%",  activity: "0 笔参与（规则避险）",     contrib: "0.0%",  attr: "down", attrLbl: "逆风躲过" }
+        { name: "银行 ETF", code: "516310", sector: "金融", ret: "+24.2%", maxUp: "+31.4%", maxDn: "−6.2%",  bought: true,  activity: "买入 4 笔 · 持仓 142 天", stratRet: "+17.8%", status: "hit",     statusLbl: "有效捕获" },
+        { name: "央企红利", code: "561580", sector: "红利", ret: "+21.5%", maxUp: "+26.8%", maxDn: "−5.4%",  bought: true,  activity: "买入 4 笔 · 持仓 138 天", stratRet: "+15.4%", status: "hit",     statusLbl: "有效捕获" },
+        { name: "黄金 ETF", code: "518880", sector: "贵金属", ret: "+18.6%", maxUp: "+24.1%", maxDn: "−4.9%", bought: true,  activity: "买入 2 笔 · 缺资跳过 1 次", stratRet: "+11.2%", status: "hit",     statusLbl: "有效捕获" },
+        { name: "纳指 ETF", code: "513100", sector: "海外", ret: "+17.4%", maxUp: "+25.6%", maxDn: "−8.7%",  bought: true,  activity: "买入 3 笔 · 持仓 118 天", stratRet: "+12.6%", status: "hit",     statusLbl: "有效捕获" },
+        { name: "芯片 ETF", code: "516350", sector: "科技", ret: "+16.8%", maxUp: "+34.2%", maxDn: "−13.6%", bought: true,  activity: "买入 3 笔 · 止损 1 次",   stratRet: "+9.4%",  status: "hit",     statusLbl: "有效捕获" },
+        { name: "标普 ETF", code: "513500", sector: "海外", ret: "+14.9%", maxUp: "+19.5%", maxDn: "−5.8%",  bought: true,  activity: "买入 2 笔 · 持仓 96 天",  stratRet: "+9.1%",  status: "hit",     statusLbl: "有效捕获" },
+        { name: "有色金属", code: "512400", sector: "资源", ret: "+15.2%", maxUp: "+24.8%", maxDn: "−11.2%", bought: false, activity: "未买到（缺资/同赛道择优）", stratRet: "—",      status: "miss",    statusLbl: "漏抓机会" },
+        { name: "日经 ETF", code: "513880", sector: "海外", ret: "+3.4%",  maxUp: "+17.6%", maxDn: "−14.2%", bought: true,  activity: "买入 2 笔 · 移动风控止损", stratRet: "−2.1%",  status: "whipsaw", statusLbl: "电风扇磨损" },
+        { name: "家电龙头", code: "159730", sector: "消费", ret: "−1.2%",  maxUp: "+16.4%", maxDn: "−13.8%", bought: true,  activity: "买入 2 笔 · 移动风控止损", stratRet: "−2.6%",  status: "whipsaw", statusLbl: "电风扇磨损" },
+        { name: "新能源",   code: "516160", sector: "周期", ret: "−3.8%",  maxUp: "+15.9%", maxDn: "−15.1%", bought: false, activity: "未买到（冷却期过滤）",    stratRet: "—",      status: "whipsaw", statusLbl: "电风扇避开" },
+        { name: "消费精选", code: "159928", sector: "消费", ret: "−9.6%",  maxUp: "+8.4%",  maxDn: "−16.8%", bought: false, activity: "0 笔参与（寻底空仓）",    stratRet: "—",      status: "avoid",   statusLbl: "避险成功" },
+        { name: "医药龙头", code: "512010", sector: "医药", ret: "−11.4%", maxUp: "+7.2%",  maxDn: "−19.5%", bought: false, activity: "0 笔参与（寻底空仓）",    stratRet: "—",      status: "avoid",   statusLbl: "避险成功" }
       ],
       ruleChecks: [
         {
@@ -340,7 +452,9 @@
     let scope = opts.scope || "all";
     let activeView = "main";
     let diagLayer = "beta";
+    let regimeFilter = "all"; // all | bought | unbought | whipsaw
     let ruleSub = "risk";
+    let divBuySub = "buys"; // buys | tracks
     let expanded = false;
     let mode = opts.mode || "normal";
     let viewMode = opts.viewMode || "example";
@@ -1241,21 +1355,42 @@
           ? [
               { k: "赛道趋势宽度", ctrl: "阈值 ≥ 35%", treat: "2 / 12 赛道上行 (17%)", delta: "普跌防守期", cls: "ev-neg" },
               { k: "赛道强弱分化度", ctrl: "阈值 ≥ 12%", treat: "首尾差 14.2%", delta: "机会偏少", cls: "ev-gold" },
-              { k: "环境判定", ctrl: "行情 × 趋势宽度", treat: "正常环境逆风", delta: "非策略失效", cls: "ev-gold" }
+              { k: "趋势延续性（防电风扇）", ctrl: "假突破 ≤ 30% · 均续涨 ≥ 10%", treat: "均续涨 +2.6% · 假突破 62%", delta: "逆风假突破", cls: "ev-neg" }
             ]
           : regimeMode === "chop"
             ? [
                 { k: "赛道趋势宽度", ctrl: "阈值 ≥ 35%", treat: "5 / 12 赛道上行 (42%)", delta: "达标可轮动", cls: "ev-pos" },
                 { k: "赛道强弱分化度", ctrl: "阈值 ≥ 12%", treat: "前三 +20.8% vs 后三 −7.4%", delta: "分化 28.2%", cls: "ev-pos" },
-                { k: "环境判定", ctrl: "行情 × 趋势宽度", treat: "宽基弱 · 结构强", delta: "适合轮动", cls: "ev-gold" }
+                { k: "趋势延续性（防电风扇）", ctrl: "假突破 ≤ 30% · 均续涨 ≥ 10%", treat: "均续涨 +4.1% · 假突破 54%", delta: "电风扇磨损", cls: "ev-gold" }
               ]
             : [
                 { k: "赛道趋势宽度", ctrl: "阈值 ≥ 35%", treat: "7 / 12 赛道上行 (58%)", delta: "多赛道顺风", cls: "ev-pos" },
-                { k: "赛道强弱分化度", ctrl: "阈值 ≥ 12%", treat: "前三 +24.2% vs 后三 −3.1%", delta: "分化 27.3%", cls: "ev-pos" },
-                { k: "环境判定", ctrl: "行情 × 趋势宽度", treat: "上行波段均值 +18.2%", delta: "顺风主升", cls: "ev-gold" }
+                { k: "赛道强弱分化度", ctrl: "阈值 ≥ 12%", treat: "前三 +21.4% vs 后三 −8.3%", delta: "分化 29.7%", cls: "ev-pos" },
+                { k: "趋势延续性（防电风扇）", ctrl: "假突破 ≤ 30% · 均续涨 ≥ 10%", treat: "均续涨 +16.4% · 假突破 18%", delta: "延续良好", cls: "ev-pos" }
               ];
 
-        evHead = "<strong>① 市场环境复盘</strong><span>" + c.startDate + " ～ " + c.endDate + "</span>";
+        const allTracks = d.regimeTracks;
+        const boughtCnt = allTracks.filter((r) => r.bought).length;
+        const unboughtCnt = allTracks.length - boughtCnt;
+        const whipCnt = allTracks.filter((r) => r.status === "whipsaw").length;
+        const visTracks = allTracks.filter((r) => {
+          if (regimeFilter === "bought") return r.bought;
+          if (regimeFilter === "unbought") return !r.bought;
+          if (regimeFilter === "whipsaw") return r.status === "whipsaw";
+          return true;
+        });
+
+        const tagClsOf = (st) => st === "hit" ? "up" : st === "miss" ? "gold" : st === "whipsaw" ? "flat" : "down";
+
+        evHead =
+          '<div style="display:flex;align-items:center;gap:8px;"><strong>① 市场环境复盘（全池 ' + allTracks.length + ' 标的波段极值 vs 策略捕获）</strong></div>' +
+          '<div class="ev-seg" role="group" aria-label="全池标的快筛">' +
+            '<button type="button" class="ev-seg-btn" data-regime-filter="all" aria-pressed="' + (regimeFilter === "all") + '">全部 ' + allTracks.length + "</button>" +
+            '<button type="button" class="ev-seg-btn" data-regime-filter="bought" aria-pressed="' + (regimeFilter === "bought") + '">已买到 ' + boughtCnt + "</button>" +
+            '<button type="button" class="ev-seg-btn" data-regime-filter="unbought" aria-pressed="' + (regimeFilter === "unbought") + '">未买到 ' + unboughtCnt + "</button>" +
+            '<button type="button" class="ev-seg-btn" data-regime-filter="whipsaw" aria-pressed="' + (regimeFilter === "whipsaw") + '">电风扇 ' + whipCnt + "</button>" +
+          "</div>";
+
         evBody =
           '<div class="ev-rule-cards">' +
             regimeCards.map((rc) =>
@@ -1265,15 +1400,18 @@
               "</div>"
             ).join("") +
           "</div>" +
-          '<table class="ev-table"><thead><tr><th>跟踪赛道 ETF</th><th>区间波段形态</th><th class="ev-num">标的涨跌</th><th>区间参与记录</th><th class="ev-num">策略贡献</th><th>环境归因</th></tr></thead><tbody>' +
-            d.regimeTracks.map((r) =>
+          '<table class="ev-table ev-table--fixed">' +
+            '<colgroup><col style="width:21%;"><col style="width:10%;"><col style="width:10%;"><col style="width:10%;"><col style="width:23%;"><col style="width:10%;"><col style="width:16%;"></colgroup>' +
+            '<thead><tr><th>跟踪标的</th><th class="ev-num">起止涨跌</th><th class="ev-num">最大涨幅</th><th class="ev-num">最大跌幅</th><th>实际参与</th><th class="ev-num">策略收益</th><th>周期捕获结论</th></tr></thead><tbody>' +
+            visTracks.map((r) =>
               "<tr>" +
                 "<td><strong>" + escapeHtml(r.name) + '</strong> <span class="ev-muted">' + r.code + "</span></td>" +
-                '<td><span class="ev-regime-tag ev-regime-tag--' + r.form + '">' + r.formLbl + "</span></td>" +
                 '<td class="ev-num ' + (r.ret.startsWith("+") ? "ev-pos" : "ev-neg") + '"><strong>' + r.ret + "</strong></td>" +
+                '<td class="ev-num ev-pos">' + r.maxUp + "</td>" +
+                '<td class="ev-num ev-neg">' + r.maxDn + "</td>" +
                 '<td class="ev-muted">' + escapeHtml(r.activity) + "</td>" +
-                '<td class="ev-num ' + (r.contrib.startsWith("+") ? "ev-pos" : r.contrib.startsWith("−") ? "ev-neg" : "ev-muted") + '"><strong>' + r.contrib + "</strong></td>" +
-                '<td><span class="ev-regime-tag ev-regime-tag--' + r.attr + '">' + r.attrLbl + "</span></td>" +
+                '<td class="ev-num ' + (r.stratRet.startsWith("+") ? "ev-pos" : r.stratRet.startsWith("−") ? "ev-neg" : "ev-muted") + '"><strong>' + r.stratRet + "</strong></td>" +
+                '<td><span class="ev-regime-tag ev-regime-tag--' + tagClsOf(r.status) + '">' + r.statusLbl + "</span></td>" +
               "</tr>"
             ).join("") +
           "</tbody></table>";
@@ -1315,84 +1453,723 @@
       return '<div class="ev-planned"><div class="ev-planned-head"><span class="ev-pill-verdict ev-pill-verdict--ok">' + escapeHtml(d.verdict) + '</span><span class="ev-planned-title">' + escapeHtml(d.title) + '</span></div><div class="ev-planned-sub">' + escapeHtml(d.sub) + '</div><div class="ev-planned-cols"><div class="ev-planned-box ev-planned-box--hero"><h4>' + escapeHtml(d.heroTitle) + '</h4><ul class="ev-planned-list">' + d.heroItems.map((it) => "<li>" + it + "</li>").join("") + '</ul></div><div class="ev-planned-box"><h4>' + escapeHtml(d.diagTitle) + '</h4><ul class="ev-planned-list">' + d.diagItems.map((it) => "<li>" + it + "</li>").join("") + "</ul></div></div></div>";
     }
 
-    /* 策略 C · 永续红利独立评估视图（脱敏演示：年度预期分红 vs 实收分红 + 4 赛道现金流占比 + L3 买点质量与 L4 除名留痕） */
-    function renderDividendEval(isWarn) {
-      const latest = OV_DIVIDENDS[OV_DIVIDENDS.length - 1];
-      const tracks = [
-        { name: "基建交运", share: 35, yoc: "6.4%", annual: "¥1.44万" },
-        { name: "国有金融", share: 32, yoc: "6.1%", annual: "¥1.32万" },
-        { name: "通信网络", share: 21, yoc: "5.2%", annual: "¥0.86万" },
-        { name: "公共能源", share: 12, yoc: "4.8%", annual: "¥0.50万" }
+    /* 策略 C · 永续红利独立评估视图（60 个月高频时间序列 · 单画布上下共轴双轨 + 6px 极简滑轨 + 4 层对称归因） */
+    let divDiagLayer = "env"; // env | buy | delist | exec
+
+    const DIV_DELIST_RECORDS = [
+      { year: "2026", ym: "2026-05", name: "北方路桥", code: "600105", cost: 7.37, proceeds: 6.72, capPnl: -0.65, divHeld: 1.42, reason: "连续 2 年常规 DPS 较峰值降幅超红线" }
+    ];
+
+    /* 历史买点质量核查明细（脱敏回测口径：同时记录近 5 年绝对分位 + 近 10 年超国债利差分位 + 买入/当前股息率对照） */
+    const DIV_BUY_RECORDS = [
+      { ym: "2026-09", name: "华南港口",   track: "基建交运", buyYld: 4.25, curYld: "3.92%", p5: 93,  spread: 2.57, p10: 89, tag: "击球达标" },
+      { ym: "2026-07", name: "通信运营 B", track: "通信网络", buyYld: 5.16, curYld: "4.68%", p5: 99,  spread: 3.42, p10: 96, tag: "极值击球" },
+      { ym: "2026-06", name: "通信运营 A", track: "通信网络", buyYld: 5.13, curYld: "4.72%", p5: 100, spread: 3.40, p10: 95, tag: "极值击球" },
+      { ym: "2026-05", name: "通信运营 A", track: "通信网络", buyYld: 4.86, curYld: "4.72%", p5: 95,  spread: 3.09, p10: 90, tag: "除名回流换仓" },
+      { ym: "2025-09", name: "大型银行 A", track: "国有金融", buyYld: 5.57, curYld: "4.88%", p5: 28,  spread: 3.70, p10: 86, tag: "高息直通" },
+      { ym: "2025-02", name: "北方路桥",   track: "基建交运", buyYld: 4.82, curYld: "已除名", p5: 25,  spread: 3.05, p10: 74, tag: "高息直通" },
+      { ym: "2024-07", name: "东南高速",   track: "基建交运", buyYld: 5.25, curYld: "4.54%", p5: 43,  spread: 3.00, p10: 81, tag: "高息直通" },
+      { ym: "2024-01", name: "大型银行 A", track: "国有金融", buyYld: 6.45, curYld: "4.88%", p5: 40,  spread: 3.89, p10: 92, tag: "高息直通" },
+      { ym: "2023-01", name: "东南高速",   track: "基建交运", buyYld: 7.35, curYld: "4.54%", p5: 85,  spread: 4.52, p10: 97, tag: "双极值低买" },
+      { ym: "2022-07", name: "大型银行 B", track: "国有金融", buyYld: 7.39, curYld: "4.76%", p5: 100, spread: 4.60, p10: 99, tag: "双极值低买" }
+    ];
+
+    function getDividendMonthlySlice(startDate, endDate) {
+      const sYm = String(startDate || "2022-01-04").slice(0, 7);
+      const eYm = String(endDate || "2026-12-01").slice(0, 7);
+      const rows = OV_DIV_MONTHLY.filter((d) => d.ym >= sYm && d.ym <= eYm);
+      return rows.length ? rows : OV_DIV_MONTHLY.slice(-12);
+    }
+
+    function summarizeDividendMonths(months) {
+      let runAct = 0, runDelist = 0;
+      const enriched = months.map((d) => {
+        runAct = Number((runAct + d.actual).toFixed(3));
+        runDelist = Number((runDelist + (d.delistPnl || 0)).toFixed(3));
+        return Object.assign({}, d, {
+          cumActual: runAct,
+          cumNet: Number((runAct + runDelist).toFixed(3)),
+          cumDelist: runDelist
+        });
+      });
+      const first = enriched[0];
+      const latest = enriched[enriched.length - 1];
+      const totalActual = runAct;
+      const totalDelist = runDelist;
+      const delistCount = enriched.reduce((s, d) => s + (d.delistCount || 0), 0);
+      const offsetPct = totalActual > 0 && totalDelist < 0
+        ? (Math.abs(totalDelist) / totalActual) * 100
+        : 0;
+      const yrObj = OV_DIVIDENDS.find((y) => y.year === latest.year) || OV_DIVIDENDS[OV_DIVIDENDS.length - 1];
+      return {
+        rows: enriched,
+        first,
+        latest,
+        totalActual,
+        totalDelist,
+        delistCount,
+        offsetPct,
+        latestExpectedAnnual: yrObj.expected
+      };
+    }
+
+    function buildDividendDualStage(sum, gS, gE, gIsZoomed) {
+      const rows = sum.rows;
+      const W = 1040, H = 388;
+      const padL = 44, padR = 66, pw = W - padL - padR;
+      const topT = 14, topB = 212, topH = topB - topT;
+      const botT = 244, botB = 366, botH = botB - botT;
+
+      const n = rows.length;
+      const slotW = pw / Math.max(1, n);
+      const xOf = (i) => padL + slotW * (i + 0.5);
+      const barW = Math.max(4, Math.min(22, Math.floor(slotW * 0.56)));
+      const latest = sum.latest;
+      const endX = xOf(n - 1);
+      const pillX = W - padR + 8;
+
+      /* ===== 上轨：60 个月「预期年分红」阶梯面积曲线 + 目标线 + 3 类因果事件 + 线上 YoC 胶囊 ===== */
+      const maxExpRaw = Math.max(DIV_ANNUAL_GOAL, Math.max.apply(null, rows.map((r) => r.expectedAnnual)));
+      const maxExp = Math.ceil((maxExpRaw + 0.4) * 2) / 2;
+      const yExp = (v) => topT + ((maxExp - v) / maxExp) * topH;
+
+      const topTicks = [];
+      const expStep = maxExp > 5 ? 1.5 : 1;
+      for (let t = 0; t <= maxExp + 0.001; t += expStep) topTicks.push(Number(t.toFixed(1)));
+      const topGridSvg = topTicks.map((t) =>
+        '<line x1="' + padL + '" y1="' + yExp(t).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yExp(t).toFixed(1) + '" stroke="' + (t === 0 ? "rgba(148,163,184,0.40)" : "#eff1f5") + '" stroke-width="1"' + (t === 0 ? "" : ' stroke-dasharray="3 3"') + " />" +
+        '<text x="' + (padL - 8) + '" y="' + (yExp(t) + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" fill="var(--chart-axis)">' + (Number.isInteger(t) ? t : t.toFixed(1)) + "万</text>"
+      ).join("");
+
+      /* 年度目标参考线（¥6.00万） */
+      const yGoal = yExp(DIV_ANNUAL_GOAL);
+      const goalPct = Math.round((latest.expectedAnnual / DIV_ANNUAL_GOAL) * 100);
+      const goalLineSvg =
+        '<line x1="' + padL + '" y1="' + yGoal.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yGoal.toFixed(1) + '" stroke="rgba(154,110,50,0.48)" stroke-width="1.1" stroke-dasharray="4 3" />' +
+        '<text x="' + (padL + 6) + '" y="' + (yGoal - 5).toFixed(1) + '" font-size="9.6" font-weight="600" fill="#9a6e32">目标 ¥' + DIV_ANNUAL_GOAL.toFixed(2) + "万 · " + goalPct + "%</text>";
+
+      const ptsExp = rows.map((r, i) => xOf(i).toFixed(1) + "," + yExp(r.expectedAnnual).toFixed(1));
+      const areaExp = xOf(0).toFixed(1) + "," + yExp(0).toFixed(1) + " " + ptsExp.join(" ") + " " + endX.toFixed(1) + "," + yExp(0).toFixed(1);
+
+      /* 按分红金额随时间递增加深色度（严格横向渐变：垂直方向颜色均匀，绝非“离实线越近越深”） */
+      const minE = Math.min.apply(null, rows.map((r) => r.expectedAnnual));
+      const maxE = Math.max.apply(null, rows.map((r) => r.expectedAnnual));
+      const eSpan = Math.max(0.5, maxE - minE);
+      const areaStopsSvg = rows.map((r, i) => {
+        const off = n <= 1 ? "0%" : ((i / (n - 1)) * 100).toFixed(2) + "%";
+        const lv = Math.max(0, Math.min(1, (r.expectedAnnual - minE) / eSpan));
+        const op = (0.045 + lv * 0.235).toFixed(3);
+        return '<stop offset="' + off + '" stop-color="#8c2d38" stop-opacity="' + op + '" />';
+      }).join("");
+      const strokeStopsSvg = rows.map((r, i) => {
+        const off = n <= 1 ? "0%" : ((i / (n - 1)) * 100).toFixed(2) + "%";
+        const lv = Math.max(0, Math.min(1, (r.expectedAnnual - minE) / eSpan));
+        const rCh = Math.round(186 - lv * 72);
+        const gCh = Math.round(108 - lv * 74);
+        const bCh = Math.round(116 - lv * 72);
+        return '<stop offset="' + off + '" stop-color="rgb(' + rCh + "," + gCh + "," + bCh + ')" />';
+      }).join("");
+
+      /* 3 类因果事件加强标识（带外圈光晕 + 除名竖向因果虚线贯通下轨） */
+      let eventsSvg = "";
+      let delistDropSvg = "";
+      rows.forEach((r, i) => {
+        if (!r.event) return;
+        const cx = xOf(i);
+        const cy = yExp(r.expectedAnnual);
+        if (r.event.kind === "buy") {
+          eventsSvg +=
+            '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="7.2" fill="rgba(140,45,56,0.16)" style="pointer-events:none;" />' +
+            '<circle data-div-ev="buy" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4.3" fill="#8c2d38" stroke="#ffffff" stroke-width="1.6" style="pointer-events:none;" />';
+        } else if (r.event.kind === "raise") {
+          const p1 = cx.toFixed(1) + "," + (cy - 6.0).toFixed(1);
+          const p2 = (cx - 5.2).toFixed(1) + "," + (cy + 3.8).toFixed(1);
+          const p3 = (cx + 5.2).toFixed(1) + "," + (cy + 3.8).toFixed(1);
+          eventsSvg +=
+            '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="7.8" fill="rgba(154,110,50,0.18)" style="pointer-events:none;" />' +
+            '<polygon data-div-ev="raise" points="' + p1 + " " + p2 + " " + p3 + '" fill="#9a6e32" stroke="#ffffff" stroke-width="1.3" stroke-linejoin="round" style="pointer-events:none;" />';
+        } else if (r.event.kind === "delist") {
+          const p1 = (cx - 5.6).toFixed(1) + "," + (cy - 3.8).toFixed(1);
+          const p2 = (cx + 5.6).toFixed(1) + "," + (cy - 3.8).toFixed(1);
+          const p3 = cx.toFixed(1) + "," + (cy + 6.2).toFixed(1);
+          delistDropSvg += '<line x1="' + cx.toFixed(1) + '" y1="' + (cy + 6).toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + botB + '" stroke="rgba(62,92,110,0.34)" stroke-width="1.1" stroke-dasharray="3 2.5" style="pointer-events:none;" />';
+          eventsSvg +=
+            '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="8.8" fill="rgba(62,92,110,0.20)" style="pointer-events:none;" />' +
+            '<polygon data-div-ev="delist" points="' + p1 + " " + p2 + " " + p3 + '" fill="#3e5c6e" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round" style="pointer-events:none;" />' +
+            '<rect x="' + (cx - 24).toFixed(1) + '" y="' + Math.max(topT + 2, cy - 26).toFixed(1) + '" width="48" height="15" rx="4" fill="#eef3f6" stroke="rgba(62,92,110,0.38)" stroke-width="0.9" />' +
+            '<text x="' + cx.toFixed(1) + '" y="' + (Math.max(topT + 2, cy - 26) + 10.5).toFixed(1) + '" text-anchor="middle" font-size="8.8" font-weight="600" fill="#3e5c6e">除名换仓</text>';
+        }
+      });
+
+      /* 每年年末节点上方极简 YoC 微胶囊（直标当时整体实际股息率） */
+      let yocBadgesSvg = "";
+      let lastBadgeX = -999;
+      rows.forEach((r, i) => {
+        if (r.month !== 12 || i === n - 1) return;
+        const cx = xOf(i);
+        if (cx - lastBadgeX < 84 || endX - cx < 58) return;
+        lastBadgeX = cx;
+        const cy = yExp(r.expectedAnnual);
+        const by = Math.max(topT + 14, cy - 17);
+        yocBadgesSvg +=
+          '<rect x="' + (cx - 19).toFixed(1) + '" y="' + (by - 7).toFixed(1) + '" width="38" height="14" rx="7" fill="#fffaf7" stroke="rgba(140,45,56,0.22)" stroke-width="0.9" />' +
+          '<text x="' + cx.toFixed(1) + '" y="' + (by + 3.1).toFixed(1) + '" text-anchor="middle" font-size="8.8" font-weight="600" fill="#8c2d38">' + r.yocPct.toFixed(1) + "%</text>";
+      });
+
+      /* 右侧末端数值胶囊（对齐策略 A 右轴胶囊风格） */
+      const endExpY = yExp(latest.expectedAnnual);
+      const topPillsSvg =
+        '<circle cx="' + endX.toFixed(1) + '" cy="' + endExpY.toFixed(1) + '" r="3.4" fill="#8c2d38" stroke="#fff" stroke-width="1.4" />' +
+        '<rect x="' + pillX.toFixed(1) + '" y="' + (endExpY - 8.5).toFixed(1) + '" width="54" height="16" rx="4" fill="#8c2d38" />' +
+        '<text x="' + (pillX + 27).toFixed(1) + '" y="' + (endExpY + 2.8).toFixed(1) + '" text-anchor="middle" font-size="9.4" font-weight="600" fill="#ffffff">¥' + latest.expectedAnnual.toFixed(2) + "万</text>" +
+        '<rect x="' + pillX.toFixed(1) + '" y="' + (endExpY + 11).toFixed(1) + '" width="54" height="15" rx="4" fill="var(--surface-muted)" stroke="var(--border)" />' +
+        '<text x="' + (pillX + 27).toFixed(1) + '" y="' + (endExpY + 21.5).toFixed(1) + '" text-anchor="middle" font-size="9.0" font-weight="600" fill="#8c2d38">' + latest.yocPct.toFixed(1) + "% 息</text>";
+
+      const legendHtml =
+        '<span class="ev-leg-item"><span class="ev-leg-line" style="background:#8c2d38;"></span>预期年分红</span>' +
+        '<span class="ev-leg-item"><i class="ev-ml-buy"></i>买入</span>' +
+        '<span class="ev-leg-item"><i class="ev-ml-raise"></i>提息</span>' +
+        '<span class="ev-leg-item"><i class="ev-ml-sell"></i>除名</span>' +
+        '<span class="ev-leg-item"><i class="ev-leg-sq" style="background:#9a6e32;"></i>月实收</span>' +
+        '<span class="ev-leg-item"><i class="ev-leg-sq" style="background:#3e5c6e;"></i>除名损益</span>';
+
+      /* ===== 下轨：独立冷灰底板 · 月度实收脉冲（向上）vs 除名损益（向下） ===== */
+      const maxBarVal = Math.max(0.5, Math.max.apply(null, rows.map((d) => d.actual + (d.pending || 0))));
+      const maxDiv = Math.max(0.6, Math.ceil(maxBarVal * 5) / 5);
+      const maxNegAbs = Math.max(0.14, Math.max.apply(null, rows.map((d) => Math.abs(Math.min(0, d.delistPnl || 0)))));
+      const negFloor = Math.max(0.2, Math.ceil(maxNegAbs * 5) / 5);
+
+      const posZoneH = Math.round(botH * 0.72);
+      const negZoneH = botH - posZoneH;
+      const yZero = botT + posZoneH;
+      const yPos = (v) => yZero - (v / maxDiv) * (posZoneH - 10);
+      const yNeg = (v) => yZero + (Math.abs(v) / negFloor) * (negZoneH - 10);
+
+      const botGridSvg =
+        '<line x1="' + padL + '" y1="' + yPos(maxDiv).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yPos(maxDiv).toFixed(1) + '" stroke="#e9ecf1" stroke-width="1" stroke-dasharray="3 3" />' +
+        '<text x="' + (padL - 8) + '" y="' + (yPos(maxDiv) + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.6" fill="var(--chart-axis)">' + maxDiv.toFixed(1) + "万</text>" +
+        '<line x1="' + padL + '" y1="' + yPos(maxDiv / 2).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yPos(maxDiv / 2).toFixed(1) + '" stroke="#e9ecf1" stroke-width="1" stroke-dasharray="3 3" />' +
+        '<text x="' + (padL - 8) + '" y="' + (yPos(maxDiv / 2) + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.6" fill="var(--chart-axis)">' + (maxDiv / 2).toFixed(1) + "万</text>" +
+        '<line x1="' + padL + '" y1="' + yZero.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yZero.toFixed(1) + '" stroke="rgba(100,116,139,0.48)" stroke-width="1.05" />' +
+        '<text x="' + (padL - 8) + '" y="' + (yZero + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.6" font-weight="600" fill="var(--text-secondary)">0万</text>' +
+        '<text x="' + (padL - 8) + '" y="' + (yNeg(-negFloor) + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.2" fill="var(--mkt-down)">−' + negFloor.toFixed(1) + "万</text>";
+
+      let barsSvg = "";
+      rows.forEach((d, i) => {
+        const cx = xOf(i);
+        const bx = (cx - barW / 2).toFixed(1);
+        if (d.actual > 0.005) {
+          const yAct = yPos(d.actual);
+          const hAct = Math.max(2, yZero - yAct);
+          barsSvg += '<rect x="' + bx + '" y="' + yAct.toFixed(1) + '" width="' + barW + '" height="' + hAct.toFixed(1) + '" rx="1.8" fill="url(#evDivBarGrad)" />';
+        }
+        if ((d.pending || 0) > 0.005) {
+          const yBase = d.actual > 0.005 ? yPos(d.actual) : yZero;
+          const yPend = yPos(d.actual + d.pending);
+          const hPend = Math.max(3, yBase - yPend);
+          barsSvg += '<rect x="' + bx + '" y="' + yPend.toFixed(1) + '" width="' + barW + '" height="' + hPend.toFixed(1) + '" rx="1.8" fill="rgba(154,110,50,0.16)" stroke="#9a6e32" stroke-width="1" stroke-dasharray="2.5 2" />';
+        }
+        if ((d.delistPnl || 0) < 0) {
+          const yEnd = yNeg(d.delistPnl);
+          const hNeg = Math.max(6, yEnd - yZero);
+          const nBarW = Math.max(barW, 7);
+          const nbx = (cx - nBarW / 2).toFixed(1);
+          const lblAnchor = cx > W - padR - 86 ? "end" : "start";
+          const lblX = lblAnchor === "end" ? (cx - nBarW / 2 - 4) : (cx + nBarW / 2 + 4);
+          barsSvg +=
+            '<rect x="' + nbx + '" y="' + yZero.toFixed(1) + '" width="' + nBarW + '" height="' + hNeg.toFixed(1) + '" rx="1.6" fill="#3e5c6e" />' +
+            '<text x="' + lblX.toFixed(1) + '" y="' + Math.min(botB - 3, yZero + hNeg + 2).toFixed(1) + '" text-anchor="' + lblAnchor + '" font-size="9.2" font-weight="600" fill="#3e5c6e">−' + Math.abs(d.delistPnl).toFixed(2) + "万</text>";
+        }
+      });
+
+      const xCount = Math.min(6, Math.max(1, n - 1));
+      const xLabels = [];
+      for (let k = 0; k <= xCount; k++) {
+        const idx = n === 1 ? 0 : Math.round((k / xCount) * (n - 1));
+        if (!xLabels.some((x) => x.idx === idx)) xLabels.push({ idx, lbl: rows[idx].ym });
+      }
+      const xAxisSvg = xLabels.map((xl, idx) =>
+        '<text x="' + xOf(xl.idx).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (idx === 0 ? "start" : idx === xLabels.length - 1 ? "end" : "middle") + '" font-size="10" fill="var(--chart-axis)">' + xl.lbl + "</text>"
+      ).join("");
+
+      const selX1 = padL + (gS / OV_MAX) * pw;
+      const selX2 = padL + (gE / OV_MAX) * pw;
+      const selW = Math.max(16, selX2 - selX1);
+      const winFill = gIsZoomed ? "rgba(140, 45, 56, 0.20)" : "rgba(148, 163, 184, 0.30)";
+      const winStroke = gIsZoomed ? "#8c2d38" : "#94a3b8";
+
+      return {
+        html:
+          '<div class="ev-chart-shell" data-chart="div-dual" data-div-months="' + n + '">' +
+            '<div class="ev-chart-top">' +
+              '<div class="ev-legend">' + legendHtml + "</div>" +
+              '<span class="ev-div-span">' + n + " 个月 · 胶囊为整体股息率</span>" +
+            "</div>" +
+            '<div class="ev-svg-wrap" data-role="div-svg-wrap">' +
+              '<svg class="ev-svg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="永续红利预期年分红与月度实收除名损益">' +
+                "<defs>" +
+                  '<linearGradient id="evDivProgArea" gradientUnits="userSpaceOnUse" x1="' + padL + '" y1="0" x2="' + (W - padR) + '" y2="0">' +
+                    areaStopsSvg +
+                  "</linearGradient>" +
+                  '<linearGradient id="evDivProgStroke" gradientUnits="userSpaceOnUse" x1="' + padL + '" y1="0" x2="' + (W - padR) + '" y2="0">' +
+                    strokeStopsSvg +
+                  "</linearGradient>" +
+                  '<linearGradient id="evDivBarGrad" x1="0" y1="0" x2="0" y2="1">' +
+                    '<stop offset="0%" stop-color="#b07c3e" stop-opacity="0.90" />' +
+                    '<stop offset="100%" stop-color="#8c5d28" stop-opacity="0.98" />' +
+                  "</linearGradient>" +
+                "</defs>" +
+                topGridSvg +
+                goalLineSvg +
+                delistDropSvg +
+                '<polygon points="' + areaExp + '" fill="url(#evDivProgArea)" />' +
+                (n >= 2 ? '<polyline fill="none" stroke="url(#evDivProgStroke)" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="' + ptsExp.join(" ") + '" />' : "") +
+                eventsSvg +
+                yocBadgesSvg +
+                topPillsSvg +
+                '<text x="' + padL + '" y="' + (botT - 8) + '" font-size="10.2" font-weight="600" fill="var(--text-muted)">月度实收 &amp; 除名损益</text>' +
+                '<rect class="ev-dd-trough" x="' + padL + '" y="' + botT + '" width="' + pw + '" height="' + botH + '" rx="4" fill="#f7f8fa" stroke="#e6e9ef" stroke-width="0.9" />' +
+                botGridSvg +
+                barsSvg +
+                '<line data-role="div-xhair" x1="0" y1="' + topT + '" x2="0" y2="' + botB + '" stroke="var(--gray-400)" stroke-width="1" stroke-dasharray="3 2" visibility="hidden" />' +
+                '<circle data-role="div-dot-a" cx="0" cy="0" r="3.8" fill="#8c2d38" stroke="#fff" stroke-width="1.5" visibility="hidden" />' +
+                xAxisSvg +
+                '<rect class="ev-div-hit" data-role="div-hit" x="' + padL + '" y="' + topT + '" width="' + pw + '" height="' + (botB - topT) + '" fill="transparent" style="cursor:' + (gIsZoomed ? "grab" : "crosshair") + ';" />' +
+              "</svg>" +
+              '<div class="ev-tooltip" data-role="div-tip"></div>' +
+            "</div>" +
+            '<div class="ev-brush-wrap" data-div-brush>' +
+              '<svg class="ev-brush-svg" viewBox="0 0 ' + W + ' 16" preserveAspectRatio="xMidYMid meet" role="region" aria-label="策略 C 时间轴拖动与缩放条">' +
+                '<rect data-brush-part="track" x="' + padL + '" y="5" width="' + pw + '" height="6" rx="3" fill="#e4e4e7" style="cursor:pointer;"/>' +
+                '<rect data-brush-part="move" x="' + selX1.toFixed(1) + '" y="5" width="' + selW.toFixed(1) + '" height="6" rx="3" fill="' + winFill + '" stroke="' + winStroke + '" stroke-width="1" style="cursor:grab;"/>' +
+                '<rect data-brush-part="left" x="' + (selX1 - 4).toFixed(1) + '" y="2" width="8" height="12" rx="3" fill="#ffffff" stroke="' + winStroke + '" stroke-width="1.3" style="cursor:ew-resize;"/>' +
+                '<rect data-brush-part="right" x="' + (selX1 + selW - 4).toFixed(1) + '" y="2" width="8" height="12" rx="3" fill="#ffffff" stroke="' + winStroke + '" stroke-width="1.3" style="cursor:ew-resize;"/>' +
+              "</svg>" +
+            "</div>" +
+          "</div>",
+        meta: { W, padL, padR, pw, n, rows, xOf, yExp, isZoomed: gIsZoomed }
+      };
+    }
+
+    function renderDividendDiag(sum) {
+      const rows = sum.rows;
+      const first = sum.first;
+      const latest = sum.latest;
+      const ymSet = {};
+      rows.forEach((d) => { ymSet[d.ym] = true; });
+
+      const visBuys = DIV_BUY_RECORDS.filter((r) => ymSet[r.ym]);
+      const buySample = visBuys.length ? visBuys : DIV_BUY_RECORDS;
+      const avgBuyYld = buySample.reduce((s, r) => s + r.buyYld, 0) / buySample.length;
+      const avgSpread = buySample.reduce((s, r) => s + r.spread, 0) / buySample.length;
+      const avgP5 = Math.round(buySample.reduce((s, r) => s + r.p5, 0) / buySample.length);
+      const avgP10 = Math.round(buySample.reduce((s, r) => s + r.p10, 0) / buySample.length);
+
+      const dRows = DIV_DELIST_RECORDS.filter((r) => ymSet[r.ym]);
+      const delistVal = sum.totalDelist < 0 ? ("−¥" + Math.abs(sum.totalDelist).toFixed(2) + "万") : "¥0.00万";
+      const delistTotalNet = dRows.reduce((s, r) => s + r.capPnl + r.divHeld, 0);
+
+      let maxPoolPct = 0, maxPoolYm = latest.ym;
+      rows.forEach((r) => {
+        const pct = (r.poolCash / Math.max(1, r.cost)) * 100;
+        if (pct > maxPoolPct) { maxPoolPct = pct; maxPoolYm = r.ym; }
+      });
+      const buyMonthCnt = rows.filter((r) => r.event && r.event.kind === "buy").length;
+      const winPct = Math.round((buyMonthCnt / Math.max(1, rows.length)) * 100);
+      const curSpread = latest.yocPct - latest.rf10y;
+      const rfDiffBp = Math.round((latest.rf10y - first.rf10y) * 100);
+
+      const layers = [
+        {
+          id: "env",
+          step: "① 利率与买点环境",
+          tag: maxPoolPct >= 30 ? { label: "阶段偏贵", cls: "info" } : { label: "环境友好", cls: "ok" },
+          val: "+" + curSpread.toFixed(2) + "%",
+          valCls: "ev-pos",
+          desc: "10Y 国债 " + first.rf10y.toFixed(2) + "% → " + latest.rf10y.toFixed(2) + "% · 待投峰值 " + Math.round(maxPoolPct) + "%"
+        },
+        {
+          id: "buy",
+          step: "② 买点质量与股息成长",
+          tag: { label: "低价高息", cls: "ok" },
+          val: avgBuyYld.toFixed(2) + "% 均买",
+          valCls: "ev-gold",
+          desc: "5 年分位 " + avgP5 + "% · 10 年利差 " + avgP10 + "%"
+        },
+        {
+          id: "delist",
+          step: "③ 除名排雷与本金损耗",
+          tag: dRows.length === 0 ? { label: "0 笔除名", cls: "ok" } : (sum.offsetPct <= 10 ? { label: "损耗极低", cls: "ok" } : { label: "损耗偏高", cls: "warn" }),
+          val: delistVal,
+          valCls: sum.totalDelist < 0 ? "ev-neg" : "ev-gold",
+          desc: dRows.length === 0
+            ? "区间内 0 笔除名 · 0.0% 抵消收息"
+            : ("仅抵消实收 " + sum.offsetPct.toFixed(1) + "% · 单笔本息净益 " + (delistTotalNet >= 0 ? "+" : "−") + "¥" + Math.abs(delistTotalNet).toFixed(2) + "万")
+        },
+        {
+          id: "exec",
+          step: "④ 执行纪律与主观改选",
+          tag: { label: "严守纪律", cls: "ok" },
+          val: "+0.35% YoC",
+          valCls: "ev-pos",
+          desc: "0 笔追高/违纪卖 · 满 1 年免税 72%"
+        }
       ];
-      const buyQualityRows = [
-        { date: "2026-07-22", name: "通信运营 A", track: "通信网络", buyYield: "5.16%", spread: "+1.68%", pctile: "71%", status: "有效（正利差）" },
-        { date: "2026-03-10", name: "清洁水电 A", track: "公共能源", buyYield: "4.69%", spread: "+1.24%", pctile: "68%", status: "有效（正利差）" },
-        { date: "2025-09-18", name: "大型银行 A", track: "国有金融", buyYield: "5.90%", spread: "+2.15%", pctile: "79%", status: "有效（高息直通）" },
-        { date: "2025-06-12", name: "东南高速", track: "基建交运", buyYield: "6.09%", spread: "+2.40%", pctile: "84%", status: "有效（高息直通）" }
-      ];
-      const l4History = [
-        { date: "2026-05-06", name: "北方路桥", track: "基建交运", reason: "连续 2 个完整财年常规 DPS 较峰值降幅超红线", action: "待年度体检除名（资金 100% 回流 C 池）" }
-      ];
+
+      let evHead = "", evBody = "";
+      if (divDiagLayer === "env") {
+        const envCards = [
+          {
+            k: "10Y 国债无风险锚",
+            ctrl: "期初 " + first.rf10y.toFixed(2) + "%",
+            treat: "期末 " + latest.rf10y.toFixed(2) + "%",
+            delta: (rfDiffBp >= 0 ? "+" : "−") + Math.abs(rfDiffBp) + "bp",
+            cls: rfDiffBp <= 0 ? "ev-gold" : "ev-neg"
+          },
+          {
+            k: "达买点成交节奏",
+            ctrl: "区间 " + rows.length + " 个月",
+            treat: buyMonthCnt + " 个击球月（" + winPct + "%）",
+            delta: winPct >= 15 ? "窗口充裕" : "偏贵等待",
+            cls: winPct >= 15 ? "ev-pos" : "ev-gold"
+          },
+          {
+            k: "待投池峰值占比",
+            ctrl: "峰值月 " + maxPoolYm,
+            treat: "最高闲置 " + maxPoolPct.toFixed(1) + "%",
+            delta: maxPoolPct >= 30 ? "估值偏贵蓄水" : "资金高效",
+            cls: "ev-gold"
+          }
+        ];
+        const envRows = [
+          { track: "通信网络", avgYld: "4.85%", thresh: "3.80%", p5: "93%", p10: "91%", buys: "3 笔", state: "击球区", cls: "up" },
+          { track: "基建交运", avgYld: "5.12%", thresh: "3.80%", p5: "68%", p10: "84%", buys: "4 笔", state: "达标可买", cls: "gold" },
+          { track: "国有金融", avgYld: "4.96%", thresh: "4.20%", p5: "42%", p10: "78%", buys: "3 笔", state: "绝对低分位·利差厚", cls: "gold" },
+          { track: "公共能源", avgYld: "3.64%", thresh: "3.80%", p5: "28%", p10: "61%", buys: "0 笔", state: "偏贵等待", cls: "flat" }
+        ];
+        evHead = "<strong>① 利率与全池买点环境（区分外部偏贵等待 vs 规则失效）</strong><span>10Y 国债 " + latest.rf10y.toFixed(2) + "%</span>";
+        evBody =
+          '<div class="ev-rule-cards">' +
+            envCards.map((c) =>
+              '<div class="ev-rule-card"><div class="ev-rule-card-top"><span>' + c.k + '</span><strong class="' + c.cls + '">' + c.delta + '</strong></div><div class="ev-rule-card-val"><span class="ev-muted">' + c.ctrl + "</span><span>→ <strong>" + c.treat + "</strong></span></div></div>"
+            ).join("") +
+          "</div>" +
+          '<table class="ev-table ev-table--fixed">' +
+            '<colgroup><col style="width:14%;"><col style="width:12%;"><col style="width:12%;"><col style="width:12%;"><col style="width:14%;"><col style="width:12%;"><col style="width:24%;"></colgroup>' +
+            '<thead><tr><th>特许赛道</th><th class="ev-num">当前均息</th><th class="ev-num">买点门槛</th><th class="ev-num">5 年分位</th><th class="ev-num">10 年利差分位</th><th class="ev-num">区间买点</th><th>估值状态</th></tr></thead><tbody>' +
+            envRows.map((r) =>
+              "<tr><td><strong>" + r.track + '</strong></td><td class="ev-num"><strong class="ev-gold">' + r.avgYld + '</strong></td><td class="ev-num">' + r.thresh + '</td><td class="ev-num">' + r.p5 + '</td><td class="ev-num ev-pos"><strong>' + r.p10 + '</strong></td><td class="ev-num">' + r.buys + '</td><td><span class="ev-regime-tag ev-regime-tag--' + r.cls + '">' + r.state + "</span></td></tr>"
+            ).join("") +
+          "</tbody></table>";
+      } else if (divDiagLayer === "buy") {
+        const buyCards = [
+          {
+            k: "区间均买股息率",
+            ctrl: "均超国债 +" + avgSpread.toFixed(2) + "%",
+            treat: "均买 " + avgBuyYld.toFixed(2) + "%",
+            delta: visBuys.length + " 笔成交",
+            cls: "ev-gold"
+          },
+          {
+            k: "双周期估值分位",
+            ctrl: "近 5 年绝对 " + avgP5 + "%",
+            treat: "10 年利差 " + avgP10 + "%",
+            delta: avgP10 >= 75 ? "跨周期低买" : "中性区间",
+            cls: avgP10 >= 75 ? "ev-pos" : "ev-gold"
+          },
+          {
+            k: "赛道上限与 DPS 成长",
+            ctrl: "单赛道上限 ≤ 35%",
+            treat: "最高 34.6% · DPS +4.4%/年",
+            delta: "4 赛道合规",
+            cls: "ev-pos"
+          }
+        ];
+
+        evHead =
+          '<div style="display:flex;align-items:center;gap:8px;"><strong>② 买点质量与股息成长（5 年分位 + 10 年超国债利差分位）</strong></div>' +
+          '<div class="ev-seg" role="group" aria-label="买点与赛道视图">' +
+            '<button type="button" class="ev-seg-btn" data-div-buy-sub="buys" aria-pressed="' + (divBuySub === "buys") + '">历史买点 (' + visBuys.length + ")</button>" +
+            '<button type="button" class="ev-seg-btn" data-div-buy-sub="tracks" aria-pressed="' + (divBuySub === "tracks") + '">赛道与 DPS</button>' +
+          "</div>";
+
+        if (divBuySub === "tracks") {
+          /* 四赛道预期年分红精确加总 = ¥4.86万（100.0%），与第一页及工作台单一事实源一致 */
+          const sRows = [
+            { track: "基建交运", annual: "¥1.68万", share: "34.6%", yoc: "6.8%", dps3y: "+4.5%/年", status: "≤35% 合规", cls: "gold" },
+            { track: "国有金融", annual: "¥1.46万", share: "30.0%", yoc: "6.4%", dps3y: "+2.6%/年", status: "≤35% 合规", cls: "gold" },
+            { track: "通信网络", annual: "¥1.14万", share: "23.5%", yoc: "5.1%", dps3y: "+6.4%/年", status: "≤35% 合规", cls: "gold" },
+            { track: "公共能源", annual: "¥0.58万", share: "11.9%", yoc: "5.6%", dps3y: "+4.1%/年", status: "低配待补",  cls: "flat" }
+          ];
+          evBody =
+            '<div class="ev-rule-cards">' +
+              buyCards.map((c) =>
+                '<div class="ev-rule-card"><div class="ev-rule-card-top"><span>' + c.k + '</span><strong class="' + c.cls + '">' + c.delta + '</strong></div><div class="ev-rule-card-val"><span class="ev-muted">' + c.ctrl + "</span><span>→ <strong>" + c.treat + "</strong></span></div></div>"
+              ).join("") +
+            "</div>" +
+            '<table class="ev-table ev-table--fixed">' +
+              '<colgroup><col style="width:16%;"><col style="width:15%;"><col style="width:14%;"><col style="width:14%;"><col style="width:18%;"><col style="width:23%;"></colgroup>' +
+              '<thead><tr><th>特许赛道</th><th class="ev-num">预期年分红</th><th class="ev-num">现金流占比</th><th class="ev-num">赛道 YoC</th><th class="ev-num">3 年 DPS 增速</th><th>上限校验 (≤35%)</th></tr></thead><tbody>' +
+              sRows.map((r) =>
+                "<tr><td><strong>" + r.track + '</strong></td><td class="ev-num"><strong class="ev-gold">' + r.annual + '</strong></td><td class="ev-num">' + r.share + '</td><td class="ev-num">' + r.yoc + '</td><td class="ev-num ev-pos"><strong>' + r.dps3y + '</strong></td><td><span class="ev-regime-tag ev-regime-tag--' + r.cls + '">' + r.status + "</span></td></tr>"
+              ).join("") +
+              '<tr><td><strong>合计</strong></td><td class="ev-num"><strong class="ev-gold">¥4.86万</strong></td><td class="ev-num"><strong>100.0%</strong></td><td class="ev-num">—</td><td class="ev-num ev-pos"><strong>+4.4%/年</strong></td><td class="ev-muted">与顶栏预期年分红一致</td></tr>' +
+            "</tbody></table>";
+        } else {
+          evBody =
+            '<div class="ev-rule-cards">' +
+              buyCards.map((c) =>
+                '<div class="ev-rule-card"><div class="ev-rule-card-top"><span>' + c.k + '</span><strong class="' + c.cls + '">' + c.delta + '</strong></div><div class="ev-rule-card-val"><span class="ev-muted">' + c.ctrl + "</span><span>→ <strong>" + c.treat + "</strong></span></div></div>"
+              ).join("") +
+            "</div>" +
+            (!visBuys.length
+              ? '<div class="ev-empty" style="padding:24px 0;">当前所选区间内无买入成交记录。</div>'
+              : '<table class="ev-table ev-table--fixed">' +
+                  '<colgroup><col style="width:9%;"><col style="width:14%;"><col style="width:11%;"><col style="width:10%;"><col style="width:10%;"><col style="width:10%;"><col style="width:11%;"><col style="width:12%;"><col style="width:13%;"></colgroup>' +
+                  '<thead><tr><th>买入月</th><th>标的</th><th>赛道</th><th class="ev-num">买点股息</th><th class="ev-num">当前股息</th><th class="ev-num">5 年分位</th><th class="ev-num">超国债利差</th><th class="ev-num">10年利差分位</th><th>触发通道</th></tr></thead><tbody>' +
+                  visBuys.map((r) =>
+                    "<tr><td>" + r.ym + "</td><td><strong>" + escapeHtml(r.name) + "</strong></td><td>" + r.track +
+                    '</td><td class="ev-num"><strong class="ev-gold">' + r.buyYld.toFixed(2) + '%</strong></td>' +
+                    '<td class="ev-num ev-muted">' + r.curYld + '</td>' +
+                    '<td class="ev-num">' + r.p5 + '%</td>' +
+                    '<td class="ev-num ev-pos">+' + r.spread.toFixed(2) + '%</td>' +
+                    '<td class="ev-num ev-pos"><strong>' + r.p10 + '%</strong></td>' +
+                    '<td><span class="ev-regime-tag ev-regime-tag--' + (r.p10 >= 90 ? "up" : "gold") + '">' + r.tag + "</span></td></tr>"
+                  ).join("") +
+                "</tbody></table>");
+        }
+      } else if (divDiagLayer === "delist") {
+        const delistCards = [
+          {
+            k: "区间除名频次",
+            ctrl: "核心在持约 10 只",
+            treat: dRows.length + " 笔除名",
+            delta: dRows.length === 0 ? "0 踩雷" : "低换手排雷",
+            cls: "ev-pos"
+          },
+          {
+            k: "资本损益抵消实收",
+            ctrl: "区间实收 ¥" + sum.totalActual.toFixed(2) + "万",
+            treat: delistVal + "（抵消 " + sum.offsetPct.toFixed(1) + "%）",
+            delta: sum.offsetPct <= 10 ? "极低损耗" : "需复核",
+            cls: sum.offsetPct <= 10 ? "ev-gold" : "ev-neg"
+          },
+          {
+            k: "除名标的本息总净益",
+            ctrl: "资本盈亏 + 持有期收息",
+            treat: dRows.length ? ((delistTotalNet >= 0 ? "+" : "−") + "¥" + Math.abs(delistTotalNet).toFixed(2) + "万") : "¥0.00万",
+            delta: dRows.length ? (delistTotalNet >= 0 ? "本息仍为正" : "本息净亏") : "区间无除名",
+            cls: dRows.length && delistTotalNet < 0 ? "ev-neg" : "ev-pos"
+          }
+        ];
+        evHead =
+          "<strong>③ 除名清仓资本损益 vs 收息抵消核算（核心失效检验）</strong>" +
+          "<span>实收 ¥" + sum.totalActual.toFixed(2) + "万 · 除名损益 " + delistVal + "（抵消 " + sum.offsetPct.toFixed(1) + "%）</span>";
+        evBody =
+          '<div class="ev-rule-cards">' +
+            delistCards.map((c) =>
+              '<div class="ev-rule-card"><div class="ev-rule-card-top"><span>' + c.k + '</span><strong class="' + c.cls + '">' + c.delta + '</strong></div><div class="ev-rule-card-val"><span class="ev-muted">' + c.ctrl + "</span><span>→ <strong>" + c.treat + "</strong></span></div></div>"
+            ).join("") +
+          "</div>" +
+          (!dRows.length
+            ? '<div class="ev-empty" style="padding:24px 0;">当前所选日期区间内无除名清仓记录（资本损耗 ¥0.00万，0.0% 抵消收息）。</div>'
+            : '<table class="ev-table ev-table--fixed">' +
+                '<colgroup><col style="width:9%;"><col style="width:13%;"><col style="width:10%;"><col style="width:10%;"><col style="width:11%;"><col style="width:10%;"><col style="width:11%;"><col style="width:26%;"></colgroup>' +
+                '<thead><tr><th>清仓月</th><th>除名标的</th><th class="ev-num">投入成本</th><th class="ev-num">清仓净得</th><th class="ev-num">资本盈亏</th><th class="ev-num">持有收息</th><th class="ev-num">单笔总净益</th><th>触发红线</th></tr></thead><tbody>' +
+                dRows.map((r) => {
+                  const net = r.capPnl + r.divHeld;
+                  return (
+                    "<tr><td>" + r.ym + "</td><td><strong>" + escapeHtml(r.name) + '</strong></td>' +
+                    '<td class="ev-num">¥' + r.cost.toFixed(2) + "万</td>" +
+                    '<td class="ev-num">¥' + r.proceeds.toFixed(2) + "万</td>" +
+                    '<td class="ev-num ev-neg"><strong>−¥' + Math.abs(r.capPnl).toFixed(2) + "万</strong></td>" +
+                    '<td class="ev-num ev-gold">+¥' + r.divHeld.toFixed(2) + "万</td>" +
+                    '<td class="ev-num ' + (net >= 0 ? "ev-pos" : "ev-neg") + '"><strong>' + (net >= 0 ? "+" : "−") + "¥" + Math.abs(net).toFixed(2) + "万</strong></td>" +
+                    '<td class="ev-muted">' + escapeHtml(r.reason) + "</td></tr>"
+                  );
+                }).join("") +
+              "</tbody></table>");
+      } else {
+        const execCards = [
+          { k: "纪律底线校验", ctrl: "追高买入 / 违纪止损卖", treat: "0 笔违纪", delta: "严守铁律", cls: "ev-pos" },
+          { k: "红利税负沉淀", ctrl: "满 1 年免税持仓", treat: "72%（7 / 10 只免税）", delta: "税损极低", cls: "ev-gold" },
+          { k: "主观池内改选", ctrl: "仅限达买点池内替换", treat: "1 笔替换 · +0.35% YoC", delta: "正向加分", cls: "ev-pos" }
+        ];
+        const jRows = [
+          { date: "2026-07-22", paper: "规则推荐：通信运营 B (5.16%)", live: "次日限价成交", delta: "0 偏离", tag: "合规执行", cls: "gold" },
+          { date: "2026-05-06", paper: "年度体检：北方路桥除名",      live: "次日清仓并回流 C 池", delta: "0 偏离", tag: "按规除名", cls: "down" },
+          { date: "2025-06-12", paper: "规则原推：华南港口 (5.74%)",   live: "池内改选：东南高速 (6.09%)", delta: "+0.35% YoC", tag: "池内改选", cls: "up" }
+        ];
+        evHead = "<strong>④ 执行纪律、税负沉淀与主观改选留痕（实盘 vs 纸面）</strong><span>0 笔追高 · 0 笔情绪化卖出</span>";
+        evBody =
+          '<div class="ev-rule-cards">' +
+            execCards.map((c) =>
+              '<div class="ev-rule-card"><div class="ev-rule-card-top"><span>' + c.k + '</span><strong class="' + c.cls + '">' + c.delta + '</strong></div><div class="ev-rule-card-val"><span class="ev-muted">' + c.ctrl + "</span><span>→ <strong>" + c.treat + "</strong></span></div></div>"
+            ).join("") +
+          "</div>" +
+          '<table class="ev-table ev-table--fixed">' +
+            '<colgroup><col style="width:13%;"><col style="width:27%;"><col style="width:27%;"><col style="width:15%;"><col style="width:18%;"></colgroup>' +
+            '<thead><tr><th>日期</th><th>纸面规则推荐</th><th>实盘执行动作</th><th class="ev-num">YoC / 偏离</th><th>系统分类</th></tr></thead><tbody>' +
+            jRows.map((r) => "<tr><td>" + r.date + '</td><td class="ev-muted">' + r.paper + "</td><td><strong>" + r.live + '</strong></td><td class="ev-num ev-pos"><strong>' + r.delta + '</strong></td><td><span class="ev-regime-tag ev-regime-tag--' + r.cls + '">' + r.tag + "</span></td></tr>").join("") +
+          "</tbody></table>";
+      }
+
+      return (
+        '<div class="ev-diag-grid">' +
+          layers.map((l) =>
+            '<button type="button" class="ev-diag-card" data-div-diag="' + l.id + '" aria-selected="' + (divDiagLayer === l.id) + '">' +
+              '<div class="ev-diag-top"><span class="ev-diag-step">' + l.step + '</span><span class="ev-diag-tag ev-diag-tag--' + l.tag.cls + '">' + l.tag.label + "</span></div>" +
+              '<div class="ev-diag-val ' + l.valCls + '">' + l.val + "</div>" +
+              '<div class="ev-diag-desc">' + l.desc + "</div>" +
+            "</button>"
+          ).join("") +
+        "</div>" +
+        '<div class="ev-evidence"><div class="ev-evidence-bar">' + evHead + '</div><div class="ev-evidence-body">' + evBody + "</div></div>"
+      );
+    }
+
+    function renderDividendEval(isWarn, startDate, endDate, gS, gE, gIsZoomed) {
+      const months = getDividendMonthlySlice(startDate, endDate);
+      const sum = summarizeDividendMonths(months);
+      const latest = sum.latest;
+      const delistDisp = sum.totalDelist < 0 ? ("−¥" + Math.abs(sum.totalDelist).toFixed(2) + "万") : "¥0.00万";
 
       const verdictHtml =
         '<div class="ev-verdict-bar"><div class="ev-verdict-left">' +
-          '<span class="ev-pill-verdict ' + (isWarn ? "ev-pill-verdict--warn" : "ev-pill-verdict--ok") + '">' + (isWarn ? "留意：1 只触发 L4 除名" : "收息有效") + "</span>" +
+          '<span class="ev-pill-verdict ' + (isWarn ? "ev-pill-verdict--warn" : "ev-pill-verdict--ok") + '">' + (isWarn ? "留意：1 只触发除名" : "收息有效") + "</span>" +
           '<div class="ev-hero-metrics">' +
-            '<span class="ev-hm">预期年分红 <strong class="ev-gold">¥' + latest.expected.toFixed(2) + "万</strong></span>" +
-            '<span class="ev-hm ev-hm--sub">成本股息率 YoC <strong>' + latest.yoc + "</strong></span>" +
-            '<span class="ev-hm ev-hm--sub">本年已收 <strong>¥' + latest.actual.toFixed(2) + "万</strong></span>" +
-            '<span class="ev-hm ev-hm--sub">L3 均买分位 <strong>75.5%</strong></span>' +
-            '<span class="ev-hm ev-hm--sub">L4 除名 <strong>1 笔</strong></span>' +
+            '<span class="ev-hm">预期年分红 <strong class="ev-gold">¥' + latest.expectedAnnual.toFixed(2) + "万</strong></span>" +
+            '<span class="ev-hm ev-hm--sub">投入本金 <strong>¥' + latest.cost.toFixed(1) + "万</strong></span>" +
+            '<span class="ev-hm ev-hm--sub">实际股息率 <strong>' + latest.yocPct.toFixed(1) + "%</strong></span>" +
+            '<span class="ev-hm ev-hm--sub">区间实收 <strong class="ev-gold">¥' + sum.totalActual.toFixed(2) + "万</strong></span>" +
+            '<span class="ev-hm ev-hm--sub">除名损益 <strong class="' + (sum.totalDelist < 0 ? "ev-neg" : "") + '">' + delistDisp + "</strong>（抵消 " + sum.offsetPct.toFixed(1) + "%）</span>" +
           "</div>" +
         '</div><div class="ev-verdict-right">' +
           '<div class="ev-view-tabs" role="tablist">' +
-            '<button type="button" class="ev-view-tab" role="tab" data-view="main" aria-selected="' + (activeView === "main") + '">年收息 &amp; 赛道分布</button>' +
-            '<button type="button" class="ev-view-tab" role="tab" data-view="diag" aria-selected="' + (activeView === "diag") + '">L3 买点与 L4 体检</button>' +
+            '<button type="button" class="ev-view-tab" role="tab" data-view="main" aria-selected="' + (activeView === "main") + '">收息走势</button>' +
+            '<button type="button" class="ev-view-tab" role="tab" data-view="diag" aria-selected="' + (activeView === "diag") + '">失效归因诊断</button>' +
           "</div>" +
         "</div></div>";
 
-      let stageHtml = "";
       if (activeView === "diag") {
-        stageHtml =
-          '<div class="ev-evidence" style="flex:1 1 auto;">' +
-            '<div class="ev-evidence-bar"><strong>L3 历史买点质量检验（是否持续以低价买到高息资产）</strong><span>均采用未复权成交价与当时国债基准核算</span></div>' +
-            '<div class="ev-evidence-body">' +
-              '<table class="ev-table"><thead><tr><th>买入日期</th><th>标的（脱敏）</th><th>赛道</th><th class="ev-num">买入时股息率</th><th class="ev-num">超额国债利差</th><th class="ev-num">当时 5 年分位</th><th>买点检验</th></tr></thead><tbody>' +
-                buyQualityRows.map((r) => "<tr><td>" + r.date + "</td><td><strong>" + escapeHtml(r.name) + "</strong></td><td>" + escapeHtml(r.track) + '</td><td class="ev-num"><strong class="ev-gold">' + r.buyYield + '</strong></td><td class="ev-num ev-pos">' + r.spread + '</td><td class="ev-num">' + r.pctile + '</td><td class="ev-muted">' + r.status + "</td></tr>").join("") +
-              "</tbody></table>" +
-              '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">' +
-                '<div style="font-size:12px;font-weight:600;margin-bottom:6px;">L4 失效除名记录（唯一卖出通道 · 资金只进不出）</div>' +
-                '<table class="ev-table"><thead><tr><th>体检日期</th><th>标的</th><th>赛道</th><th>触发原因</th><th>资金处置</th></tr></thead><tbody>' +
-                  l4History.map((h) => "<tr><td>" + h.date + "</td><td><strong>" + escapeHtml(h.name) + "</strong></td><td>" + escapeHtml(h.track) + "</td><td>" + escapeHtml(h.reason) + '</td><td class="ev-muted">' + escapeHtml(h.action) + "</td></tr>").join("") +
-                "</tbody></table>" +
-              "</div>" +
-            "</div>" +
-          "</div>";
-      } else {
-        const trackCardsHtml = tracks
-          .map((t) =>
-            '<div class="ev-rule-card" style="padding:10px 12px;">' +
-              '<div class="ev-rule-card-top"><strong>' + escapeHtml(t.name) + '</strong><span class="ev-gold" style="font-weight:700;">' + t.annual + "/年</span></div>" +
-              '<div style="height:6px;border-radius:99px;background:var(--gray-200);overflow:hidden;margin:6px 0;">' +
-                '<div style="height:100%;width:' + t.share + '%;background:#94632c;border-radius:99px;"></div>' +
-              "</div>" +
-              '<div class="ev-rule-card-val"><span>现金流占比 <strong>' + t.share + "%</strong></span><span>赛道 YoC <strong>" + t.yoc + "</strong></span></div>" +
-            "</div>"
-          )
-          .join("");
-
-        stageHtml =
-          '<div style="display:grid;grid-template-columns:1.1fr 1fr;gap:12px;flex:1 1 auto;min-height:0;">' +
-            buildDividendCardHtml() +
-            '<div class="ev-evidence" style="display:flex;flex-direction:column;">' +
-              '<div class="ev-evidence-bar"><strong>四大特许赛道预期现金流分布</strong><span>上限约束：单赛道投入 ≤ 35%</span></div>' +
-              '<div class="ev-evidence-body" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start;">' +
-                trackCardsHtml +
-              "</div>" +
-            "</div>" +
-          "</div>";
+        return { html: verdictHtml + '<div class="ev-stage">' + renderDividendDiag(sum) + "</div>", meta: null };
       }
-      return verdictHtml + '<div class="ev-stage">' + stageHtml + "</div>";
+      const chart = buildDividendDualStage(sum, gS, gE, gIsZoomed);
+      return { html: verdictHtml + '<div class="ev-stage">' + chart.html + "</div>", meta: chart.meta };
+    }
+
+    function bindDividendInteractions(meta) {
+      if (!meta) return;
+      const shell = root.querySelector('.ev-chart-shell[data-chart="div-dual"]');
+      if (!shell) return;
+      const svg = shell.querySelector(".ev-svg");
+      const hit = shell.querySelector('[data-role="div-hit"]');
+      const tip = shell.querySelector('[data-role="div-tip"]');
+      const xhair = shell.querySelector('[data-role="div-xhair"]');
+      const dotA = shell.querySelector('[data-role="div-dot-a"]');
+      const { W, padL, pw, n, rows, xOf, yExp, isZoomed } = meta;
+
+      function svgXFromClient(clientX, targetSvg) {
+        const s = targetSvg || svg;
+        const ctm = s.getScreenCTM();
+        if (ctm) { const pt = s.createSVGPoint(); pt.x = clientX; pt.y = 0; return pt.matrixTransform(ctm.inverse()).x; }
+        const r = s.getBoundingClientRect();
+        return ((clientX - r.left) / r.width) * W;
+      }
+
+      if (hit && svg && tip) {
+        hit.addEventListener("mousemove", (e) => {
+          const rect = svg.getBoundingClientRect();
+          const relX = svgXFromClient(e.clientX, svg);
+          const frac = Math.max(0, Math.min(0.9999, (relX - padL) / pw));
+          const idx = Math.max(0, Math.min(n - 1, Math.floor(frac * n)));
+          const d = rows[idx];
+          if (!d) return;
+          const cx = xOf(idx);
+          if (xhair) {
+            xhair.setAttribute("x1", cx.toFixed(1));
+            xhair.setAttribute("x2", cx.toFixed(1));
+            xhair.setAttribute("visibility", "visible");
+          }
+          if (dotA) {
+            dotA.setAttribute("cx", cx.toFixed(1));
+            dotA.setAttribute("cy", yExp(d.expectedAnnual).toFixed(1));
+            dotA.setAttribute("visibility", "visible");
+          }
+          const sp = (d.yocPct - d.rf10y).toFixed(2);
+          const actLine = d.actual > 0.005
+            ? '<strong class="ev-gold">+¥' + d.actual.toFixed(2) + "万</strong>"
+            : d.pending > 0.005
+              ? '<strong class="ev-gold">待收 ¥' + d.pending.toFixed(2) + "万</strong>"
+              : '<span class="ev-muted">¥0.00万（淡季）</span>';
+          const delistLine = d.delistPnl < 0
+            ? '<strong class="ev-neg">−¥' + Math.abs(d.delistPnl).toFixed(2) + "万（" + d.delistName + "）</strong>"
+            : '<span class="ev-muted">¥0.00万</span>';
+          const evSym = d.event ? (d.event.kind === "buy" ? "●" : d.event.kind === "raise" ? "▲" : "▼") : "";
+          const evCol = d.event ? (d.event.kind === "buy" ? "#8c2d38" : d.event.kind === "raise" ? "#9a6e32" : "#3e5c6e") : "";
+          tip.innerHTML =
+            '<div class="ev-tt-date">' + d.ym + (d.ym === "2026-12" ? " · 12 月待派息" : "") + "</div>" +
+            '<div class="ev-tt-row"><span>净投入本金 / 待投池</span><strong>¥' + d.cost.toFixed(1) + "万 / ¥" + d.poolCash.toFixed(1) + "万</strong></div>" +
+            '<div class="ev-tt-row"><span>预期年分红 / YoC</span><strong style="color:#8c2d38;">¥' + d.expectedAnnual.toFixed(2) + "万（" + d.yocPct.toFixed(2) + "%）</strong></div>" +
+            '<div class="ev-tt-row"><span>超 10Y 国债利差</span><strong class="ev-pos">+' + sp + "%（国债 " + d.rf10y.toFixed(2) + "%）</strong></div>" +
+            '<div class="ev-tt-row"><span>当月实际收息</span>' + actLine + "</div>" +
+            (d.delistPnl < 0 ? '<div class="ev-tt-row"><span>当月除名本金损益</span>' + delistLine + "</div>" : "") +
+            '<div class="ev-tt-row"><span>区间累计实收 / 净留存</span><strong>¥' + d.cumActual.toFixed(2) + "万 / ¥" + d.cumNet.toFixed(2) + "万</strong></div>" +
+            (d.event ? '<div class="ev-tt-row" style="margin-top:3px;padding-top:3px;border-top:1px solid var(--border);color:' + evCol + ';"><span>' + evSym + " " + d.event.label + " · " + d.event.detail + "</span></div>" : "");
+          const pxX = (cx / W) * rect.width;
+          tip.style.left = (pxX > rect.width * 0.58) ? Math.max(8, pxX - 246) + "px" : Math.min(rect.width - 242, pxX + 14) + "px";
+          tip.style.right = "";
+          tip.classList.add("is-show");
+        });
+
+        hit.addEventListener("mouseleave", () => {
+          tip.classList.remove("is-show");
+          if (xhair) xhair.setAttribute("visibility", "hidden");
+          if (dotA) dotA.setAttribute("visibility", "hidden");
+        });
+
+        hit.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          const relX = svgXFromClient(e.clientX, svg);
+          const anchor = Math.max(0, Math.min(1, (relX - padL) / pw));
+          const factor = e.deltaY < 0 ? 0.80 : 1.24;
+          const curSpan = ovEnd - ovStart;
+          const nextSpan = Math.max(OV_MIN_SPAN, Math.min(OV_MAX, curSpan * factor));
+          const center = ovStart + curSpan * anchor;
+          const [ns, ne] = clampOvViewport(center - nextSpan * anchor, center + nextSpan * (1 - anchor));
+          if (Math.abs(ns - ovStart) > 0.2 || Math.abs(ne - ovEnd) > 0.2) { ovStart = ns; ovEnd = ne; render(); }
+        }, { passive: false });
+
+        hit.addEventListener("mousedown", (e) => {
+          if (!isZoomed) return;
+          e.preventDefault();
+          const r = svg.getBoundingClientRect();
+          ovDrag = { kind: "pan", startX: e.clientX, s0: ovStart, e0: ovEnd, trackW: r.width * (pw / W) };
+        });
+
+        hit.addEventListener("dblclick", () => {
+          if (ovStart !== 0 || ovEnd !== OV_MAX) { ovStart = 0; ovEnd = OV_MAX; render(); }
+        });
+      }
+
+      const brushWrap = shell.querySelector("[data-div-brush]");
+      const brushSvg = brushWrap ? brushWrap.querySelector("svg") : null;
+      if (brushWrap && brushSvg) {
+        brushWrap.addEventListener("mousedown", (e) => {
+          const part = e.target && e.target.getAttribute("data-brush-part");
+          const rect = brushSvg.getBoundingClientRect();
+          const plotPx = rect.width * (pw / W);
+          if (part === "track" || !part) {
+            const relX = svgXFromClient(e.clientX, brushSvg);
+            const frac = Math.max(0, Math.min(1, (relX - padL) / pw));
+            const span = ovEnd - ovStart;
+            const [ns, ne] = clampOvViewport(frac * OV_MAX - span / 2, frac * OV_MAX + span / 2);
+            ovStart = ns; ovEnd = ne; render(); return;
+          }
+          e.preventDefault();
+          ovDrag = { kind: "brush-" + part, startX: e.clientX, s0: ovStart, e0: ovEnd, trackW: plotPx };
+        });
+      }
     }
 
     function render() {
@@ -1442,8 +2219,10 @@
       }
 
       if (scope === "dividend") {
-        root.innerHTML = '<div class="ev-card">' + headHtml + renderDividendEval(isWarn) + "</div>";
+        const divRes = renderDividendEval(isWarn, gStartDate, gEndDate, gS, gE, gIsZoomed);
+        root.innerHTML = '<div class="ev-card">' + headHtml + divRes.html + "</div>";
         bindEvents();
+        if (activeView === "main") bindDividendInteractions(divRes.meta);
         return;
       }
 
@@ -1524,10 +2303,13 @@
       root.querySelectorAll("[data-clear-mark]").forEach((btn) => { btn.addEventListener("click", () => { marked = null; render(); }); });
       root.querySelectorAll("[data-view]").forEach((btn) => { btn.addEventListener("click", () => { activeView = btn.dataset.view; render(); }); });
       root.querySelectorAll("[data-diag]").forEach((btn) => { btn.addEventListener("click", () => { diagLayer = btn.dataset.diag; render(); }); });
+      root.querySelectorAll("[data-regime-filter]").forEach((btn) => { btn.addEventListener("click", () => { regimeFilter = btn.dataset.regimeFilter; render(); }); });
+      root.querySelectorAll("[data-div-diag]").forEach((btn) => { btn.addEventListener("click", () => { divDiagLayer = btn.dataset.divDiag; render(); }); });
+      root.querySelectorAll("[data-div-buy-sub]").forEach((btn) => { btn.addEventListener("click", () => { divBuySub = btn.dataset.divBuySub; render(); }); });
       root.querySelectorAll("[data-rule-sub]").forEach((btn) => { btn.addEventListener("click", () => { ruleSub = btn.dataset.ruleSub; render(); }); });
       const dS = root.querySelector("[data-eval-start]"), dE = root.querySelector("[data-eval-end]");
-      if (dS) dS.addEventListener("change", () => { const ns = findClosestDateIdx(dS.value, ovStart); ovStart = ns < ovEnd - OV_MIN_SPAN ? ns : Math.max(0, ovEnd - OV_MIN_SPAN); render(); });
-      if (dE) dE.addEventListener("change", () => { const ne = findClosestDateIdx(dE.value, ovEnd); ovEnd = ne > ovStart + OV_MIN_SPAN ? ne : Math.min(OV_MAX, ovStart + OV_MIN_SPAN); render(); });
+      if (dS) dS.addEventListener("change", () => { const ns = findClosestDateIdx(dS.value, ovStart, "start"); ovStart = ns < ovEnd - OV_MIN_SPAN ? ns : Math.max(0, ovEnd - OV_MIN_SPAN); render(); });
+      if (dE) dE.addEventListener("change", () => { const ne = findClosestDateIdx(dE.value, ovEnd, "end"); ovEnd = ne > ovStart + OV_MIN_SPAN ? ne : Math.min(OV_MAX, ovStart + OV_MIN_SPAN); render(); });
       const rst = root.querySelector("[data-eval-reset]");
       if (rst) rst.addEventListener("click", () => { ovStart = 0; ovEnd = OV_MAX; render(); });
     }

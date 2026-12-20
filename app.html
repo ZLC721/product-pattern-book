@@ -1578,7 +1578,8 @@
     </div>
   </div>
 
-  <!-- 单一事实源：加载全部 19 块独立模块 + 趋势/决策演示数据存储 -->
+  <!-- 单一事实源：加载全局共用原语 + 全部独立模块 + 趋势/决策演示数据存储 -->
+  <script src="./patterns/shared/context-bar.js"></script>
   <script src="./patterns/navigation/01-sidebar-nav/module.js"></script>
   <script src="./patterns/workbench/01-personal-status/module.js"></script>
   <script src="./patterns/workbench/02-core-overview/module.js"></script>
@@ -1671,6 +1672,7 @@
       let dcStore = null, dcBudget = null, dcStop = null, dcSheet = null;
       let dcBackContext = null;
       let dvStore = null, dvView = null;
+      let dvBackContext = null;
       let fmSettings = null;
       let fmBackContext = null;
 
@@ -1911,7 +1913,7 @@
           headerTitle.textContent = isAbs ? "05 决策工作（批量配额执行单）" : "策略 A · 月度决策";
           ai.setActivePage({ key: "rot-decision", label: headerTitle.textContent, route: "/strategy-a/decision" });
         } else if (currentRoute === "div-funnel") {
-          headerTitle.textContent = isAbs ? "业务线 C · 股息漏斗" : "策略 C · 股息漏斗";
+          headerTitle.textContent = isAbs ? "业务线 C · 股息漏斗" : "策略 C · 永续红利";
           ai.setActivePage({ key: "div-funnel", label: headerTitle.textContent, route: "/strategy-c/funnel" });
         } else if (currentRoute === "form") {
           headerTitle.textContent = isAbs ? "06 录入与配置" : "系统设置";
@@ -2172,17 +2174,20 @@
         pageDivFunnel.hidden = false;
         setNavActive("div-funnel");
 
-        const title = currentView === "abstract" ? "业务线 C · 股息漏斗" : "策略 C · 股息漏斗";
+        dvBackContext = (opts && opts.backContext) ? opts.backContext : null;
+
+        const title = currentView === "abstract" ? "业务线 C · 股息漏斗" : "策略 C · 永续红利";
         headerTitle.textContent = title;
         ai.setActivePage({ key: "div-funnel", label: title, route: "/strategy-c/funnel" });
 
         if (dvView) {
           dvView.setMode(sceneToDtMode());
-          if (opts && opts.tab) dvView.setTab(opts.tab);
+          if (dvView.setBackContext) dvView.setBackContext(dvBackContext);
+          dvView.setTab((opts && opts.tab) ? opts.tab : "l3");
           dvView.refresh();
         }
         if (!opts || !opts.silentLog) {
-          ai.logEvent("已切至「" + title + "」——展示 L1–L4 四道门筛选、10Y 国债利差与 L3 零主观排序买单。");
+          ai.logEvent("已切至「" + title + "」——展示今日买点监测、10Y 国债利差与年度目标池除名清仓。");
         }
       }
 
@@ -2488,6 +2493,54 @@
           spokeActions: ["变现停泊债补足活期"]
         },
         {
+          id: "trig-div-delist",
+          typeLabel: "除名清仓",
+          pillClass: "tt-pill--p0",
+          icon: "!",
+          title: "策略 C · 年度体检除名「北方路桥」待清仓回流红利池",
+          time: "年度除名预警",
+          current: "持 1,200 股",
+          currentDanger: true,
+          rule: "/ 连续 2 年 DPS 破线",
+          gap: "· 回流红利池 ≈ ¥8,160",
+          quoteTag: "永续红利纪律",
+          quote: "策略 C 永不设价格止损，但连续 2 个财年常规 DPS 较峰值降幅破红线须年度体检除名清仓，清仓资金 100% 回流红利待投池。",
+          sopSteps: "① 进策略 C 年度目标池 → ② 核对「北方路桥」卖出价 → ③ 点「确认清仓」资金回流并自动核销",
+          historyStat: "历史年度体检除名 1 次 · 均按规清仓回流 · 本金损耗已由收息全额覆盖",
+          historyRecords: [
+            { date: "2024-05-06", choice: "年度体检除名清仓高耗能电力股", outcome: "回流资金转投高息龙头，次年预期分红增厚 +¥1,340。" }
+          ],
+          mode: "jump",
+          primaryAction: "去年度目标池清仓 ↗",
+          targetPage: "策略 C · 年度目标池",
+          targetSub: "直达策略 C 年度目标池核对卖出价并确认清仓",
+          spokeActions: ["确认除名清仓并回流"]
+        },
+        {
+          id: "trig-div-buy",
+          typeLabel: "窗口捕捉",
+          pillClass: "tt-pill--p1",
+          icon: "◆",
+          title: "策略 C · 达买点「通信运营 B」建议次日限价买入",
+          time: "12-01 盘后触发",
+          current: "股息率 4.81%",
+          currentDanger: false,
+          rule: "/ 门槛 3.80%",
+          gap: "· 最低占比赛道 10.6%",
+          quoteTag: "零主观击球规则",
+          quote: "红利待投池满起买门槛且目标池出现绿灯标的时，按「赛道占比最低 → 超额股息率最大」选出唯一买单，次日以收盘价限价挂单。",
+          sopSteps: "① 进策略 C 今日监测 → ② 核对限价与股数 → ③ 确认成交并入账（或标记未成交作废）自动核销",
+          historyStat: "近 12 个月达买点击球 5 次 · 平均 5 年分位 74%",
+          historyRecords: [
+            { date: "2026-07-22", choice: "绿灯限价买入通信运营 A 1,500 股", outcome: "锁定 5.16% 成本股息率，稳定扩充收息底仓。" }
+          ],
+          mode: "jump",
+          primaryAction: "去策略 C 挂单 ↗",
+          targetPage: "策略 C · 今日监测",
+          targetSub: "直达策略 C 今日监测核对唯一建议买单",
+          spokeActions: ["确认限价成交并入账"]
+        },
+        {
           id: "trig-rot-review",
           typeLabel: "契约重审",
           pillClass: "tt-pill--review",
@@ -2571,6 +2624,20 @@
           actionLabel: "去趋势划分 ↗",
           abstractAction: "跳 04 对象详情 ↗",
           defaultDone: true
+        },
+        {
+          id: "rt-div-annual",
+          archetype: "年度体检",
+          abstractArchetype: "原型 2 · 年度核验型",
+          cadence: "每年 5 月 1 日",
+          abstractCadence: "年度刷新窗口",
+          title: "策略 C · 年度目标池与特许权核验",
+          abstractTitle: "年度标的池刷新与人工核验任务",
+          desc: "每年 5 月首交易日刷新四大特许赛道目标池，人工核验持仓收费余期与牌照状态",
+          abstractDesc: "跳业务线 C 年度目标池完成人工核验并记录",
+          sopSteps: "指引：① 进策略 C 年度目标池 → ② 逐只核验在途持仓特许权 → ③ 标记异常除名或直接清仓",
+          actionLabel: "去年度目标池 ↗",
+          abstractAction: "跳业务线 C 年度池 ↗"
         }
       ];
 
@@ -2623,6 +2690,36 @@
                 todoKind: "trigger",
                 todoId: "trig-corp-div",
                 guideText: "核对券商端「央企红利 561580」实际到账分红并录入，保存后自动核销本提醒",
+                done: false
+              }
+            });
+            return;
+          }
+          if (item.id === "trig-div-delist") {
+            showDivFunnel({
+              tab: "annual",
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "trigger",
+                todoId: "trig-div-delist",
+                guideText: "在年度目标池核对「北方路桥」卖出价并点击「确认清仓」，资金回流红利池并自动核销待办",
+                done: false
+              }
+            });
+            return;
+          }
+          if (item.id === "trig-div-buy") {
+            showDivFunnel({
+              tab: "l3",
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "trigger",
+                todoId: "trig-div-buy",
+                guideText: "核对建议限价买单并点击「确认成交并入账」（或「未成交作废」）自动核销待办",
                 done: false
               }
             });
@@ -2759,6 +2856,21 @@
                 labelAbstract: "← 返回 01 工作台",
                 returnRoute: "workbench",
                 guideText: "在左侧筛选「上行」标的并扫视波段顶底图，复核完成后返回工作台勾选完成"
+              }
+            });
+            return;
+          }
+          if (item.id === "rt-div-annual") {
+            showDivFunnel({
+              tab: "annual",
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "routine",
+                todoId: "rt-div-annual",
+                guideText: "核对四大特许赛道持仓收费余期与除名状态，完成后返回工作台勾选",
+                done: false
               }
             });
             return;
@@ -3329,6 +3441,9 @@
         },
         onOpenLedger(q, sc) {
           showLedger({ scope: sc || "all", query: q || "", tab: "trades" });
+        },
+        onOpenDividend(tab) {
+          showDivFunnel({ tab: tab || "l3" });
         }
       });
 
@@ -3346,6 +3461,9 @@
           if (retRoute === "decision") {
             showDecision({ silentLog: true });
             ai.logEvent("已从「资金台账」返回「策略 A · 月度决策」，活期现金与停泊债余额已实时更新。");
+          } else if (retRoute === "div-funnel") {
+            showDivFunnel({ tab: "l3", silentLog: true });
+            ai.logEvent("已从「资金台账」返回「策略 C · 永续红利」，红利活期现金与停泊债余额已实时更新。");
           } else if (retRoute === "analytics") {
             showAnalytics({ silentLog: true });
             ai.logEvent("已从「资金台账」返回「策略评估」。");
@@ -3391,15 +3509,17 @@
                 pfLedger.setBackContext(lgBackContext);
               }
             } else if (msg.indexOf("停泊债") !== -1) {
-              if (tt) {
+              if (tt && (!lgBackContext || lgBackContext.returnRoute !== "div-funnel")) {
                 const remain = tt.completeFromSpoke("trig-rot-gap", "已完成停泊债变现备资", "资金台账已确认调配");
                 if (remain === 0) pendingCalmToastOnReturn = true;
               }
-              if (lgBackContext && (lgBackContext.todoId === "trig-rot-gap" || lgBackContext.returnRoute === "decision")) {
+              if (lgBackContext && (lgBackContext.todoId === "trig-rot-gap" || lgBackContext.returnRoute === "decision" || lgBackContext.returnRoute === "div-funnel")) {
                 lgBackContext.done = true;
                 lgBackContext.doneText = lgBackContext.returnRoute === "decision"
                   ? "停泊债已调配 · 返回月度决策查看活期"
-                  : "停泊债已变现并核销工作台待办";
+                  : lgBackContext.returnRoute === "div-funnel"
+                    ? "停泊债已调配 · 返回策略 C 确认买入"
+                    : "停泊债已变现并核销工作台待办";
                 pfLedger.setBackContext(lgBackContext);
               }
             }
@@ -3820,6 +3940,14 @@
         store: dvStore,
         viewMode: currentView,
         mode: sceneToDtMode(),
+        onBack() {
+          const retRoute = (dvBackContext && dvBackContext.returnRoute) || "workbench";
+          dvBackContext = null;
+          dvView.setBackContext(null);
+          if (retRoute === "holdings") showHoldings({ silentLog: true });
+          else if (retRoute === "ledger") showLedger({ silentLog: true });
+          else showWorkbench(true);
+        },
         onOpenHoldings() {
           showHoldings({ scope: "dividend" });
         },
@@ -3829,9 +3957,59 @@
         onOpenLedger() {
           showLedger({ scope: "dividend", tab: "transfers" });
         },
-        onMutate(msg) {
+        onOpenBondRedeem() {
+          showLedger({
+            scope: "dividend",
+            openBondEntry: true,
+            backContext: {
+              labelExample: "← 返回策略 C",
+              labelAbstract: "← 返回业务线 C",
+              returnRoute: "div-funnel",
+              guideText: "在停泊债调配浮框变现策略 C 停泊债，返回后活期现金自动刷新",
+              done: false
+            }
+          });
+          ai.logEvent("已从「策略 C · 永续红利」跳转至「资金台账 → 停泊债调配」，变现后红利活期现金将实时回传。");
+        },
+        onMutate(msg, meta) {
           if (pfHoldings) pfHoldings.refresh();
           if (pfLedger) pfLedger.refresh();
+          const act = meta && meta.action;
+          const snap = meta && meta.data;
+          if (tt) {
+            if (act === "buy" || act === "void") {
+              const remain = tt.completeFromSpoke("trig-div-buy", act === "buy" ? "已完成策略 C 限价买入" : "已标记今日限价单作废", msg);
+              if (remain === 0) pendingCalmToastOnReturn = true;
+              if (dvBackContext && dvBackContext.todoId === "trig-div-buy") {
+                dvBackContext.done = true;
+                dvBackContext.doneText = act === "buy" ? "已确认成交并核销工作台待办" : "已标记作废并核销工作台待办";
+                dvView.setBackContext(dvBackContext);
+              }
+            } else if (act === "undo-buy" || act === "undo-void") {
+              const tpl = WB_STRATEGY_A_TRIGGERS.find((x) => x.id === "trig-div-buy");
+              if (tpl && tt.upsertItem) tt.upsertItem(tpl, false);
+              if (dvBackContext && dvBackContext.todoId === "trig-div-buy") {
+                dvBackContext.done = false;
+                dvView.setBackContext(dvBackContext);
+              }
+            } else if (act === "delist" && snap && snap.l4AlertCount === 0) {
+              const remain = tt.completeFromSpoke("trig-div-delist", "已完成除名清仓并回流红利池", msg);
+              if (remain === 0) pendingCalmToastOnReturn = true;
+              if (dvBackContext && dvBackContext.todoId === "trig-div-delist") {
+                dvBackContext.done = true;
+                dvBackContext.doneText = "已确认清仓回流并核销工作台待办";
+                dvView.setBackContext(dvBackContext);
+              }
+            } else if (act === "undo-delist") {
+              const tpl = WB_STRATEGY_A_TRIGGERS.find((x) => x.id === "trig-div-delist");
+              if (tpl && tt.upsertItem) tt.upsertItem(tpl, false);
+              if (dvBackContext && dvBackContext.todoId === "trig-div-delist") {
+                dvBackContext.done = false;
+                dvView.setBackContext(dvBackContext);
+              }
+            }
+          }
+          syncNavBadges();
           ai.logEvent(msg);
         },
         onNotify(msg) {
@@ -4085,16 +4263,20 @@
             }, false);
           }
 
+          /* 3. 联动推进策略 C 日终状态：冷却期 −1 日、次日清场（昨日已完成除名与挂单留痕移除）、按新日期重扫买点 */
+          const dvSynced = dvStore && dvStore.applyDailySync ? dvStore.applyDailySync(latestDataDate) : null;
+          if (dvView) dvView.refresh();
+
           syncDecisionAll(false);
           if (pfHoldings) pfHoldings.refresh();
           syncNavBadges();
 
-          setSyncStepState("bars", "done", "✓ 25 只已增量更新");
+          setSyncStepState("bars", "done", "✓ 策略 A+C 已增量更新");
           setSyncStepState("replay", "done", "✓ 补齐 1 个交易日");
           setSyncStepState("stop", applianceUnconfirmed ? "warn" : "done", applianceUnconfirmed ? "⚠ 1 笔反弹挂起锁定" : "✓ 0 笔待处置");
           setSyncStepState("corp", "warn", "⚠ 发现 1 笔疑似除息");
 
-          syncSub.textContent = "已完成日终同步 · 数据已推进至 " + latestDataDate + " 收盘（含多日防漏重放与公司行为巡检）";
+          syncSub.textContent = "已完成日终同步 · 数据已推进至 " + latestDataDate + " 收盘（含多日防漏重放、策略 C 冷却推进与公司行为巡检）";
           const now = new Date();
           const hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
           syncMeta.textContent = "最近同步：今日 " + hhmm + "（耗时 3.2s · 增量拉取）";
@@ -4110,7 +4292,14 @@
             '<div class="sync-alert-card">' +
               '<div><strong>疑似除息待核对</strong>：央企红利 (561580.SH) 复权跳变，估算派息 ≈ ¥420（已自动推送至工作台触发待办）。</div>' +
               '<button type="button" class="btn" id="sync-jump-div" style="white-space:nowrap;">去补录分红 ↗</button>' +
-            "</div>";
+            "</div>" +
+            (dvSynced
+              ? '<div class="sync-alert-card">' +
+                  '<div><strong>策略 C · 永续红利已同步</strong>：同标冷却期 −1 日、昨日清仓/挂单留痕已清场；当前达买点 <strong>' + dvSynced.greenCount + "</strong> 只" +
+                    (dvSynced.l4AlertCount > 0 ? (" · 待除名清仓 <strong>" + dvSynced.l4AlertCount + "</strong> 只") : "") + "。</div>" +
+                  '<button type="button" class="btn" id="sync-jump-c" style="white-space:nowrap;">看策略 C ↗</button>' +
+                "</div>"
+              : "");
 
           const jStop = document.getElementById("sync-jump-stop");
           if (jStop) {
@@ -4124,6 +4313,13 @@
             jDiv.addEventListener("click", () => {
               closeSyncModal();
               showLedger({ scope: "rotation", openDividendEntry: true });
+            });
+          }
+          const jC = document.getElementById("sync-jump-c");
+          if (jC) {
+            jC.addEventListener("click", () => {
+              closeSyncModal();
+              showDivFunnel({ tab: "l3" });
             });
           }
 

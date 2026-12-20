@@ -169,6 +169,44 @@ async function main() {
     await cdp.evalJs(`document.querySelector('button[data-shell="live"]').click();`);
     await sleep(120);
 
+    await step("工作台策略 C 除名待办直达年度目标池并支持「← 返回工作台」闭环", async () => {
+      await cdp.evalJs(`
+        const qrows = Array.from(document.querySelectorAll('#wb-node-trigger .tt-qrow'));
+        const delistRow = qrows.find(el => el.textContent.includes('北方路桥'));
+        if (!delistRow) throw new Error('工作台队列未发现策略 C 除名待办');
+        delistRow.click();
+      `);
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#wb-node-trigger [data-role="btn-primary"]').click();`);
+      await sleep(120);
+      const arrived = await cdp.evalJs(`
+        const sec = document.getElementById('page-div-funnel');
+        const backBtn = sec.querySelector('[data-role="back-btn"]');
+        const guideTag = sec.querySelector('.ppb-ctx-guide__tag');
+        const ctxTag = sec.querySelector('.ppb-ctx-tag');
+        const bg = backBtn ? getComputedStyle(backBtn).backgroundColor : '';
+        return {
+          visible: !sec.hidden,
+          annualSelected: sec.querySelector('[data-dv-tab="annual"]')?.getAttribute('aria-selected') === 'true',
+          hasBack: Boolean(backBtn && backBtn.classList.contains('ppb-ctx-back')),
+          guideTagText: guideTag ? guideTag.textContent.trim() : '',
+          ctxTagText: ctxTag ? ctxTag.textContent.trim() : '',
+          backBg: bg
+        };
+      `);
+      assert.equal(arrived.visible, true);
+      assert.equal(arrived.annualSelected, true);
+      assert.equal(arrived.hasBack, true, "策略 C 返航按钮必须复用全站统一的 .ppb-ctx-back 原语");
+      assert.equal(arrived.guideTagText, "指引", "策略 C 返航条必须复用全站统一的微指引胶囊");
+      assert.equal(arrived.ctxTagText, "来自工作台待办");
+      assert.notEqual(arrived.backBg, "rgb(255, 255, 255)", "返航主按钮必须使用全局主聚焦色而非白色幽灵按钮");
+
+      await cdp.evalJs(`document.querySelector('#dv-slot-funnel [data-role="back-btn"]').click();`);
+      await sleep(100);
+      const backOk = await cdp.evalJs(`return !document.getElementById('page-workbench').hidden;`);
+      assert.equal(backOk, true);
+    });
+
     await step("侧边栏直达「策略 C · 永续红利」（不自动折叠策略 A 二级菜单），验证 628px 定高与切筛选列宽 0px 漂移", async () => {
       const hasOldDropdown = await cdp.evalJs(`return Boolean(document.querySelector('[data-toggle-group="dividend"]'));`);
       assert.equal(hasOldDropdown, false, "单页策略 C 不应存在多余折叠下拉菜单");
@@ -222,6 +260,30 @@ async function main() {
       });
       await cdp.evalJs(`document.querySelector('#dv-slot-funnel [data-mfilter="actionable"]').click();`);
       await sleep(60);
+
+      // 验证改股数实时刷新「预计新增年分红」+ 超额买入展示可见内联报错不吞错
+      const liveCheck = await cdp.evalJs(`
+        const sInp = document.querySelector('#dv-slot-funnel [data-role="ord-shares"]');
+        const origShares = sInp.value;
+        const divBefore = document.querySelector('#dv-slot-funnel [data-role="ord-add-div"]').textContent.trim();
+        sInp.value = '1000';
+        sInp.dispatchEvent(new Event('input', { bubbles: true }));
+        const div1000 = document.querySelector('#dv-slot-funnel [data-role="ord-add-div"]').textContent.trim();
+
+        sInp.value = '99000';
+        sInp.dispatchEvent(new Event('input', { bubbles: true }));
+        document.querySelector('#dv-slot-funnel [data-role="exec-order"]').click();
+        const errEl = document.querySelector('#dv-slot-funnel [data-role="order-error"]');
+        const errVisible = Boolean(errEl && !errEl.hidden);
+        const errText = errEl ? errEl.textContent.trim() : '';
+
+        sInp.value = origShares;
+        sInp.dispatchEvent(new Event('input', { bubbles: true }));
+        return { divBefore, div1000, errVisible, errText };
+      `);
+      assert.notEqual(liveCheck.div1000, liveCheck.divBefore, "修改买入股数应实时刷新预计新增年分红");
+      assert.equal(liveCheck.errVisible, true, "超额买入时必须在页面内展示明确报错");
+      assert.match(liveCheck.errText, /不足/);
     });
 
     await step("在「今日监测」验证手动改选其他达买点标的 + 作废/买入原地撤销（0px 位移）", async () => {
@@ -398,47 +460,286 @@ async function main() {
       assert.match(afterAnnual.txt, /在途持仓全部健康/);
     });
 
-    await step("侧边栏进入「当前持仓 → 策略 C」展示收息视角列（常规 DPS / 预期年分红 / YoC / 满 1 年免税）且移除已除名标的", async () => {
+    await step("侧边栏进入「当前持仓」→ 验证全盘 2 位个股价/瘦身抽屉 + 策略 C KPI/快筛/排序/收息抽屉与年度体检列", async () => {
       await cdp.evalJs(`document.querySelector('[data-nav-key="holdings"]').click();`);
       await sleep(120);
+
+      // 1) 全盘汇总：高息个股现价为 2 位小数（9.85 而非 9.850），点击东南高速弹出瘦身抽屉展示历史实收分红
+      const allCheck = await cdp.evalJs(`
+        const row = Array.from(document.querySelectorAll('#pf-slot-holdings tbody tr')).find(tr => tr.textContent.includes('东南高速'));
+        const rowTxt = row ? row.textContent : '';
+        if (row) row.click();
+        return { rowTxt };
+      `);
+      assert.match(allCheck.rowTxt, /9\.85/);
+      assert.equal(allCheck.rowTxt.includes("9.850"), false, "全盘汇总中个股价格应为 2 位小数");
+      await sleep(80);
+      const allDrawerTxt = await cdp.evalJs(`return document.querySelector('#pf-slot-holdings .pf-hd-drawer')?.textContent || '';`);
+      assert.match(allDrawerTxt, /历史实收分红（1 笔）/);
+      assert.match(allDrawerTxt, /看策略 C/);
+
+      // 2) 切至策略 C 专属持仓页签：验证专属 KPI、快筛、年度体检列、排序与点击行弹出收息抽屉
       await cdp.evalJs(`document.querySelector('#pf-slot-holdings [data-scope="dividend"]').click();`);
       await sleep(100);
       const hd = await cdp.evalJs(`return document.getElementById('pf-slot-holdings').textContent;`);
-      assert.match(hd, /常规 DPS/);
+      assert.match(hd, /待投池\(活\+债\)/);
       assert.match(hd, /预期年分红/);
+      assert.match(hd, /累计实收分红/);
+      assert.match(hd, /¥2,200/);
+      assert.match(hd, /常规 DPS/);
       assert.match(hd, /成本股息率 YoC/);
       assert.match(hd, /满 1 年免税/);
+      assert.match(hd, /年度体检/);
+      assert.equal(hd.includes("L4 状态"), false, "表头应去后端术语，不再显示 L4 状态");
       assert.equal(hd.includes("北方路桥"), false);
+
+      // 点击 YoC 表头排序 + 点击满1年免税快筛 + 点击东南高速弹出策略 C 收息抽屉
+      await cdp.evalJs(`document.querySelector('#pf-slot-holdings [data-sort-key="yocPct"]').click();`);
+      await sleep(60);
+      await cdp.evalJs(`document.querySelector('#pf-slot-holdings [data-status="taxfree"]').click();`);
+      await sleep(60);
+      await cdp.evalJs(`document.querySelector('#pf-slot-holdings tbody tr[data-row-key="C-600101"]').click();`);
+      await sleep(80);
+      const cDrawer = await cdp.evalJs(`return document.querySelector('#pf-slot-holdings .pf-hd-drawer')?.textContent || '';`);
+      assert.match(cDrawer, /年度体检与特许权备注/);
+      assert.match(cDrawer, /历史实收分红（1 笔）/);
+      assert.match(cDrawer, /\+¥1,120/);
     });
 
-    await step("「策略评估 → 策略 C」解锁双视图（年收息分布 & L3 买点/L4 体检）", async () => {
+    await step("「资金台账」验证三表锁列 0px 漂移 + 停泊债切账本 C 联动 + 记分红按策略速选持仓与免税推算", async () => {
+      await cdp.evalJs(`document.querySelector('[data-nav-key="ledger"]').click();`);
+      await sleep(120);
+
+      // 1) 点撤销展开「确认撤销 / 取消」，6 列水平坐标 0px 漂移、行高 0px 抖动、操作按钮 100% 在容器内可见
+      const beforeRev = await cdp.evalJs(`
+        const bodyRect = document.querySelector('#pf-slot-ledger .pf-lg-body').getBoundingClientRect();
+        const tr = document.querySelector('#pf-slot-ledger .pf-lg-table tbody tr');
+        const btn = tr.querySelector('[data-ask-rev]');
+        const btnRect = btn.getBoundingClientRect();
+        return {
+          thLefts: Array.from(document.querySelectorAll('#pf-slot-ledger .pf-lg-table thead th')).map(el => Math.round(el.getBoundingClientRect().left)),
+          rowH: Math.round(tr.getBoundingClientRect().height),
+          btnVisible: btnRect.width > 18 && btnRect.right <= bodyRect.right + 1
+        };
+      `);
+      assert.equal(beforeRev.btnVisible, true, "资金流水撤销按钮应完全可见不被裁切");
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-ask-rev]').click();`);
+      await sleep(60);
+      const afterRev = await cdp.evalJs(`
+        const bodyRect = document.querySelector('#pf-slot-ledger .pf-lg-body').getBoundingClientRect();
+        const tr = document.querySelector('#pf-slot-ledger .pf-lg-table tbody tr');
+        const doBtn = tr.querySelector('[data-do-rev]');
+        const cancelBtn = tr.querySelector('[data-cancel-rev]');
+        return {
+          thLefts: Array.from(document.querySelectorAll('#pf-slot-ledger .pf-lg-table thead th')).map(el => Math.round(el.getBoundingClientRect().left)),
+          rowH: Math.round(tr.getBoundingClientRect().height),
+          confirmVisible: doBtn.getBoundingClientRect().width > 30 && cancelBtn.getBoundingClientRect().right <= bodyRect.right + 1
+        };
+      `);
+      assert.equal(afterRev.confirmVisible, true, "展开确认撤销与取消按钮后应完全可见不被裁切");
+      assert.equal(afterRev.rowH, beforeRev.rowH, `点撤销后行高发生抖动: ${beforeRev.rowH}px -> ${afterRev.rowH}px`);
+      afterRev.thLefts.forEach((x, idx) => {
+        assert.ok(Math.abs(x - beforeRev.thLefts[idx]) <= 1, `资金台账点撤销后第 ${idx + 1} 列发生位移: ${beforeRev.thLefts[idx]} -> ${x}`);
+      });
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-cancel-rev]').click();`);
+      await sleep(60);
+
+      // 1B) 切换「成交台账」验证冲正按钮同样完全可见不被裁切
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-ltab="trades"]').click();`);
+      await sleep(80);
+      const tradeBtnOk = await cdp.evalJs(`
+        const bodyRect = document.querySelector('#pf-slot-ledger .pf-lg-body').getBoundingClientRect();
+        const btn = document.querySelector('#pf-slot-ledger [data-ask-rev]');
+        const r = btn ? btn.getBoundingClientRect() : { width: 0, right: 99999 };
+        return r.width > 18 && r.right <= bodyRect.right + 1;
+      `);
+      assert.equal(tradeBtnOk, true, "成交台账冲正按钮应完全可见不被裁切");
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-ltab="transfers"]').click();`);
+      await sleep(60);
+
+      // 2) 停泊债调配切至账本 C：顶部提示联动刷新为账本 C 且因停泊债为 0 自动切「活期转入」
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-role="open-bond"]').click();`);
+      await sleep(60);
+      await cdp.evalJs(`
+        const sel = document.querySelector('#pf-slot-ledger [data-f="bondStrategy"]');
+        sel.value = 'dividend';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      `);
+      await sleep(60);
+      const bondCheck = await cdp.evalJs(`
+        return {
+          hint: document.querySelector('#pf-slot-ledger [data-role="bond-hint"]')?.textContent || '',
+          dir: document.querySelector('#pf-slot-ledger [data-f="bondDir"]')?.value || ''
+        };
+      `);
+      assert.match(bondCheck.hint, /账本 C · 永续红利/);
+      assert.equal(bondCheck.dir, "park");
+
+      // 3) 切至「股息分红」打开录入，选策略 C 自动拉出策略 C 持仓与税费/实到金额
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-ltab="dividends"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-role="open-entry"]').click();`);
+      await sleep(60);
+      await cdp.evalJs(`
+        const sel = document.querySelector('#pf-slot-ledger [data-f="strategyId"]');
+        sel.value = 'dividend';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      `);
+      await sleep(60);
+      const divForm = await cdp.evalJs(`
+        return {
+          presetCount: document.querySelectorAll('#pf-slot-ledger [data-f="divPreset"] option').length,
+          netAmt: Number(document.querySelector('#pf-slot-ledger [data-f="netAmt"]')?.value || 0)
+        };
+      `);
+      assert.ok(divForm.presetCount >= 4, "策略 C 分红录入应列出在途持仓速选项");
+      assert.ok(divForm.netAmt > 0, "选中策略 C 持仓后应自动算出实到分红金额");
+    });
+
+    await step("「策略评估 → 策略 C」验证 60 个月收息引擎单图（4 核心金额 + 3 类因果事件 + 线上 YoC + 6px 滑轨）与 4 层归因", async () => {
       await cdp.evalJs(`document.querySelector('[data-nav-key="analytics"]').click();`);
       await sleep(100);
       await cdp.evalJs(`document.querySelector('#an-slot-eval .ev-tab[data-scope="dividend"]').click();`);
       await sleep(100);
-      const t1 = await cdp.evalJs(`return document.getElementById('an-slot-eval').textContent;`);
-      assert.match(t1, /四大特许赛道预期现金流分布/);
+      const t1 = await cdp.evalJs(`
+        const host = document.getElementById('an-slot-eval');
+        const shell = host.querySelector('.ev-chart-shell[data-chart="div-dual"]');
+        return {
+          txt: host.textContent,
+          hasShell: Boolean(shell),
+          hasFoot: Boolean(host.querySelector('.ev-div-foot')),
+          months: Number(shell?.getAttribute('data-div-months') || 0),
+          hasBrush: Boolean(host.querySelector('[data-div-brush]')),
+          buyEvs: host.querySelectorAll('[data-div-ev="buy"]').length,
+          raiseEvs: host.querySelectorAll('[data-div-ev="raise"]').length,
+          delistEvs: host.querySelectorAll('[data-div-ev="delist"]').length
+        };
+      `);
+      assert.equal(t1.hasShell, true);
+      assert.equal(t1.hasFoot, false, "应移除底部重复指标与跳转条");
+      assert.equal(t1.months, 60, "默认 5 年应呈现 60 个月高频时间序列");
+      assert.equal(t1.hasBrush, true, "应包含底部 6px 时间轴滑轨");
+      assert.ok(t1.buyEvs >= 5 && t1.raiseEvs >= 2 && t1.delistEvs >= 1, "曲线应标注击球买入、年报提息与除名清仓 3 类真实因果事件");
+      assert.match(t1.txt, /投入本金/);
+      assert.match(t1.txt, /预期年分红/);
+      assert.match(t1.txt, /目标 ¥6\.00万/);
+      assert.match(t1.txt, /月度实收 & 除名损益/);
+      assert.equal(t1.txt.includes("L3 均买分位"), false, "顶栏应去后端术语");
+
+      // 修改右上角起始日期为 2024-01-01，应动态裁切为 36 个月
+      await cdp.evalJs(`
+        const inp = document.querySelector('#an-slot-eval [data-eval-start]');
+        inp.value = '2024-01-01';
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+      `);
+      await sleep(80);
+      const sliced = await cdp.evalJs(`
+        const host = document.getElementById('an-slot-eval');
+        return {
+          months: Number(host.querySelector('.ev-chart-shell[data-chart="div-dual"]')?.getAttribute('data-div-months') || 0),
+          span: host.querySelector('.ev-div-span')?.textContent || ''
+        };
+      `);
+      assert.equal(sliced.months, 36, "日期区间改为 2024–2026 后应动态显示 36 个月");
+      assert.match(sliced.span, /36 个月/);
+      await cdp.evalJs(`document.querySelector('#an-slot-eval [data-eval-reset]')?.click();`);
+      await sleep(60);
+
+      // 切换「失效归因诊断」验证 4 层对称归因 + 顶栏等高 0px 跳动
       await cdp.evalJs(`document.querySelector('#an-slot-eval [data-view="diag"]').click();`);
-      await sleep(100);
+      await sleep(80);
+      const dEnv = await cdp.evalJs(`
+        const host = document.getElementById('an-slot-eval');
+        return { txt: host.textContent, barH: Math.round(host.querySelector('.ev-evidence-bar').getBoundingClientRect().height) };
+      `);
+      assert.match(dEnv.txt, /利率与全池买点环境/);
+      assert.match(dEnv.txt, /10 年利差分位/);
+
+      await cdp.evalJs(`document.querySelector('#an-slot-eval [data-div-diag="buy"]').click();`);
+      await sleep(60);
+      const dBuy = await cdp.evalJs(`
+        const host = document.getElementById('an-slot-eval');
+        return { txt: host.textContent, barH: Math.round(host.querySelector('.ev-evidence-bar').getBoundingClientRect().height) };
+      `);
+      assert.match(dBuy.txt, /5 年分位 \+ 10 年超国债利差分位/);
+      assert.match(dBuy.txt, /10年利差分位/);
+      assert.ok(Math.abs(dBuy.barH - dEnv.barH) <= 1, `归因表标题栏高度跳动: ${dEnv.barH}px -> ${dBuy.barH}px`);
+      await cdp.evalJs(`document.querySelector('#an-slot-eval [data-div-buy-sub="tracks"]').click();`);
+      await sleep(60);
+      const dTracks = await cdp.evalJs(`return document.getElementById('an-slot-eval').textContent;`);
+      assert.match(dTracks, /¥4\.86万/);
+      assert.match(dTracks, /100\.0%/);
+
+      await cdp.evalJs(`document.querySelector('#an-slot-eval [data-div-diag="delist"]').click();`);
+      await sleep(60);
       const t2 = await cdp.evalJs(`return document.getElementById('an-slot-eval').textContent;`);
-      assert.match(t2, /L3 历史买点质量检验/);
+      assert.match(t2, /除名清仓资本损益 vs 收息抵消核算/);
+      assert.match(t2, /单笔总净益/);
     });
 
-    await step("「系统设置 → 策略参数 → 策略 C」保存参数并留痕版本日志", async () => {
+    await step("「系统设置 → 策略参数 → 策略 C」验证三阶段卡片零截断、统一底部脏栏保存与特许赛道口径页签", async () => {
       await cdp.evalJs(`document.querySelector('[data-nav-key="form"]').click();`);
       await sleep(100);
       await cdp.evalJs(`document.querySelector('#fm-slot-settings [data-sec="strategies"]').click();`);
       await sleep(100);
       await cdp.evalJs(`document.querySelector('#fm-slot-settings [data-stab="dividend"]').click();`);
       await sleep(100);
+
+      // 校验所有参数标签零省略截断（scrollWidth <= clientWidth + 2）
+      const labelAudit = await cdp.evalJs(`
+        const labels = Array.from(document.querySelectorAll('#fm-slot-settings .fm-st-kv-label'));
+        const clipped = labels.filter(el => el.scrollWidth > el.clientWidth + 2).map(el => el.textContent.trim());
+        return { count: labels.length, clipped };
+      `);
+      assert.ok(labelAudit.count >= 20, "策略 C 参数页应完整展示全部 20 项参数");
+      assert.deepEqual(labelAudit.clipped, [], `存在被截断的参数标签: ${labelAudit.clipped.join(', ')}`);
+
+      // 修改冷却期 → 触发统一底部脏栏 → 填写变更理由 → 保存留痕
       await cdp.evalJs(`
         const inp = document.querySelector('#fm-slot-settings [data-c="l3CooldownDays"]');
         inp.value = '25';
-        document.querySelector('#fm-slot-settings [data-role="save-c-params"]').click();
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
       `);
+      await sleep(80);
+      await cdp.evalJs(`
+        const r = document.querySelector('#fm-slot-settings [data-role="dirty-reason"]');
+        r.value = 'E2E 回归验证策略 C 统一脏栏保存';
+        r.dispatchEvent(new Event('input', { bubbles: true }));
+      `);
+      await sleep(60);
+      await cdp.evalJs(`document.querySelector('#fm-slot-settings [data-role="dirty-save"]').click();`);
       await sleep(120);
       const saved = await cdp.evalJs(`return document.querySelector('#fm-slot-settings [data-c="l3CooldownDays"]').value;`);
       assert.equal(saved, "25");
+
+      // 切换至「特许赛道口径 (4)」
+      await cdp.evalJs(`document.querySelector('#fm-slot-settings [data-cview="tracks"]').click();`);
+      await sleep(80);
+      const tracksTxt = await cdp.evalJs(`return document.getElementById('fm-slot-settings').textContent;`);
+      assert.match(tracksTxt, /四大特许经营赛道白名单口径/);
+      assert.match(tracksTxt, /基建交运/);
+    });
+
+    await step("一键日终更新联动策略 C：推进至 12-02、清除昨日已清仓与已成交留痕并冷却 −1 日", async () => {
+      await cdp.evalJs(`document.querySelector('[data-role="open-sync"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`document.getElementById('sync-run-btn').click();`);
+      await sleep(550);
+      const syncTxt = await cdp.evalJs(`return document.getElementById('sync-alerts').textContent;`);
+      assert.match(syncTxt, /策略 C · 永续红利已同步/);
+      await cdp.evalJs(`document.getElementById('sync-jump-c').click();`);
+      await sleep(120);
+      const afterSync = await cdp.evalJs(`
+        const sec = document.getElementById('page-div-funnel');
+        return {
+          visible: !sec.hidden,
+          hasOrderBought: Boolean(sec.querySelector('[data-role="order-status"]')),
+          txt: sec.textContent
+        };
+      `);
+      assert.equal(afterSync.visible, true);
+      assert.equal(afterSync.hasOrderBought, false, "日终推进后昨日已成交留痕应自动清场");
+      assert.match(afterSync.txt, /冷却 17d/);
     });
 
     await step("全流程零运行时异常、零控制台报错", async () => {

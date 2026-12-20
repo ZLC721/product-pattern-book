@@ -26,6 +26,7 @@
     const store = opts.store;
     let activeTab = opts.activeTab === "annual" ? "annual" : "l3"; // l3（今日监测） | annual（年度目标池）
     let monitorFilter = "actionable"; // actionable（默认仅看达买点/受限） | all（全部目标池）
+    let backContext = opts.backContext || null;
     let viewMode = opts.viewMode || "example";
     let mode = opts.mode || "normal"; // normal | stale | empty
 
@@ -93,9 +94,9 @@
 
           '<div class="dv-hero-col dv-hero-col--right">' +
             '<div class="dv-calc-blocks" title="' + escapeHtml(o.capNote) + '">' +
-              '<div class="dv-calc-box"><span class="dv-calc-k">红利待投池</span><span class="dv-calc-v">¥' + fmtMoney(d.cashPool) + "</span></div>" +
-              '<div class="dv-calc-box"><span class="dv-calc-k">单笔预算</span><span class="dv-calc-v">¥' + fmtMoney(o.stdBudget) + "</span></div>" +
-              '<div class="dv-calc-box"><span class="dv-calc-k">预计新增年分红</span><span class="dv-calc-v dv-calc-v--gold">+¥' + fmtMoney(o.addAnnualDiv) + "/年</span></div>" +
+              '<div class="dv-calc-box" title="活期 ¥' + fmtMoney(d.liquidCash) + " + 停泊债 ¥" + fmtMoney(d.parkingCash) + '"><span class="dv-calc-k">' + (d.parkingCash > 0 ? "待投池(活+债)" : "红利待投池") + '</span><span class="dv-calc-v">¥' + fmtMoney(d.cashPool) + "</span></div>" +
+              '<div class="dv-calc-box"><span class="dv-calc-k">' + (o.wasCapTruncated ? "单笔预算(上限截断)" : "单笔预算") + '</span><span class="dv-calc-v">¥' + fmtMoney(o.stdBudget) + "</span></div>" +
+              '<div class="dv-calc-box"><span class="dv-calc-k">预计新增年分红</span><span class="dv-calc-v dv-calc-v--gold" data-role="ord-add-div">+¥' + fmtMoney(o.addAnnualDiv) + "/年</span></div>" +
             "</div>" +
             '<div class="dv-exec-row">' +
               '<div class="dv-exec-inputs">' +
@@ -104,6 +105,13 @@
               "</div>" +
               '<div class="dv-exec-btns">' + actionBtnsHtml + "</div>" +
             "</div>" +
+            (o.needRedeemBond && !isBought && !isVoided
+              ? '<div class="dv-inline-warn" data-role="bond-shortfall-bar" role="status">' +
+                  "<span>⚠ 活期仅 ¥" + fmtMoney(d.liquidCash) + "，需先变现停泊债 ¥" + fmtMoney(o.cashShortfall) + "</span>" +
+                  '<button type="button" class="dv-inline-warn-btn" data-role="redeem-bond-jump">去资金台账变现 ↗</button>' +
+                "</div>"
+              : "") +
+            '<div class="dv-inline-err" data-role="order-error" role="alert" hidden></div>' +
           "</div>" +
         "</div>"
       );
@@ -333,8 +341,19 @@
         ? '<span class="dv-tab-badge dv-tab-badge--alert">待清 ' + d.l4AlertCount + "</span>"
         : '<span class="dv-tab-badge dv-tab-badge--muted">' + d.candidateCount + " 只</span>";
 
+      const CB = window.PPBModules && window.PPBModules.contextBar;
+      const backBarHtml = backContext && CB
+        ? CB.renderBarHtml(backContext, {
+            isAbs,
+            defaultLabelExample: "← 返回工作台",
+            defaultLabelAbstract: "← 返回 01 工作台",
+            defaultDoneText: "已完成并核销工作台待办"
+          })
+        : "";
+
       container.innerHTML =
         '<div class="dv-wrap" data-stale="' + (isStale ? "true" : "false") + '">' +
+          backBarHtml +
           '<div class="dv-head">' +
             '<div class="dv-tabs" role="tablist">' +
               '<button type="button" class="dv-tab" role="tab" data-dv-tab="l3" aria-selected="' + (activeTab === "l3") + '">' +
@@ -347,7 +366,7 @@
               "</button>" +
             "</div>" +
             '<div class="dv-head-right">' +
-              '<span class="dv-stat" title="同步自资金台账策略 C 可用池（只进不出）">待投池 <strong>¥' + (isEmpty ? "—" : fmtMoney(d.cashPool)) + "</strong></span>" +
+              '<span class="dv-stat" title="同步自资金台账策略 C（活期 ¥' + fmtMoney(d.liquidCash) + " + 停泊债 ¥" + fmtMoney(d.parkingCash) + '，只进不出）">待投池 <strong>¥' + (isEmpty ? "—" : fmtMoney(d.cashPool)) + "</strong></span>" +
               '<span class="dv-sep"></span>' +
               '<span class="dv-stat">本月 <strong>' + (isEmpty ? "—" : (d.monthlyBuysUsed + "/" + d.params.l3MonthlyCap + " 笔")) + "</strong></span>" +
               '<span class="dv-sep"></span>' +
@@ -356,6 +375,20 @@
           "</div>" +
           bodyHtml +
         "</div>";
+
+      const backBtn = container.querySelector('[data-role="back-btn"]');
+      if (backBtn) {
+        backBtn.addEventListener("click", () => {
+          if (opts.onBack) opts.onBack();
+        });
+      }
+
+      const redeemJumpBtn = container.querySelector('[data-role="redeem-bond-jump"]');
+      if (redeemJumpBtn) {
+        redeemJumpBtn.addEventListener("click", () => {
+          if (opts.onOpenBondRedeem) opts.onOpenBondRedeem(d);
+        });
+      }
 
       container.querySelectorAll("[data-dv-tab]").forEach((b) => {
         b.addEventListener("click", () => {
@@ -371,6 +404,20 @@
         });
       });
 
+      const priceInp = container.querySelector('[data-role="ord-price"]');
+      const sharesInp = container.querySelector('[data-role="ord-shares"]');
+      const addDivEl = container.querySelector('[data-role="ord-add-div"]');
+      const errEl = container.querySelector('[data-role="order-error"]');
+      const syncLiveAddDiv = () => {
+        if (errEl) { errEl.textContent = ""; errEl.hidden = true; }
+        if (addDivEl && sharesInp && d.topOrder) {
+          const sh = Math.max(0, Math.floor((Number(sharesInp.value) || 0) / 100) * 100);
+          addDivEl.textContent = "+¥" + fmtMoney(sh * (Number(d.topOrder.dps) || 0)) + "/年";
+        }
+      };
+      if (priceInp) priceInp.addEventListener("input", syncLiveAddDiv);
+      if (sharesInp) sharesInp.addEventListener("input", syncLiveAddDiv);
+
       const execBtn = container.querySelector('[data-role="exec-order"]');
       if (execBtn) {
         execBtn.addEventListener("click", () => {
@@ -380,8 +427,16 @@
             fillPrice: pEl ? Number(pEl.value) : undefined,
             shares: sEl ? Number(sEl.value) : undefined
           });
-          if (res && !res.ok && opts.onNotify) opts.onNotify(res.reason || "买入失败");
-          else if (res && res.ok && opts.onMutate) opts.onMutate(res.data.lastExecLog ? res.data.lastExecLog.text : "已完成策略 C 限价买入");
+          if (res && !res.ok) {
+            const msg = res.reason || "买入失败";
+            if (errEl) {
+              errEl.textContent = "⚠ " + msg;
+              errEl.hidden = false;
+            }
+            if (opts.onNotify) opts.onNotify(msg);
+            return;
+          }
+          if (res && res.ok && opts.onMutate) opts.onMutate(res.data.lastExecLog ? res.data.lastExecLog.text : "已完成策略 C 限价买入", { action: "buy", data: res.data });
           render();
         });
       }
@@ -390,7 +445,7 @@
       if (voidBtn) {
         voidBtn.addEventListener("click", () => {
           const next = store.voidTopOrder();
-          if (opts.onMutate && next.lastExecLog) opts.onMutate(next.lastExecLog.text);
+          if (opts.onMutate && next.lastExecLog) opts.onMutate(next.lastExecLog.text, { action: "void", data: next });
           render();
         });
       }
@@ -399,7 +454,7 @@
       if (undoBuyBtn) {
         undoBuyBtn.addEventListener("click", () => {
           const res = store.undoDividendBuy();
-          if (res && res.ok && opts.onMutate && res.data.lastExecLog) opts.onMutate(res.data.lastExecLog.text);
+          if (res && res.ok && opts.onMutate && res.data.lastExecLog) opts.onMutate(res.data.lastExecLog.text, { action: "undo-buy", data: res.data });
           render();
         });
       }
@@ -408,7 +463,7 @@
       if (undoVoidBtn) {
         undoVoidBtn.addEventListener("click", () => {
           const res = store.undoVoidOrder();
-          if (res && res.ok && opts.onMutate && res.data.lastExecLog) opts.onMutate(res.data.lastExecLog.text);
+          if (res && res.ok && opts.onMutate && res.data.lastExecLog) opts.onMutate(res.data.lastExecLog.text, { action: "undo-void", data: res.data });
           render();
         });
       }
@@ -457,7 +512,7 @@
           const pInp = container.querySelector('[data-delist-price="' + code + '"]');
           const fillPrice = pInp ? Number(pInp.value) : undefined;
           const res = store.executeL4Delist(code, fillPrice);
-          if (res && res.ok && opts.onMutate) opts.onMutate(res.data.lastExecLog ? res.data.lastExecLog.text : "已完成除名清仓");
+          if (res && res.ok && opts.onMutate) opts.onMutate(res.data.lastExecLog ? res.data.lastExecLog.text : "已完成除名清仓", { action: "delist", code, data: res.data });
           render();
         });
       });
@@ -465,7 +520,7 @@
       container.querySelectorAll("[data-undo-delist]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const res = store.undoL4Delist(btn.getAttribute("data-undo-delist"));
-          if (res && res.ok && opts.onMutate && res.data.lastExecLog) opts.onMutate(res.data.lastExecLog.text);
+          if (res && res.ok && opts.onMutate && res.data.lastExecLog) opts.onMutate(res.data.lastExecLog.text, { action: "undo-delist", data: res.data });
           render();
         });
       });
@@ -478,6 +533,7 @@
       setTab(tab) {
         if (tab === "l3" || tab === "annual") { activeTab = tab; render(); }
       },
+      setBackContext(ctx) { backContext = ctx || null; render(); },
       setViewMode(m) { viewMode = m || "example"; render(); },
       setMode(m) { mode = m || "normal"; render(); },
       destroy() { container.innerHTML = ""; }

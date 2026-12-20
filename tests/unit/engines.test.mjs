@@ -212,6 +212,12 @@ test("dividendEngine: 策略 C L3 唯一排序买单、扣池增预期分红、�
   const expDiv0 = s0.expectedAnnualDiv;
   const initialAnnualOrder = s0.annualRows.map((r) => r.code);
 
+  // 全盘持仓口径应识别策略 C 待除名预警（l4Alert）与历史实收分红
+  const allSyms = pf.getHoldingsBySymbol("all");
+  assert.equal(allSyms.find((x) => x.code === "600105.SH")?.l4Alert, true);
+  assert.equal(pf.getSummary("dividend").totalDividends, 2200);
+  assert.ok(pf.getSummary("dividend").expectedAnnualDiv > 0);
+
   // 主观改选：仅允许从今日达买点绿灯池替换，非绿灯拒绝，恢复后还原规则原推
   const otherGreen = s0.rows.find((r) => r.status === "green" && r.code !== pickedCode);
   assert.ok(otherGreen);
@@ -305,4 +311,103 @@ test("dividendEngine: 策略 C L3 唯一排序买单、扣池增预期分红、�
   assert.equal(undoManual.data.l4AlertCount, 0);
   assert.ok(undoManual.data.l4Lots.some((l) => l.code === "600301.SH" && l.l4Status === "ok"));
   assert.deepEqual(undoManual.data.annualRows.map((r) => r.code), initialAnnualOrder);
+});
+
+test("dividendEngine: [P0-1] 停泊债计入待投池且活期不足时触发变现预警（不误杀买点）", () => {
+  const pf = MODS.portfolioStore.createStore();
+  const dv = MODS.dividendEngine.createStore(pf);
+
+  // 将策略 C 大部分活期转入停泊债，仅保留 ¥3,200 活期
+  pf.recordBondTransfer({ date: "2026-12-01", strategyId: "dividend", dir: "park", name: "低波债券 A", amount: 15000, fee: 0 });
+  const snap = dv.compute();
+  assert.equal(snap.liquidCash, 3200);
+  assert.equal(snap.parkingCash, 15000);
+  assert.equal(snap.cashPool, 18200);
+  assert.equal(snap.canBuyToday, true, "停泊债计入待投池，不应误杀绿灯买点");
+  assert.ok(snap.topOrder);
+  assert.equal(snap.topOrder.needRedeemBond, true);
+  assert.ok(snap.topOrder.cashShortfall > 10000);
+
+  // 未变现前直接买入应拦截
+  const blocked = dv.executeTopOrder();
+  assert.equal(blocked.ok, false);
+
+  // 变现停泊债后活期充足，可顺利成交
+  pf.recordBondTransfer({ date: "2026-12-01", strategyId: "dividend", dir: "redeem", name: "低波债券 A", amount: 15000, fee: 0 });
+  const afterRedeem = dv.compute();
+  assert.equal(afterRedeem.topOrder.needRedeemBond, false);
+  assert.equal(afterRedeem.topOrder.cashShortfall, 0);
+  assert.equal(dv.executeTopOrder().ok, true);
+});
+
+test("portfolioStore + dividendEngine: [P0-2/P0-3] 成交台账红冲还原现金持仓与策略 C 状态 + 改股数实时重算手续费", () => {
+  const pf = MODS.portfolioStore.createStore();
+  const dv = MODS.dividendEngine.createStore(pf);
+
+  const cash0 = pf.getSummary("dividend").liquidCash;
+  const lots0 = pf.getHoldingsByLot("dividend", { showParking: false }).length;
+
+  // [P0-3] 手动改为 1000 股 @ ¥5.00，手续费应按 ¥5,000 × 0.025% = ¥1.25 重算（非原 3400 股费用）
+  const buyRes = dv.executeTopOrder({ fillPrice: 5.00, shares: 1000 });
+  assert.equal(buyRes.ok, true);
+  const tr = pf.getTrades("dividend").find((t) => t.id === buyRes.tradeId);
+  assert.equal(tr.fee, 1.25);
+  assert.equal(tr.netCashflow, -5001.25);
+  assert.equal(pf.getSummary("dividend").liquidCash, Number((cash0 - 5001.25).toFixed(2)));
+  assert.equal(pf.getHoldingsByLot("dividend", { showParking: false }).length, lots0 + 1);
+
+  // [P0-2] 从资金台账红冲该笔买入：现金、持仓、策略 C 今日决策与月度笔数全部精确回滚
+  assert.equal(pf.reverseEntry("trades", buyRes.tradeId), true);
+  assert.equal(pf.getSummary("dividend").liquidCash, cash0);
+  assert.equal(pf.getHoldingsByLot("dividend", { showParking: false }).length, lots0);
+  const afterRevBuy = dv.compute();
+  assert.equal(afterRevBuy.todayDecision, null);
+  assert.equal(afterRevBuy.monthlyBuysUsed, 0);
+
+  // [P0-2] 除名清仓后在资金台账红冲该笔卖出：持仓 1,200 股与现金精确还原
+  const delistRes = dv.executeL4Delist("600105.SH", 6.80);
+  assert.equal(delistRes.ok, true);
+  assert.equal(pf.reverseEntry("trades", delistRes.tradeId), true);
+  assert.equal(pf.getSummary("dividend").liquidCash, cash0);
+  const restoredLot = pf.getHoldingsByLot("dividend", { showParking: false }).find((l) => l.code === "600105.SH");
+  assert.ok(restoredLot && restoredLot.shares === 1200);
+  assert.equal(dv.compute().completedDelistsToday.length, 0);
+});
+
+test("dividendEngine: [P0-4 & P1] 总盘 >= 20万严格上限截断 + 日终更新推进日期与冷却清场", () => {
+  const pf = MODS.portfolioStore.createStore();
+  const dv = MODS.dividendEngine.createStore(pf);
+
+  // 给策略 C 注入资金使总盘突破 20 万（约 25 万：单标 20% = 5 万，单笔标准预算约 2.5 万）
+  pf.addTransfer({ type: "deposit", strategyId: "dividend", amount: 160000, note: "模拟总盘跨过20万" });
+  const bigSnap = dv.compute();
+  assert.ok(bigSnap.totalCap >= 200000);
+
+  // 对当前绿灯推荐股「通信运营 B」(600302.SH) 预置 3.8 万底仓（距 20% 上限剩约 1.2 万 < 标准预算 2.5 万）
+  const targetCode = bigSnap.topOrder.code;
+  const targetPrice = bigSnap.topOrder.limitPrice;
+  const preShares = Math.floor(38000 / targetPrice / 100) * 100;
+  pf.recordDividendBuy({ date: "2026-11-01", code: targetCode, name: bigSnap.topOrder.name, track: bigSnap.topOrder.track, price: targetPrice, shares: preShares, fee: 5, dps: bigSnap.topOrder.dps });
+  // 赛道增厚后改选该股，验证单标 20% 剩余空间截断生效
+  assert.equal(dv.selectOrderCandidate(targetCode).ok, true);
+  const truncSnap = dv.compute();
+  assert.equal(truncSnap.topOrder.code, targetCode);
+  assert.equal(truncSnap.topOrder.wasCapTruncated, true, "剩余上限空间小于标准预算时必须触发上限截断");
+  assert.ok(truncSnap.topOrder.estAmt <= truncSnap.totalCap * 0.20 - preShares * targetPrice + 1);
+  dv.clearManualPick();
+
+  // 再加仓使其距 20% 上限不足起买线 ¥10,000 → 应被标记为 capped（达上限）
+  pf.recordDividendBuy({ date: "2026-11-15", code: targetCode, name: bigSnap.topOrder.name, track: bigSnap.topOrder.track, price: targetPrice, shares: 1000, fee: 2, dps: bigSnap.topOrder.dps });
+  const cappedRow = dv.compute().rows.find((r) => r.code === targetCode);
+  assert.equal(cappedRow.status, "capped");
+
+  // [P1] 执行买单 + 除名清仓后触发日终更新 → 推进至 12-02、清场昨日留痕、冷却天数 -1
+  assert.equal(dv.executeTopOrder().ok, true);
+  assert.equal(dv.executeL4Delist("600105.SH").ok, true);
+  const synced = dv.applyDailySync("2026-12-02");
+  assert.equal(synced.currentDate, "2026-12-02");
+  assert.equal(synced.todayDecision, null);
+  assert.equal(synced.completedDelistsToday.length, 0);
+  const cdRow = synced.rows.find((r) => r.code === "600301.SH");
+  assert.match(cdRow.statusLabel, /冷却 17d/);
 });

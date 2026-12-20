@@ -177,6 +177,10 @@
     const fmtMoney = (v) => (PS ? PS.fmtMoney(v) : String(v));
     const fmtSigned = (v) => (PS ? PS.fmtSignedMoney(v) : String(v));
     const fmtPrice = (v) => (PS ? PS.fmtPrice(v) : String(v));
+    const fmtAssetPrice = (v, assetType) => {
+      if (v === null || v === undefined || Number.isNaN(v)) return "—";
+      return String(assetType || "").indexOf("股") !== -1 ? Number(v).toFixed(2) : fmtPrice(v);
+    };
     const fmtPct = (v, d) => (PS ? PS.fmtPct(v, d) : String(v));
 
     const unsub = store && store.subscribe ? store.subscribe(() => render(true)) : null;
@@ -207,9 +211,15 @@
             if (item.isParking || item.assetType !== compFilter.filterVal) return false;
           }
         }
+        if (scope === "dividend") {
+          if (statusFilter === "taxfree") return !item.isParking && Boolean(item.taxFree);
+          if (statusFilter === "taxed") return !item.isParking && !item.taxFree;
+          if (statusFilter === "alert") return !item.isParking && item.l4Status === "alert";
+          return true;
+        }
         if (statusFilter === "profit") return !item.isParking && item.pnlAmt > 0;
         if (statusFilter === "loss") return !item.isParking && item.pnlAmt < 0;
-        if (statusFilter === "risk") return !item.isParking && (item.nearRisk || item.breachedRisk);
+        if (statusFilter === "risk") return !item.isParking && (item.nearRisk || item.breachedRisk || item.l4Alert || item.l4Status === "alert");
         return true;
       });
     }
@@ -326,28 +336,96 @@
       );
     }
 
+    function renderDividendDrawerBody(item, showExpectedSummary) {
+      if (item.isParking) {
+        return '<div class="pf-hd-dw-note">策略 C 闲置待投池停泊债券，不参与股息率考核；可随时在「资金台账 → 停泊债调配」变现供达买点挂单使用。</div>';
+      }
+      const isAlert = item.l4Status === "alert" || item.l4Alert;
+      const divLogs = store && store.getDividends
+        ? store.getDividends("dividend").filter((d) => d.code === item.code && !d.reversed && !d.reversalOf)
+        : [];
+      const divRowsHtml = divLogs.length
+        ? divLogs
+            .map((d) =>
+              '<div class="pf-hd-dw-lot-row">' +
+                "<span><strong>" + escapeHtml(d.date) + "</strong> · 每股 ¥" + Number(d.dps || 0).toFixed(2) + "</span>" +
+                '<span style="color:#94632c;font-weight:600;">+¥' + fmtMoney(d.netAmt) + (d.tax > 0 ? (" (税¥" + fmtMoney(d.tax) + ")") : " · 免税") + "</span>" +
+              "</div>"
+            )
+            .join("")
+        : '<div class="pf-hd-dw-empty">尚无历史到账分红记录，派息入账后自动归集</div>';
+
+      const refBuyPrice = item.buyPrice !== undefined ? item.buyPrice : item.avgCost;
+      return (
+        '<div class="pf-hd-dw-note' + (isAlert ? " pf-hd-dw-note--alert" : "") + '">' +
+          "<strong>" + (isAlert ? "⚠ 年度体检除名提示：" : "年度体检与特许权备注：") + "</strong>" +
+          escapeHtml(item.l4Note || "特许经营与财务体检正常，继续长期持有收息") +
+        "</div>" +
+        '<div class="pf-hd-dw-grid">' +
+          (showExpectedSummary
+            ? '<div class="pf-hd-dw-kv"><span>预期年分红 / YoC</span><strong style="color:#94632c;">¥' + fmtMoney(item.expectedAnnualDiv || 0) + " (" + ((item.yocPct || 0) * 100).toFixed(2) + "%)</strong></div>" +
+              '<div class="pf-hd-dw-kv"><span>满 1 年免税</span><strong>' + (item.taxFree ? "✓ 已满 1 年免税" : ((item.heldDays || 0) + " 天 (10%税)")) + "</strong></div>"
+            : '<div class="pf-hd-dw-kv"><span>建仓日期</span><strong>' + escapeHtml(item.buyDate || "—") + " · 持 " + (item.heldDays || 0) + " 天</strong></div>" +
+              '<div class="pf-hd-dw-kv"><span>成本均价 / 现价</span><strong>¥' + Number(refBuyPrice || 0).toFixed(2) + " / ¥" + Number(item.curPrice || 0).toFixed(2) + "</strong></div>") +
+        "</div>" +
+        '<div class="pf-hd-dw-lots">' +
+          '<span class="pf-hd-dw-sec-lbl">历史实收分红（' + divLogs.length + " 笔）</span>" +
+          divRowsHtml +
+        "</div>"
+      );
+    }
+
     function renderDrawer(lotsList, symList, activeGroupBy) {
       if (!selectedKey || mode === "empty") return "";
       let item = null;
-      if (activeGroupBy === "lots") {
+      if (activeGroupBy === "lots" || activeGroupBy === "dividend") {
         item = lotsList.find((x) => x.lotId === selectedKey) || null;
       } else {
         item = symList.find((x) => x.key === selectedKey) || null;
       }
       if (!item) return "";
 
+      /* 策略 C · 瘦身去重抽屉：仅展示表格看不到的体检全文、均价参考与历次实收分红 + 跨页直达 */
+      if (activeGroupBy === "dividend") {
+        const isAlert = !item.isParking && item.l4Status === "alert";
+        return (
+          '<aside class="pf-hd-drawer" aria-label="永续红利持仓详情">' +
+            '<div class="pf-hd-dw-head">' +
+              '<div><span class="pf-hd-dw-title">' + escapeHtml(item.name) + ' <span class="pf-hd-code">' + escapeHtml(item.code) + "</span></span>" +
+                (item.isParking
+                  ? '<span class="pf-hd-badge pf-hd-badge--park">现金停泊</span>'
+                  : isAlert
+                    ? '<span class="pf-hd-badge pf-hd-badge--risk">待除名</span>'
+                    : "") +
+              "</div>" +
+              '<button type="button" class="pf-hd-btn" data-role="close-drawer">✕</button>' +
+            "</div>" +
+            '<div class="pf-hd-dw-body">' +
+              renderDividendDrawerBody(item, false) +
+            "</div>" +
+            '<div class="pf-hd-dw-foot">' +
+              '<button type="button" class="pf-hd-btn" data-dw-ledger="' + escapeHtml(item.name) + '">看流水 ↗</button>' +
+              (!item.isParking
+                ? (isAlert
+                    ? '<button type="button" class="pf-hd-dw-primary" data-dw-div="annual">去年度池清仓 ↗</button>'
+                    : '<button type="button" class="pf-hd-btn" data-dw-div="l3">去策略 C ↗</button>')
+                : "") +
+            "</div>" +
+          "</aside>"
+        );
+      }
+
+      /* 策略 A · 瘦身去重抽屉：聚焦迷你止损轨迹图 + 移动风控线上下文 + 快捷出口，不重复抄表格字段 */
       if (activeGroupBy === "lots") {
-        const pnlCls = item.pnlAmt >= 0 ? "pf-hd-pos" : "pf-hd-neg";
         const riskTxt = item.isParking
           ? "现金停泊资产（不设风控止损线）"
           : item.riskLine
-            ? (item.breachedRisk
-                ? (fmtPrice(item.riskLine) + "（已触线 −" + (Math.abs(item.distToRiskPct) * 100).toFixed(1) + "%）")
-                : (fmtPrice(item.riskLine) + "（余 " + (item.distToRiskPct * 100).toFixed(1) + "%）"))
+            ? (item.stickyRebounded
+                ? (fmtPrice(item.riskLine) + "（挂起平仓 · 已反弹）")
+                : item.breachedRisk
+                  ? (fmtPrice(item.riskLine) + "（已触线 −" + (Math.abs(item.distToRiskPct) * 100).toFixed(1) + "%）")
+                  : (fmtPrice(item.riskLine) + "（余 " + (item.distToRiskPct * 100).toFixed(1) + "%）"))
             : "长期持有（无移动止损线）";
-        const ddTxt = item.drawdownPct !== null && item.drawdownPct !== undefined
-          ? ("−" + (Math.abs(item.drawdownPct) * 100).toFixed(1) + "%")
-          : "—";
         const sparkHtml = renderDrawerSparkline({
           seedKey: item.lotId,
           costPrice: item.buyPrice,
@@ -369,13 +447,7 @@
             '<div class="pf-hd-dw-body">' +
               sparkHtml +
               '<div class="pf-hd-dw-grid">' +
-                '<div class="pf-hd-dw-kv"><span>批次号 / 赛道</span><strong>' + escapeHtml(item.lotId + " · " + item.track) + "</strong></div>" +
-                '<div class="pf-hd-dw-kv"><span>建仓日期</span><strong>' + escapeHtml(item.buyDate) + "</strong></div>" +
-                '<div class="pf-hd-dw-kv"><span>持仓股数</span><strong>' + item.shares.toLocaleString("zh-CN") + " 股</strong></div>" +
-                '<div class="pf-hd-dw-kv"><span>当前市值</span><strong>¥' + fmtMoney(item.marketVal) + "</strong></div>" +
-                '<div class="pf-hd-dw-kv"><span>成本 / 现价</span><strong>' + fmtPrice(item.buyPrice) + " / " + fmtPrice(item.curPrice) + "</strong></div>" +
-                '<div class="pf-hd-dw-kv"><span>浮动盈亏</span><strong class="' + pnlCls + '">¥' + fmtSigned(item.pnlAmt) + " (" + fmtPct(item.pnlPct, 1) + ")</strong></div>" +
-                '<div class="pf-hd-dw-kv"><span>阶段高点 / 回撤</span><strong>' + fmtPrice(item.peakPrice) + " · " + ddTxt + "</strong></div>" +
+                '<div class="pf-hd-dw-kv"><span>批次号 · 赛道</span><strong>' + escapeHtml(item.lotId + " · " + item.track) + "</strong></div>" +
                 '<div class="pf-hd-dw-kv"><span>移动风控线</span><strong>' + riskTxt + "</strong></div>" +
               "</div>" +
             "</div>" +
@@ -390,11 +462,30 @@
         );
       }
 
-      /* 按标的汇总抽屉 */
-      const pnlCls = item.pnlAmt >= 0 ? "pf-hd-pos" : "pf-hd-neg";
-      const ddTxt = item.drawdownPct !== null && item.drawdownPct !== undefined
-        ? ("−" + (Math.abs(item.drawdownPct) * 100).toFixed(1) + "%")
-        : "—";
+      /* 全盘汇总（按标的）瘦身去重抽屉：策略 C 个股看收息与体检；策略 A / 多批次标的看轨迹图与底层批次拆解 */
+      if (item.isDividendOnly && !item.isParking) {
+        const isAlert = Boolean(item.l4Alert || item.l4Status === "alert");
+        return (
+          '<aside class="pf-hd-drawer" aria-label="标的汇总持仓详情">' +
+            '<div class="pf-hd-dw-head">' +
+              '<div><span class="pf-hd-dw-title">' + escapeHtml(item.name) + ' <span class="pf-hd-code">' + escapeHtml(item.code) + "</span></span>" +
+                (isAlert ? '<span class="pf-hd-badge pf-hd-badge--risk">待除名</span>' : "") +
+              "</div>" +
+              '<button type="button" class="pf-hd-btn" data-role="close-drawer">✕</button>' +
+            "</div>" +
+            '<div class="pf-hd-dw-body">' +
+              renderDividendDrawerBody(item, true) +
+            "</div>" +
+            '<div class="pf-hd-dw-foot">' +
+              '<button type="button" class="pf-hd-btn" data-dw-ledger="' + escapeHtml(item.name) + '">看流水 ↗</button>' +
+              (isAlert
+                ? '<button type="button" class="pf-hd-dw-primary" data-dw-div="annual">去年度池清仓 ↗</button>'
+                : '<button type="button" class="pf-hd-dw-primary" data-dw-div="l3">看策略 C ↗</button>') +
+            "</div>" +
+          "</aside>"
+        );
+      }
+
       const sparkHtml = renderDrawerSparkline({
         seedKey: item.code,
         costPrice: item.avgCost,
@@ -426,16 +517,8 @@
           "</div>" +
           '<div class="pf-hd-dw-body">' +
             sparkHtml +
-            '<div class="pf-hd-dw-grid">' +
-              '<div class="pf-hd-dw-kv"><span>资产类别 / 策略</span><strong>' + escapeHtml(item.assetType + " · " + item.strategyLabel) + "</strong></div>" +
-              '<div class="pf-hd-dw-kv"><span>占总资产比例</span><strong>' + (item.weightPct * 100).toFixed(1) + "%</strong></div>" +
-              '<div class="pf-hd-dw-kv"><span>加权均价 / 现价</span><strong>' + fmtPrice(item.avgCost) + " / " + fmtPrice(item.curPrice) + "</strong></div>" +
-              '<div class="pf-hd-dw-kv"><span>浮动盈亏</span><strong class="' + pnlCls + '">¥' + fmtSigned(item.pnlAmt) + " (" + fmtPct(item.pnlPct, 1) + ")</strong></div>" +
-              '<div class="pf-hd-dw-kv"><span>持仓总股数</span><strong>' + item.shares.toLocaleString("zh-CN") + " 股</strong></div>" +
-              '<div class="pf-hd-dw-kv"><span>高点 / 当前回撤</span><strong>' + fmtPrice(item.peakPrice) + " · " + ddTxt + "</strong></div>" +
-            "</div>" +
             (item.lots.length > 0
-              ? '<div class="pf-hd-dw-lots"><span style="font-size:11px;color:var(--text-muted);font-weight:600;">底层持仓批次（' + item.lotCount + " 批）</span>" + subLotsHtml + "</div>"
+              ? '<div class="pf-hd-dw-lots"><span class="pf-hd-dw-sec-lbl">底层持仓批次拆解（' + item.lotCount + " 批）</span>" + subLotsHtml + "</div>"
               : "") +
           "</div>" +
           '<div class="pf-hd-dw-foot">' +
@@ -551,19 +634,26 @@
           const catCells = isAllScope
             ? "<td>" + escapeHtml(x.assetType) + "</td><td>" + escapeHtml(x.strategyLabel) + "</td>"
             : "<td>" + escapeHtml(x.track) + "</td>";
+          const alertTag = !x.isParking && x.breachedRisk
+            ? '<span class="pf-hd-badge pf-hd-badge--risk">⚠ 止损挂起</span>'
+            : !x.isParking && x.l4Alert
+              ? '<span class="pf-hd-badge pf-hd-badge--risk">⚠ 待除名</span>'
+              : "";
+          const rowBreached = Boolean(x.breachedRisk || x.l4Alert);
 
           return (
-            '<tr data-row-key="' + escapeHtml(x.key) + '" data-selected="' + (selectedKey === x.key ? "true" : "false") + '" data-parking="' + (x.isParking ? "true" : "false") + '"' + (x.breachedRisk ? ' data-risk="breached"' : "") + ">" +
+            '<tr data-row-key="' + escapeHtml(x.key) + '" data-selected="' + (selectedKey === x.key ? "true" : "false") + '" data-parking="' + (x.isParking ? "true" : "false") + '"' + (rowBreached ? ' data-risk="breached"' : "") + ">" +
               '<td>' +
                 '<span class="pf-hd-name">' + escapeHtml(x.name) + "</span>" +
                 '<span class="pf-hd-code">' + escapeHtml(x.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
                 multiLotPill +
+                alertTag +
                 (x.isParking ? '<span class="pf-hd-badge pf-hd-badge--park">现金停泊</span>' : "") +
               "</td>" +
               catCells +
               '<td class="pf-hd-num">' + x.shares.toLocaleString("zh-CN") + "</td>" +
-              '<td class="pf-hd-num">' + fmtPrice(x.avgCost) + "</td>" +
-              '<td class="pf-hd-num">' + fmtPrice(x.curPrice) + "</td>" +
+              '<td class="pf-hd-num">' + fmtAssetPrice(x.avgCost, x.assetType) + "</td>" +
+              '<td class="pf-hd-num">' + fmtAssetPrice(x.curPrice, x.assetType) + "</td>" +
               '<td class="pf-hd-num">' + renderDrawdownCell(x.drawdownPct, x.peakPrice, x.isParking) + "</td>" +
               '<td class="pf-hd-num">' +
                 '<span class="pf-hd-bar-cell">' +
@@ -620,18 +710,37 @@
       );
     }
 
-    /* 策略 C · 永续红利专属持仓视角（永不止损，聚焦常规 DPS、预期年分红、成本股息率 YoC、满 1 年免税与 L4 体检态） */
+    /* 策略 C · 永续红利专属持仓视角（永不止损，支持停泊债置底；聚焦常规 DPS、预期年分红、YoC、满 1 年免税与年度体检） */
     function renderDividendHoldingsTable(list, hasFilter) {
       if (!list.length) {
-        return '<div class="pf-hd-empty"><strong>当前暂无策略 C 在途持仓</strong><span>前往「策略 C · 股息漏斗」执行 L3 绿灯买单后自动派生持仓</span></div>';
+        return '<div class="pf-hd-empty"><strong>当前筛选下暂无在途持仓</strong><span>可清空顶部色块筛选、状态快筛或搜索条件</span></div>';
       }
+      const stratList = list.filter((l) => !l.isParking);
+      const parkCount = list.length - stratList.length;
       const totCost = list.reduce((s, l) => s + l.costVal, 0);
+      const stratCost = stratList.reduce((s, l) => s + l.costVal, 0);
       const totMv = list.reduce((s, l) => s + l.marketVal, 0);
-      const totExpDiv = list.reduce((s, l) => s + (l.expectedAnnualDiv || 0), 0);
-      const avgYoc = totCost > 0 ? (totExpDiv / totCost) : 0;
+      const totExpDiv = stratList.reduce((s, l) => s + (l.expectedAnnualDiv || 0), 0);
+      const avgYoc = stratCost > 0 ? (totExpDiv / stratCost) : 0;
 
       const rowsHtml = list
         .map((l) => {
+          if (l.isParking) {
+            return (
+              '<tr data-row-key="' + escapeHtml(l.lotId) + '" data-selected="' + (selectedKey === l.lotId ? "true" : "false") + '" data-parking="true">' +
+                '<td><span class="pf-hd-name">' + escapeHtml(l.name) + '</span><span class="pf-hd-code">' + escapeHtml(l.code.replace(/\.(SH|SZ)$/i, "")) + '</span><span class="pf-hd-badge pf-hd-badge--park">停泊</span></td>' +
+                "<td>现金停泊</td>" +
+                '<td class="pf-hd-num">' + l.shares.toLocaleString("zh-CN") + "</td>" +
+                '<td class="pf-hd-num">¥' + fmtMoney(l.costVal) + "</td>" +
+                '<td class="pf-hd-num pf-hd-muted">—</td>' +
+                '<td class="pf-hd-num pf-hd-muted">—</td>' +
+                '<td class="pf-hd-num pf-hd-muted">—</td>' +
+                '<td class="pf-hd-num pf-hd-muted">—</td>' +
+                '<td class="pf-hd-num"><span class="pf-hd-badge pf-hd-badge--park">停泊债</span></td>' +
+                '<td class="pf-hd-num"><strong>¥' + fmtMoney(l.marketVal) + "</strong></td>" +
+              "</tr>"
+            );
+          }
           const isAlert = l.l4Status === "alert";
           const taxBadge = l.taxFree
             ? '<span class="pf-hd-badge pf-hd-badge--park" style="background:var(--highlight-soft);color:var(--highlight-text);border-color:var(--highlight-light);">✓ 满1年免税</span>'
@@ -659,25 +768,25 @@
         })
         .join("");
 
-      const footText = (hasFilter ? "当前筛选合计" : "合计") + "（永续红利 " + list.length + " 只 · 永不止损 · 唯一考核预期年分红）";
+      const footText = (hasFilter ? "当前筛选合计" : "合计") + "（永续红利 " + stratList.length + " 只" + (parkCount > 0 ? (" · 现金停泊 " + parkCount + " 只") : "") + "）";
       return (
         '<table class="pf-hd-table">' +
           "<colgroup>" +
             '<col style="width:17%;"><col style="width:9%;"><col style="width:7.5%;">' +
             '<col style="width:9.5%;"><col style="width:8%;"><col style="width:10%;">' +
-            '<col style="width:9%;"><col style="width:11%;"><col style="width:9%;"><col style="width:10%;">' +
+            '<col style="width:10%;"><col style="width:10.5%;"><col style="width:8.5%;"><col style="width:10%;">' +
           "</colgroup>" +
           "<thead><tr>" +
             "<th>标的</th>" +
             "<th>赛道归类</th>" +
             '<th class="pf-hd-num">持股数</th>' +
-            '<th class="pf-hd-num">投入成本</th>' +
+            thSort("costVal", "投入成本", true) +
             '<th class="pf-hd-num">常规 DPS</th>' +
-            '<th class="pf-hd-num">预期年分红</th>' +
-            '<th class="pf-hd-num">成本股息率 YoC</th>' +
+            thSort("expectedAnnualDiv", "预期年分红", true) +
+            thSort("yocPct", "成本股息率 YoC", true) +
             '<th class="pf-hd-num">满 1 年免税</th>' +
-            '<th class="pf-hd-num">L4 状态</th>' +
-            '<th class="pf-hd-num">当前市值</th>' +
+            '<th class="pf-hd-num">年度体检</th>' +
+            thSort("marketVal", "当前市值", true) +
           "</tr></thead>" +
           "<tbody>" + rowsHtml + "</tbody>" +
           "<tfoot><tr>" +
@@ -706,22 +815,25 @@
       const scopeMeta = store.getStrategyMeta ? store.getStrategyMeta(scope) : { id: scope, planned: false, supportsLots: scope === "rotation" };
       const isPlanned = Boolean(scopeMeta.planned);
       const canToggleLots = Boolean(scopeMeta.supportsLots);
-      const effectiveGroupBy = canToggleLots ? groupBy : "symbol";
+      const isDividendScope = scope === "dividend";
+      const effectiveGroupBy = isDividendScope ? "dividend" : (canToggleLots ? groupBy : "symbol");
 
       const sum = store.getSummary(scope);
       const comp = store.getComposition ? store.getComposition(scope, scope === "all" ? compMode : "track") : { segments: [] };
       const rawLots = (isEmpty || isPlanned) ? [] : store.getHoldingsByLot(scope, { query, showParking });
       const rawSyms = (isEmpty || isPlanned) ? [] : store.getHoldingsBySymbol(scope, { query, showParking });
 
-      const baseActive = effectiveGroupBy === "lots" ? rawLots : rawSyms;
-      const riskCount = baseActive.filter((x) => !x.isParking && (x.nearRisk || x.breachedRisk)).length;
+      const baseActive = (effectiveGroupBy === "lots" || effectiveGroupBy === "dividend") ? rawLots : rawSyms;
+      const riskCount = isDividendScope
+        ? baseActive.filter((x) => !x.isParking && x.l4Status === "alert").length
+        : baseActive.filter((x) => !x.isParking && (x.nearRisk || x.breachedRisk || x.l4Alert || x.l4Status === "alert")).length;
 
       const lotsList = sortItems(applyCompAndStatusFilter(rawLots));
       const symList = sortItems(applyCompAndStatusFilter(rawSyms));
 
       /* 若当前筛选隐藏了已展开抽屉的行，自动关闭抽屉防止信息错位 */
       if (selectedKey) {
-        const curVisible = effectiveGroupBy === "lots"
+        const curVisible = (effectiveGroupBy === "lots" || effectiveGroupBy === "dividend")
           ? lotsList.some((x) => x.lotId === selectedKey)
           : symList.some((x) => x.key === selectedKey);
         if (!curVisible) selectedKey = null;
@@ -739,7 +851,6 @@
 
       const hideNums = isEmpty || isPlanned;
       const pnlCls = sum.unrealizedPnl >= 0 ? "pf-hd-pos" : "pf-hd-neg";
-      const isDividendScope = scope === "dividend";
       const bodyHtml = isPlanned
         ? '<div class="pf-hd-empty">' +
             "<strong>" + escapeHtml(isAbs ? scopeMeta.labelAbs : scopeMeta.labelEx) + " · 暂未接入</strong>" +
@@ -755,18 +866,25 @@
               : renderSymbolTable(symList, isAbs, hasFilter);
 
       const statusFiltersHtml = (!isPlanned && !isEmpty)
-        ? '<div class="pf-hd-seg" role="group" aria-label="盈亏与风控快筛">' +
-            '<button type="button" class="pf-hd-seg-btn" data-status="all" aria-pressed="' + (statusFilter === "all") + '">全部</button>' +
-            '<button type="button" class="pf-hd-seg-btn" data-status="profit" aria-pressed="' + (statusFilter === "profit") + '">盈利</button>' +
-            '<button type="button" class="pf-hd-seg-btn" data-status="loss" aria-pressed="' + (statusFilter === "loss") + '">亏损</button>' +
-            '<button type="button" class="pf-hd-seg-btn' + (riskCount > 0 ? " pf-hd-seg-btn--risk" : "") + '" data-status="risk" aria-pressed="' + (statusFilter === "risk") + '">预警' + (riskCount > 0 ? " " + riskCount : "") + "</button>" +
-          "</div>"
+        ? (isDividendScope
+            ? '<div class="pf-hd-seg" role="group" aria-label="永续红利持仓快筛">' +
+                '<button type="button" class="pf-hd-seg-btn" data-status="all" aria-pressed="' + (statusFilter === "all") + '">全部</button>' +
+                '<button type="button" class="pf-hd-seg-btn" data-status="taxfree" aria-pressed="' + (statusFilter === "taxfree") + '">满1年免税</button>' +
+                '<button type="button" class="pf-hd-seg-btn" data-status="taxed" aria-pressed="' + (statusFilter === "taxed") + '">未满1年</button>' +
+                '<button type="button" class="pf-hd-seg-btn' + (riskCount > 0 ? " pf-hd-seg-btn--risk" : "") + '" data-status="alert" aria-pressed="' + (statusFilter === "alert") + '">待除名' + (riskCount > 0 ? " " + riskCount : "") + "</button>" +
+              "</div>"
+            : '<div class="pf-hd-seg" role="group" aria-label="盈亏与风控快筛">' +
+                '<button type="button" class="pf-hd-seg-btn" data-status="all" aria-pressed="' + (statusFilter === "all") + '">全部</button>' +
+                '<button type="button" class="pf-hd-seg-btn" data-status="profit" aria-pressed="' + (statusFilter === "profit") + '">盈利</button>' +
+                '<button type="button" class="pf-hd-seg-btn" data-status="loss" aria-pressed="' + (statusFilter === "loss") + '">亏损</button>' +
+                '<button type="button" class="pf-hd-seg-btn' + (riskCount > 0 ? " pf-hd-seg-btn--risk" : "") + '" data-status="risk" aria-pressed="' + (statusFilter === "risk") + '">预警' + (riskCount > 0 ? " " + riskCount : "") + "</button>" +
+              "</div>")
         : "";
 
       const leftBarHtml = isPlanned
         ? '<div class="pf-hd-view-cue">策略规划留白态 <span>待设计完成后挂载专属口径与出口</span></div>'
         : isDividendScope
-          ? '<div class="pf-hd-view-cue">永续红利收息视角 <span>按常规 DPS 核算预期年分红与 YoC · 永不止损</span></div>' + statusFiltersHtml
+          ? '<div class="pf-hd-view-cue">永续红利 · 永不止损</div>' + statusFiltersHtml
           : (canToggleLots
               ? '<div class="pf-hd-seg" role="group" aria-label="持仓聚合粒度">' +
                   '<button type="button" class="pf-hd-seg-btn" data-group="lots" aria-pressed="' + (effectiveGroupBy === "lots") + '">按独立批次</button>' +
@@ -775,19 +893,25 @@
               : '<div class="pf-hd-view-cue">按标的汇总</div>') +
             statusFiltersHtml;
 
+      const kpisHtml = isDividendScope
+        ? '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">总资产</span><span class="pf-hd-kpi-v pf-hd-kpi-v--strong">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalAssets))) + "</span></div>" +
+          '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">策略持仓</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.strategyMv) + " (" + (sum.totalAssets > 0 ? Math.round((sum.strategyMv / sum.totalAssets) * 100) : 0) + "%)")) + "</span></div>" +
+          '<div class="pf-hd-kpi" title="活期现金 ¥' + fmtMoney(sum.liquidCash) + ' + 停泊债券 ¥' + fmtMoney(sum.parkingMv) + '"><span class="pf-hd-kpi-k">待投池(活+债)</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.idlePoolTotal))) + "</span></div>" +
+          '<div class="pf-hd-kpi" title="按常规 DPS 核算，策略 C 唯一考核指标"><span class="pf-hd-kpi-k">预期年分红</span><span class="pf-hd-kpi-v" style="color:#94632c;">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.expectedAnnualDiv || 0) + " (YoC " + ((sum.portfolioYocPct || 0) * 100).toFixed(1) + "%)")) + "</span></div>" +
+          '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">累计实收分红</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalDividends))) + "</span></div>"
+        : '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">总资产</span><span class="pf-hd-kpi-v pf-hd-kpi-v--strong">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalAssets))) + "</span></div>" +
+          '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">策略持仓</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.strategyMv) + " (" + (sum.totalAssets > 0 ? Math.round((sum.strategyMv / sum.totalAssets) * 100) : 0) + "%)")) + "</span></div>" +
+          '<div class="pf-hd-kpi" title="活期现金 ¥' + fmtMoney(sum.liquidCash) + ' + 停泊债券 ¥' + fmtMoney(sum.parkingMv) + '"><span class="pf-hd-kpi-k">现金池(活+债)</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.idlePoolTotal))) + "</span></div>" +
+          '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">浮动盈亏</span><span class="pf-hd-kpi-v ' + (hideNums ? "" : pnlCls) + '">' + (hideNums ? "—" : ("¥" + fmtSigned(sum.unrealizedPnl) + " (" + fmtPct(sum.unrealizedPct, 1) + ")")) + "</span></div>" +
+          '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">累计分红</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalDividends))) + "</span></div>";
+
       container.innerHTML =
         '<div class="pf-hd' + (fixedHeight ? " pf-hd--fixed" : "") + '" data-stale="' + (isStale ? "true" : "false") + '">' +
           '<div class="pf-hd-top">' +
             '<div class="pf-hd-scope-row">' +
               '<div class="pf-hd-tabs" role="tablist">' + scopeTabsHtml + "</div>" +
             "</div>" +
-            '<div class="pf-hd-kpis">' +
-              '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">总资产</span><span class="pf-hd-kpi-v pf-hd-kpi-v--strong">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalAssets))) + "</span></div>" +
-              '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">策略持仓</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.strategyMv) + " (" + (sum.totalAssets > 0 ? Math.round((sum.strategyMv / sum.totalAssets) * 100) : 0) + "%)")) + "</span></div>" +
-              '<div class="pf-hd-kpi" title="活期现金 ¥' + fmtMoney(sum.liquidCash) + ' + 停泊债券 ¥' + fmtMoney(sum.parkingMv) + '"><span class="pf-hd-kpi-k">现金池(活+债)</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.idlePoolTotal))) + "</span></div>" +
-              '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">浮动盈亏</span><span class="pf-hd-kpi-v ' + (hideNums ? "" : pnlCls) + '">' + (hideNums ? "—" : ("¥" + fmtSigned(sum.unrealizedPnl) + " (" + fmtPct(sum.unrealizedPct, 1) + ")")) + "</span></div>" +
-              '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">累计分红</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalDividends))) + "</span></div>" +
-            "</div>" +
+            '<div class="pf-hd-kpis">' + kpisHtml + "</div>" +
             renderCompositionBar(comp, hideNums) +
           "</div>" +
 
@@ -954,6 +1078,10 @@
 
       container.querySelectorAll("[data-dw-ledger]").forEach((b) => {
         b.addEventListener("click", () => { if (opts.onOpenLedger) opts.onOpenLedger(b.getAttribute("data-dw-ledger"), scope); });
+      });
+
+      container.querySelectorAll("[data-dw-div]").forEach((b) => {
+        b.addEventListener("click", () => { if (opts.onOpenDividend) opts.onOpenDividend(b.getAttribute("data-dw-div")); });
       });
     }
 

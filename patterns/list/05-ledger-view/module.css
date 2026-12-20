@@ -42,142 +42,7 @@
   box-shadow: var(--shadow-float);
 }
 
-/* 返航微指引条（来自工作台待办时在顶栏上方独立拉出，杜绝挤压） */
-.pf-lg-context-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 12px;
-  height: 36px;
-  background: var(--surface-tint);
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-  min-width: 0;
-}
-
-.pf-lg-context-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.pf-lg-context-tag {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.pf-lg-context-tag--done {
-  color: var(--success);
-  font-weight: 600;
-}
-
-.pf-lg-back {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 11px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--btn-primary-bg);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-fg);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  box-shadow: var(--btn-primary-shadow);
-  transition: background 0.14s ease, border-color 0.14s ease;
-}
-
-.pf-lg-back:hover {
-  background: var(--btn-primary-hover);
-  border-color: var(--btn-primary-hover);
-}
-
-.pf-lg-back--done {
-  border-color: var(--btn-done-bg);
-  background: var(--btn-done-bg);
-  color: var(--btn-done-fg);
-  box-shadow: 0 2px 8px rgba(148, 99, 44, 0.26);
-}
-
-.pf-lg-back--done:hover {
-  background: var(--btn-done-hover);
-  border-color: var(--btn-done-hover);
-}
-
-.pf-lg-guide {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  max-width: 560px;
-  padding: 0 8px 0 4px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--info-border);
-  background: var(--info-bg);
-  color: var(--info-text);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  min-width: 0;
-}
-
-.pf-lg-guide__tag {
-  flex-shrink: 0;
-  height: 17px;
-  line-height: 17px;
-  padding: 0 6px;
-  border-radius: 99px;
-  background: var(--info-tag-bg);
-  color: #ffffff;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-
-.pf-lg-guide__view {
-  overflow: hidden;
-  width: 440px;
-  max-width: 100%;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8px, #000 calc(100% - 8px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 8px, #000 calc(100% - 8px), transparent);
-}
-
-.pf-lg-guide__rail {
-  display: inline-flex;
-  align-items: center;
-  gap: 40px;
-  white-space: nowrap;
-  padding-left: 6px;
-  animation: pf-guide-marquee 16s linear infinite;
-}
-
-.pf-lg-guide:hover .pf-lg-guide__rail {
-  animation-play-state: paused;
-}
-
-@keyframes pf-guide-marquee {
-  0%, 10% { transform: translateX(0); }
-  100% { transform: translateX(calc(-50% - 20px)); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pf-lg-guide__rail { animation: none; }
-}
-
-.pf-lg-guide--done {
-  padding: 0 9px;
-  border-color: rgba(140, 93, 40, 0.25);
-  background: var(--success-soft);
-  color: var(--success);
-  font-weight: 600;
-  white-space: nowrap;
-}
+/* 返航微指引条统一复用 tokens.css `.ppb-ctx-*`（patterns/shared/context-bar.js） */
 
 /* 唯一顶栏：三联页签 + 右侧核心指标、轻量化窗口与设置外链 */
 .pf-lg-head {
@@ -1135,6 +1000,7 @@
 /* 流水表格：严格对齐全站字阶（th 12px / td 13px）+ 柔雾酒红悬停 + 原子批次成组 */
 .pf-lg-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
@@ -1142,10 +1008,19 @@
 
 .pf-lg-table th,
 .pf-lg-table td {
-  padding: 7px 12px;
+  padding: 7px 10px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.pf-lg-table--dense th,
+.pf-lg-table--dense td {
+  padding: 7px 7px;
+  font-size: var(--fs-sm);
 }
 
 .pf-lg-table thead th {
@@ -1229,7 +1104,6 @@
 .pf-lg-note-cell {
   color: var(--text-secondary);
   font-size: var(--fs-sm);
-  max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1317,15 +1191,34 @@
   vertical-align: 1px;
 }
 
-.pf-lg-rev-btn {
+.pf-lg-act-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 22px;
+  vertical-align: middle;
+}
+
+.pf-lg-act-cell .pf-lg-btn--sm {
   height: 22px;
   padding: 0 7px;
+  font-size: var(--fs-xs);
+  line-height: 20px;
+}
+
+.pf-lg-rev-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 6px;
   border-radius: 4px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
   font-size: var(--fs-sm);
+  line-height: 20px;
   cursor: pointer;
   transition: all 0.12s ease;
 }

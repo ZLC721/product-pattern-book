@@ -216,14 +216,14 @@ async function main() {
     await cdp.evalJs(`document.querySelector('button[data-shell="live"]').click();`);
     await sleep(150);
 
-    await step("初始工作台待办条数与侧边栏角标一致（3 === 3）", async () => {
+    await step("初始工作台待办条数与侧边栏角标一致（策略 A+C 共 5 === 5）", async () => {
       const res = await cdp.evalJs(`
         const pill = document.querySelector('#wb-node-trigger [data-role="count-pill"]').textContent.trim();
         const badge = document.querySelector('[data-nav-key="workbench"] .sn-badge').textContent.trim();
         return { pill, badge };
       `);
-      assert.equal(res.pill, "待处理 3 条");
-      assert.equal(res.badge, "3");
+      assert.equal(res.pill, "待处理 5 条");
+      assert.equal(res.badge, "5");
     });
 
     await step("工作台弹窗（勋章荣誉墙 / 未来计划）居中于工作台画布而非整页视口", async () => {
@@ -313,7 +313,7 @@ async function main() {
       await sleep(120);
     });
 
-    await step("一键日终更新 → 推进至 12-02 + 注入除息待办（4 === 4）+ 2026-10-家电反弹仍锁定", async () => {
+    await step("一键日终更新 → 推进至 12-02 + 注入除息待办（6 === 6）+ 2026-10-家电反弹仍锁定 + 联动策略 C", async () => {
       await cdp.evalJs(`document.querySelector('[data-role="open-sync"]').click();`);
       await sleep(80);
       await cdp.evalJs(`document.getElementById('sync-run-btn').click();`);
@@ -327,6 +327,7 @@ async function main() {
       assert.match(modalState.headerMeta, /2026-12-02/);
       assert.match(modalState.alertsText, /跨日挂起止损锁定/);
       assert.match(modalState.alertsText, /疑似除息待核对/);
+      assert.match(modalState.alertsText, /策略 C · 永续红利已同步/);
 
       await cdp.evalJs(`document.getElementById('sync-close').click();`);
       await sleep(100);
@@ -337,12 +338,12 @@ async function main() {
           focusCur: document.querySelector('#wb-node-trigger [data-role="cur"]').textContent.trim()
         };
       `);
-      assert.equal(wb.pill, "待处理 4 条");
-      assert.equal(wb.badge, "4");
+      assert.equal(wb.pill, "待处理 6 条");
+      assert.equal(wb.badge, "6");
       assert.match(wb.focusCur, /1\.396.*已反弹/);
     });
 
-    await step("工作台跳月度决策保留反弹挂起止损态 → 确认清仓 → 角标 4→3 & 持仓移除", async () => {
+    await step("工作台跳月度决策保留反弹挂起止损态 → 确认清仓 → 角标 6→5 & 持仓移除", async () => {
       await cdp.evalJs(`document.querySelector('#wb-node-trigger [data-role="btn-primary"]').click();`);
       await sleep(150);
       const stopStrip = await cdp.evalJs(`
@@ -359,7 +360,7 @@ async function main() {
       await cdp.evalJs(`document.querySelector('#dc-slot-stop [data-confirm-lot="2026-10-家电"]').click();`);
       await sleep(120);
       const badgeAfterSell = await cdp.evalJs(`return document.querySelector('[data-nav-key="workbench"] .sn-badge').textContent.trim();`);
-      assert.equal(badgeAfterSell, "3");
+      assert.equal(badgeAfterSell, "5");
 
       // 核对当前持仓已移除 2026-10-家电
       await cdp.evalJs(`document.querySelector('[data-nav-key="holdings"]').click();`);
@@ -497,7 +498,7 @@ async function main() {
       assert.equal(tradeTabText, "成交台账 (6)");
     });
 
-    await step("系统设置 / 趋势划分 / 策略评估四页签切换无报错", async () => {
+    await step("系统设置 / 趋势划分 / 策略评估四页签切换 + 策略 A 市场环境全池 12 标的与电风扇指标校验", async () => {
       await cdp.evalJs(`document.querySelector('[data-nav-key="form"]').click();`);
       await sleep(120);
       await cdp.evalJs(`document.querySelector('[data-nav-key="rot-trend"]').click();`);
@@ -510,6 +511,38 @@ async function main() {
         return btns.length;
       `);
       assert.ok(tabs >= 2);
+
+      // 切回策略 A → 失效归因诊断 → ① 市场环境：验证「趋势延续性（防电风扇）」+ 全池 12 标的 + 快筛 0px 列漂移
+      await cdp.evalJs(`document.querySelector('#an-slot-eval .ev-tab[data-scope="rotation"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#an-slot-eval [data-view="diag"]').click();`);
+      await sleep(80);
+      const reg0 = await cdp.evalJs(`
+        const host = document.getElementById('an-slot-eval');
+        return {
+          txt: host.textContent,
+          rows: host.querySelectorAll('.ev-table tbody tr').length,
+          thLefts: Array.from(host.querySelectorAll('.ev-table thead th')).map(el => Math.round(el.getBoundingClientRect().left))
+        };
+      `);
+      assert.match(reg0.txt, /趋势延续性（防电风扇）/);
+      assert.match(reg0.txt, /最大涨幅/);
+      assert.match(reg0.txt, /最大跌幅/);
+      assert.equal(reg0.rows, 12, "市场环境表应列出全池 12 只核心赛道标的");
+
+      await cdp.evalJs(`document.querySelector('#an-slot-eval [data-regime-filter="whipsaw"]').click();`);
+      await sleep(60);
+      const regW = await cdp.evalJs(`
+        const host = document.getElementById('an-slot-eval');
+        return {
+          rows: host.querySelectorAll('.ev-table tbody tr').length,
+          thLefts: Array.from(host.querySelectorAll('.ev-table thead th')).map(el => Math.round(el.getBoundingClientRect().left))
+        };
+      `);
+      assert.ok(regW.rows >= 2 && regW.rows < 12);
+      regW.thLefts.forEach((x, idx) => {
+        assert.ok(Math.abs(x - reg0.thLefts[idx]) <= 1, `市场环境快筛后第 ${idx + 1} 列漂移: ${reg0.thLefts[idx]} -> ${x}`);
+      });
     });
 
     await step("全流程零运行时异常、零控制台报错", async () => {

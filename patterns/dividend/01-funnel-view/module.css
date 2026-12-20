@@ -19,6 +19,50 @@
   opacity: 0.78;
 }
 
+.dv-inline-warn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  border: 1px solid rgba(180, 83, 9, 0.28);
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.dv-inline-warn-btn {
+  border: 1px solid rgba(180, 83, 9, 0.38);
+  background: #ffffff;
+  color: var(--warn);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dv-inline-warn-btn:hover {
+  background: #fffbeb;
+  border-color: var(--warn);
+}
+
+.dv-inline-err {
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  background: #fef2f2;
+  border: 1px solid rgba(159, 18, 57, 0.3);
+  color: #9f1239;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 极简顶栏：左双页签 + 右 3 个核心全局数（无重复跳转按钮） */
 .dv-head {
   display: flex;

@@ -174,23 +174,23 @@
       const downCount = summaries.filter((s) => !s.inUpSwing).length;
       const nearCount = summaries.filter((s) => s.isNearReversal).length;
 
-      const backDone = Boolean(backContext && backContext.done);
+      const CB = window.PPBModules && window.PPBModules.contextBar;
       const hasGuideBar = Boolean(backContext && backContext.guideText);
-      const backBtnHtml = backContext
-        ? '<button type="button" class="dt-hd-back' + (backDone ? " dt-hd-back--done" : "") + '" data-role="back-btn">' +
-            escapeHtml(isAbs ? (backContext.labelAbstract || "← 返回来源页") : (backContext.labelExample || "← 返回上一页")) +
-          "</button>"
+      const backBtnHtml = backContext && CB
+        ? CB.renderButtonHtml(backContext, {
+            isAbs,
+            defaultLabelExample: "← 返回上一页",
+            defaultLabelAbstract: "← 返回来源页"
+          })
         : "";
-      const contextBarHtml = hasGuideBar
-        ? '<div class="dt-hd-context-bar">' +
-            '<div class="dt-hd-context-left">' +
-              backBtnHtml +
-              '<span class="dt-hd-guide" title="' + escapeHtml(backContext.guideText) + '（悬停可暂停滚动）">' +
-                '<span class="dt-hd-guide__tag">指引</span>' +
-                '<span class="dt-hd-guide__view"><span class="dt-hd-guide__rail"><span>' + escapeHtml(backContext.guideText) + '</span><span aria-hidden="true">' + escapeHtml(backContext.guideText) + "</span></span></span>" +
-              "</span>" +
-            "</div>" +
-          "</div>"
+      const contextBarHtml = hasGuideBar && CB
+        ? CB.renderBarHtml(backContext, {
+            isAbs,
+            compactBar: true,
+            defaultLabelExample: "← 返回上一页",
+            defaultLabelAbstract: "← 返回来源页",
+            showTag: false
+          })
         : "";
       const backHtml = backContext && !hasGuideBar
         ? backBtnHtml + '<span class="dt-hd-sep" aria-hidden="true"></span>'

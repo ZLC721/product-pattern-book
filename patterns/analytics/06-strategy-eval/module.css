@@ -850,7 +850,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface);
@@ -862,7 +862,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 12px;
+  height: 36px;
+  padding: 0 12px;
+  box-sizing: border-box;
   background: var(--surface-tint);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
@@ -878,6 +880,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 0;
 }
 
@@ -971,6 +974,14 @@
   border-right: 4px solid transparent;
   border-top: 7px solid #3e5c6e;
 }
+.ev-ml-raise {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 7px solid #9a6e32;
+}
 .ev-ml-skip {
   display: inline-block;
   width: 8px;
@@ -984,7 +995,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  padding: 10px 12px 4px;
+  padding: 8px 12px;
 }
 
 .ev-rule-card {
@@ -1405,4 +1416,33 @@
   gap: 8px;
   color: var(--text-muted);
   font-size: var(--fs-base);
+}
+
+/* ===== 策略 C · 永续红利单画布共轴双轨图与底部极简结论条 ===== */
+.ev-table--fixed {
+  table-layout: fixed;
+}
+
+.ev-table--fixed th,
+.ev-table--fixed td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ev-leg-sq {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.ev-div-span {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ev-div-hit {
+  cursor: crosshair;
 }
