@@ -39,6 +39,7 @@ function loadBrowserModules(relPaths) {
 const MODS = loadBrowserModules([
   "patterns/list/portfolio-store.js",
   "patterns/decision/decision-engine.js",
+  "patterns/breakout/real-case-bars.js",
   "patterns/breakout/breakout-engine.js",
   "patterns/dividend/dividend-engine.js",
   "patterns/detail/real-etf-data.js",
@@ -413,56 +414,137 @@ test("dividendEngine: [P0-4 & P1] 总盘 >= 20万严格上限截断 + 日终更�
   assert.match(cdRow.statusLabel, /冷却 17d/);
 });
 
-test("breakoutEngine: 策略 B 三栖宏观门控、多只独立 1R 调仓算资金、开仓/加仓/止损平仓及可逆撤销", () => {
+test("breakoutEngine: 策略 B v1.0 宏观门控、统一×1.02限价、评级调R、向下取整百股、自定义标签进影子与机械执行可逆闭环", () => {
   const brk = MODS.breakoutEngine.createStore();
   const s0 = brk.compute();
-  assert.equal(s0.macro.id, "freezing");
-  assert.equal(s0.signals.length, 4, "冰点阶段平台/中继/反转三子策略均应开火");
+  assert.equal(s0.macro.id, "channel");
+  assert.equal(s0.signals.length, 3, "通道阶段应为平台(2)+中继(1)=3只，反转静默");
+  assert.ok(!s0.signals.some((x) => x.sub === "reversal"));
 
-  // 切换至通道：仅平台+中继开火（2 只）；切换至退潮：全军静默（0 只）
-  assert.equal(brk.setMacroStage("channel").signals.length, 2);
+  // 切换至冰点：平台(2)+反转(2)=4只，中继突破必须静默（v1.0 已剔除冰点中继）
+  const freeze = brk.setMacroStage("freezing");
+  assert.equal(freeze.signals.length, 4);
+  assert.ok(!freeze.signals.some((x) => x.sub === "relay"), "v1.0 冰点阶段中继必须静默");
+  assert.equal(brk.setMacroStage("downtrend").signals.length, 2, "阴跌仅反转开火");
   assert.equal(brk.setMacroStage("ebbing").signals.length, 0);
-  brk.setMacroStage("freezing");
+  brk.setMacroStage("channel");
 
-  // 自由调配单笔风险 1R 自动重算股数与预计占用资金（可同时采纳多只）
-  const r1 = brk.setSignalRisk("603101.SH", 2000);
-  assert.equal(r1.ok, true);
-  const sigA = r1.data.signals.find((x) => x.code === "603101.SH");
-  assert.equal(sigA.sizing.shares, 1400);
-  assert.equal(sigA.sizing.estCapital, Number((1400 * 18.60).toFixed(2)));
+  // 向下取整百股（严格 <= 设定风险）+ 统一 ×1.02 限价 + 评级调 R（B级=0.7R=1400）+ 250 根真实案例 K 线（默认 180 根可缩放到 250）
+  const gRes = brk.setSignalGrade("603101.SH", "B");
+  assert.equal(gRes.ok, true);
+  const sigA = gRes.data.signals.find((x) => x.code === "603101.SH");
+  assert.equal(sigA.bars.length, 250, "每只信号应包含 250 根真实 K 线供 90/180/250 缩放");
+  assert.equal(sigA.inShadowLedger, true, "全量机器信号默认自动计入影子账本");
+  assert.equal(sigA.riskYuan, 1400);
+  assert.equal(sigA.sizing.limitPrice, Number((18.60 * 1.02).toFixed(2)));
+  assert.equal(sigA.sizing.shares, 1100, "FLOOR(1400 / 1.23 / 100)*100 = 1100 股");
+  assert.ok(sigA.sizing.actualRisk <= sigA.riskYuan, "向下取整百股必须严格保证实际风险 <= 设定风险");
 
+  // 验证全局基准 1R 变更（系统设置单事实源入口）联动未决策信号的评级金额，并恢复至 2000
+  const baseRes = brk.setBaseRisk1R(1500);
+  assert.equal(baseRes.ok, true);
+  assert.equal(baseRes.data.baseRisk1R, 1500);
+  assert.equal(baseRes.data.signals.find((x) => x.code === "603101.SH").riskYuan, 1100, "1500×0.7 四舍五入百元 = 1100");
+  brk.setBaseRisk1R(2000);
+  assert.equal(brk.compute().signals.find((x) => x.code === "603101.SH").riskYuan, 1400);
+
+  // 参考把关清单支持自定义标签 + 放弃记入 skippedCount（全量默认入影子账本）并可撤销
+  const tagRes = brk.addCustomTag("高位放量滞涨", "warn");
+  assert.equal(tagRes.ok, true);
+  brk.toggleVisualTag("300902.SZ", tagRes.tag.id);
+  const skipR = brk.skipSignal("300902.SZ");
+  assert.equal(skipR.ok, true);
+  assert.equal(skipR.data.skippedCount, 1);
+  assert.equal(skipR.data.shadowTotalCount, 3, "影子账本默认跟踪全量 3 只机器信号");
+  assert.equal(brk.undoSignalDecision("300902.SZ").data.skippedCount, 0);
+
+  // 验证资金不足时的一键等比降 R（严格守住 0.5R 底线 + 同步持仓管理待开仓票股数）与 0.5R 破底线提醒
+  brk.setSignalGrade("603101.SH", "A");
+  const ad1 = brk.adoptSignal("603101.SH");
+  const ad2 = brk.adoptSignal("603612.SH");
+  const ad3 = brk.adoptSignal("300902.SZ");
+  assert.equal(ad1.ok && ad2.ok && ad3.ok, true);
+  const shortSnap = brk.compute();
+  assert.ok(shortSnap.cashShortfall > 0, "默认 ¥72,000 现金下 3 只 A 级拟开 ¥90,150 应触发资金缺口");
+  assert.equal(shortSnap.floorShortfall, 0, "3 只 0.5R 底线合计 ¥45,075 <= ¥72,000，可在底线内全保全");
+
+  const scOk = brk.scaleAdoptedToCash();
+  assert.equal(scOk.ok, true);
+  assert.equal(scOk.status, "scaled");
+  assert.equal(scOk.floorBreached, false);
+  assert.equal(scOk.data.cashShortfall, 0, "等比降 R 后拟开总占用应 <= 可用资金");
+  for (const s of scOk.data.signals) {
+    assert.ok(s.riskYuan >= scOk.data.minRiskYuan, "任何单票缩配后不得低于 0.5R 最小底线");
+    const tk = scOk.data.tickets.find((t) => t.id === s.decision.ticketId);
+    assert.equal(tk.shares, s.sizing.shares, "等比降 R 必须实时同步持仓管理开仓票股数");
+  }
+
+  // 极端现金紧张：¥36,000 < 3 只 0.5R 底线合计 ¥45,075 → 压至 0.5R 底线、不静默删票、提示需弃 >=1 只
+  brk.setCashPool(36000);
+  const scFloor = brk.scaleAdoptedToCash();
+  assert.equal(scFloor.ok, true);
+  assert.equal(scFloor.status, "floor_clamped");
+  assert.equal(scFloor.floorBreached, true);
+  assert.ok(scFloor.needDropCount >= 1);
+  assert.equal(scFloor.data.adoptedCount, 3, "不得在用户不知情时静默删除拟开标的");
+  for (const s of scFloor.data.signals) {
+    assert.equal(s.riskYuan, scFloor.data.minRiskYuan, "应全员压至 0.5R 最小底线");
+  }
+  brk.undoSignalDecision("603612.SH");
+  assert.equal(brk.compute().floorShortfall, 0, "放弃 1 只较弱标的后再核算 0.5R 缺口清零");
+
+  // 还原现金池与信号，继续主闭环单测
+  brk.undoSignalDecision("603101.SH");
+  brk.undoSignalDecision("300902.SZ");
+  brk.setCashPool(72000);
+  brk.setSignalGrade("603101.SH", "B");
+
+  // 采纳多只信号并在持仓管理确认成交与撤销
   const adoptA = brk.adoptSignal("603101.SH");
-  const adoptB = brk.adoptSignal("002804.SZ");
+  const adoptB = brk.adoptSignal("300902.SZ");
   assert.equal(adoptA.ok, true);
   assert.equal(adoptB.ok, true);
   assert.equal(adoptB.data.adoptedCount, 2);
-  assert.ok(adoptB.data.tickets.some((t) => t.id === adoptA.ticketId && t.kind === "open_buy"));
+  assert.ok(adoptB.data.tickets.some((t) => t.id === adoptA.ticketId && t.kind === "open_buy" && t.refPrice === sigA.sizing.limitPrice));
 
-  // 在持仓管理确认开仓成交 → 扣减资金并新增在途持仓；撤销成交精确还原
+  // 切冰点采纳 2 只反转且合计 > 2R → 触发非阻塞软提示（不拦截下单）
+  brk.setMacroStage("freezing");
+  brk.setSignalRisk("002804.SZ", 2500);
+  brk.setSignalRisk("688403.SH", 2500);
+  assert.equal(brk.adoptSignal("002804.SZ").ok, true);
+  const rev2 = brk.adoptSignal("688403.SH");
+  assert.equal(rev2.ok, true);
+  assert.ok(rev2.data.softWarnings.some((w) => w.includes("超 2R")), "反转同日超 2R 应亮温和软提示但不拦截");
+  brk.undoSignalDecision("002804.SZ");
+  brk.undoSignalDecision("688403.SH");
+  brk.setMacroStage("channel");
+
   const cashBefore = brk.compute().cashPool;
   const holdBefore = brk.compute().holdings.length;
-  const execOpen = brk.executeTicket(adoptA.ticketId, { fillPrice: 18.50, shares: 1400 });
+  const execOpen = brk.executeTicket(adoptA.ticketId, { fillPrice: 18.80, shares: 1000 });
   assert.equal(execOpen.ok, true);
   assert.equal(execOpen.data.holdings.length, holdBefore + 1);
   assert.ok(execOpen.data.cashPool < cashBefore);
+  const syncedSigA = execOpen.data.signals.find((x) => x.code === "603101.SH");
+  assert.equal(syncedSigA.ticketStatus, "executed", "持仓管理确认开仓后应反向同步已开仓状态至开仓审图");
+  assert.equal(syncedSigA.ticketSnapshot.fillPrice, 18.80);
 
-  // 已确认成交的开仓票不允许直接从开仓审图撤销，必须先撤销成交
   assert.equal(brk.undoSignalDecision("603101.SH").ok, false);
   assert.equal(brk.undoTicket(adoptA.ticketId).ok, true);
   assert.equal(brk.compute().cashPool, cashBefore);
   assert.equal(brk.compute().holdings.length, holdBefore);
   assert.equal(brk.undoSignalDecision("603101.SH").ok, true);
 
-  // 验证止损平仓票与释放加仓票可逆闭环
+  // 验证止损平仓票与四闸释放加仓票可逆闭环
   const stopExec = brk.executeTicket("TK-101", { fillPrice: 16.18 });
   assert.equal(stopExec.ok, true);
   assert.ok(!stopExec.data.holdings.some((h) => h.id === "B-603205"));
   assert.equal(brk.undoTicket("TK-101").ok, true);
-  assert.ok(brk.compute().holdings.some((h) => h.id === "B-603205" && h.shares === 2000));
+  assert.ok(brk.compute().holdings.some((h) => h.id === "B-603205" && h.shares === 1800));
 
-  const addExec = brk.executeTicket("TK-102", { fillPrice: 25.40, shares: 1100 });
+  const addExec = brk.executeTicket("TK-102", { fillPrice: 25.40, shares: 800 });
   assert.equal(addExec.ok, true);
-  assert.equal(addExec.data.holdings.find((h) => h.id === "B-300811").shares, 2500);
+  assert.equal(addExec.data.holdings.find((h) => h.id === "B-300811").shares, 1800);
   assert.equal(brk.undoTicket("TK-102").ok, true);
-  assert.equal(brk.compute().holdings.find((h) => h.id === "B-300811").shares, 1400);
+  assert.equal(brk.compute().holdings.find((h) => h.id === "B-300811").shares, 1000);
 });

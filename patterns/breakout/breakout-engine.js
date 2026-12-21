@@ -1,176 +1,82 @@
-/* 策略 B · 趋势突破（开仓审图 & 持仓管理）演示数据引擎（零 DOM 依赖）
+/* 策略 B · 趋势突破 v1.0（开仓审图 & 持仓管理）演示数据引擎（零 DOM 依赖）
  * 暴露：window.PPBModules.breakoutEngine
  * 架构边界说明：
- * - 公开仓库仅保留通用三栖框架（平台突破 / 中继突破 / 反转）、宏观阶段门控、单笔 1R 独立定仓与移动止损/加仓票据闭环；
- * - 全部标的、K 线序列与阈值均为严格脱敏演示占位数据，不含任何实盘股票名单或私有筛选公式。
+ * - 公开仓库仅保留通用三栖框架（平台突破 / 中继突破 / 反转）、宏观阶段门控、评级调 1R、参考把关清单 + 默认全量影子基准与 100% 机械离场闭环；
+ * - 180 根 K 线采用脱敏后的真实 A 股形态走势纹理（real-case-bars.js），不含任何实盘个股名单或私有公式。
  */
 (function () {
   window.PPBModules = window.PPBModules || {};
 
+  const BASE_RISK_1R = 2000;
+  const MIN_RISK_MULT = 0.5; // 单只标的最小风险底线 0.5R（可在系统设置维护）
+
+  /* 策略 B v1.0 宏观门控：中继突破仅做通道（已剔除冰点） */
   const MACRO_STAGES = [
-    { id: "freezing", label: "冰点", desc: "极端冷市 · 平台 / 中继 / 反转三子策略均可开火", fires: ["platform", "relay", "reversal"] },
-    { id: "channel", label: "通道", desc: "中轨上行 · 平台突破与中继突破开火，反转静默", fires: ["platform", "relay"] },
-    { id: "downtrend", label: "阴跌", desc: "弱势冷市 · 仅反转子策略开火，顺势突破静默", fires: ["reversal"] },
-    { id: "ebbing", label: "退潮", desc: "中轨转弱 · 全部新开仓静默，仅维护在途持仓", fires: [] },
-    { id: "overheat", label: "过热", desc: "偏离上轨 · 全部新开仓静默，谨防追高回撤", fires: [] }
+    { id: "channel", label: "通道", hsPos: "位于 150 日中轨与上轨之间", ma150Dir: "近 10 日中轨向上（mid10 ≥ 0）", desc: "平台突破与中继突破开火，反转静默", fires: ["platform", "relay"] },
+    { id: "freezing", label: "冰点", hsPos: "跌破 150 日布林下轨", ma150Dir: "极端超卖冷市", desc: "平台突破与反转开火，中继突破静默", fires: ["platform", "reversal"] },
+    { id: "downtrend", label: "阴跌", hsPos: "位于 150 日下轨与中轨之间", ma150Dir: "弱势下行震荡", desc: "仅反转开火，顺势突破静默", fires: ["reversal"] },
+    { id: "ebbing", label: "退潮", hsPos: "位于 150 日中上轨之间", ma150Dir: "近 10 日中轨走弱（mid10 < 0）", desc: "全部新开仓静默，仅维护在途持仓", fires: [] },
+    { id: "overheat", label: "过热", hsPos: "突破 150 日布林上轨之上", ma150Dir: "短线情绪偏离上轨", desc: "全部新开仓静默，防范追高回撤", fires: [] }
   ];
 
+  /* 策略 B v1.0 统一次日限价：收盘 × 1.02（仅平台冰点保留开盘成交） */
   const SUB_STRATEGIES = {
-    platform: { id: "platform", label: "平台突破", short: "平台", defaultRisk: 3000, orderRule: "通道挂收盘限价 / 冰点开盘买" },
-    relay: { id: "relay", label: "中继突破", short: "中继", defaultRisk: 3000, orderRule: "通道挂收盘限价 / 冰点开盘买" },
-    reversal: { id: "reversal", label: "反转", short: "反转", defaultRisk: 1000, orderRule: "次日限价买入（不高于信号收盘 +5%）" }
+    platform: { id: "platform", label: "平台突破", short: "平台", defaultRisk: BASE_RISK_1R, limitMult: 1.02, orderRule: "通道限价 收盘×1.02 / 冰点开盘买" },
+    relay: { id: "relay", label: "中继突破", short: "中继", defaultRisk: BASE_RISK_1R, limitMult: 1.02, orderRule: "仅通道 · 次日限价 收盘×1.02" },
+    reversal: { id: "reversal", label: "反转", short: "反转", defaultRisk: BASE_RISK_1R, limitMult: 1.02, orderRule: "冷市 · 次日限价 收盘×1.02" }
   };
 
-  const VISUAL_TAGS = [
-    { id: "clean_shape", label: "形态规整", tone: "pos" },
-    { id: "tight_coil", label: "尾部收敛紧凑", tone: "pos" },
-    { id: "messy_shape", label: "形态略松散", tone: "warn" },
-    { id: "heavy_top", label: "高位放量疑松动", tone: "warn" },
-    { id: "far_stop", label: "距止损偏远", tone: "warn" }
+  /* 参考评级调 R 档位（非硬锁，支持用户手改自定义金额） */
+  const RISK_GRADES = [
+    { id: "A", label: "A级 1.0R", short: "A级", mult: 1.0 },
+    { id: "B", label: "B级 0.7R", short: "B级", mult: 0.7 },
+    { id: "C", label: "C级 0.5R", short: "C级", mult: 0.5 }
   ];
 
-  /* 生成平滑、确定性的脱敏演示 K 线（用于开仓审图 SVG 结构展示） */
-  function generateDemoBars(kind, opts) {
-    const n = 72;
-    const bars = [];
-    let seed = opts.seed || 101;
-    function rand() {
-      seed = (seed * 1664525 + 1013904223) % 4294967296;
-      return seed / 4294967296;
-    }
+  /* 参考把关清单默认标签（标签增删与释义维护统一在「系统设置 → 策略 B」，全量机器信号默认入影子账本） */
+  const VISUAL_TAGS = [
+    { id: "clean_shape", label: "形态干净", tone: "pos", desc: "整理收敛干净利落，无明显杂乱上下影线，突破阳线饱满" },
+    { id: "sector_sync", label: "板块共振", tone: "pos", desc: "所属行业当日同步走强，非孤立个股偷袭" },
+    { id: "hard_mine", label: "硬雷否决", tone: "warn", desc: "ST/立案/业绩暴雷/巨额减持/近期一字重组，或日均成交额 < 3000 万" },
+    { id: "bg_pressure", label: "背景/压力", tone: "warn", desc: "左侧高位巨量派发、腰斩刚喘气，或突破位紧贴历史天量密集成交顶" },
+    { id: "messy_shape", label: "形态杂乱", tone: "warn", desc: "钻越轨容差漏洞的乱影线、庄股画心电图或整理期天量滞涨" },
+    { id: "crowd_pick", label: "拥挤择优", tone: "warn", desc: "单日信号扎堆或触发 0.5R 资金底线，主动淘汰相对较弱标的" }
+  ];
 
-    const baseDate = new Date(Date.UTC(2026, 7, 18));
-    function fmtDate(offsetDays) {
-      const d = new Date(baseDate.getTime() + offsetDays * 86400000);
-      const y = d.getUTCFullYear();
-      const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-      const day = String(d.getUTCDate()).padStart(2, "0");
-      return y + "-" + m + "-" + day;
-    }
-
-    const closeArr = [];
-    for (let i = 0; i < n; i++) {
-      let o, h, l, c, v;
-      const noise = (rand() - 0.5);
-      if (kind === "platform") {
-        const mid = (opts.railR + opts.railS) / 2;
-        const half = (opts.railR - opts.railS) / 2;
-        if (i < 12) {
-          const t = i / 11;
-          c = opts.railS * 0.90 + (mid - opts.railS * 0.90) * t + noise * 0.25;
-          o = c - (rand() - 0.42) * 0.35;
-          v = 95 + rand() * 50;
-        } else if (i < n - 7) {
-          /* 横盘箱体震荡并多次测试上轨 */
-          const wave = Math.sin((i - 12) * 0.52) * half * 0.88;
-          c = mid + wave + noise * 0.16;
-          o = c - (rand() - 0.5) * 0.34;
-          v = 80 + rand() * 55;
-        } else if (i < n - 1) {
-          /* 突破前 6 根尾部收敛压缩 */
-          const target = opts.railR - 0.16 + ((i - (n - 7)) * 0.02);
-          c = target + noise * 0.08;
-          o = c - (rand() - 0.5) * 0.12;
-          v = 56 + rand() * 22;
-        } else {
-          /* 信号日放量强阳突破 */
-          o = opts.railR - 0.08;
-          c = opts.entryPrice;
-          v = 235;
-        }
-        h = Math.max(o, c) + (i === n - 1 ? 0.12 : (i >= n - 7 ? 0.07 : 0.16 + rand() * 0.12));
-        l = Math.min(o, c) - (i === n - 1 ? 0.08 : (i >= n - 7 ? 0.07 : 0.15 + rand() * 0.12));
-      } else if (kind === "relay") {
-        if (i < 44) {
-          /* A 段主升趋势 */
-          const t = i / 43;
-          c = opts.startPrice + (opts.pivotHigh - opts.startPrice) * t + Math.sin(i * 0.4) * 0.35 + noise * 0.28;
-          o = c - (rand() - 0.38) * 0.45;
-          v = 110 + rand() * 55;
-        } else if (i === 44) {
-          o = opts.pivotHigh - 0.42;
-          c = opts.pivotHigh - 0.06;
-          h = opts.pivotHigh;
-          l = o - 0.18;
-          v = 160;
-        } else if (i < n - 7) {
-          /* B 段健康回调 */
-          const segLen = (n - 7) - 45;
-          const t = (i - 45) / Math.max(1, segLen - 1);
-          const dip = Math.sin(t * Math.PI);
-          c = opts.pivotHigh - (opts.pivotHigh - opts.pullbackLow) * dip * 0.92 + noise * 0.25;
-          o = c + (t < 0.5 ? 0.22 : -0.18) + noise * 0.2;
-          v = 78 + rand() * 40;
-        } else if (i < n - 1) {
-          /* 尾部 6 根 VCP 收缩蓄力 */
-          const base = opts.pivotHigh - 0.48 + (i - (n - 7)) * 0.06;
-          c = base + noise * 0.10;
-          o = c - (rand() - 0.5) * 0.16;
-          v = 55 + rand() * 20;
-        } else {
-          o = opts.pivotHigh - 0.15;
-          c = opts.entryPrice;
-          v = 215;
-        }
-        if (h === undefined) h = Math.max(o, c) + (i === n - 1 ? 0.15 : (i >= n - 7 ? 0.10 : 0.24 + rand() * 0.14));
-        if (l === undefined) l = Math.min(o, c) - (i === n - 1 ? 0.10 : (i >= n - 7 ? 0.10 : 0.22 + rand() * 0.14));
-      } else {
-        /* 反转：温和下行 → 尾部 4 根急跌加速 → 信号日强阳反包 */
-        if (i < n - 5) {
-          const t = i / (n - 6);
-          c = opts.topPrice - (opts.topPrice - opts.accelStart) * t + noise * 0.22;
-          o = c + 0.08 + (rand() - 0.45) * 0.26;
-          v = 90 + rand() * 40;
-        } else if (i < n - 1) {
-          const k = i - (n - 5); // 0,1,2,3 加速急跌 4 根
-          const step = (opts.accelStart - (opts.initStop + 0.18)) / 4;
-          o = opts.accelStart - step * k + 0.08;
-          c = opts.accelStart - step * (k + 1);
-          v = 135 + k * 24;
-        } else {
-          o = opts.initStop + 0.22;
-          c = opts.entryPrice;
-          v = 225;
-        }
-        h = Math.max(o, c) + (i === n - 1 ? 0.12 : 0.14 + rand() * 0.10);
-        l = i === n - 2 ? opts.initStop : (Math.min(o, c) - (i === n - 1 ? 0.08 : 0.14 + rand() * 0.10));
-      }
-
-      const bar = {
-        date: fmtDate(Math.round(i * 1.45)),
-        o: Number(o.toFixed(2)),
-        h: Number(h.toFixed(2)),
-        l: Number(l.toFixed(2)),
-        c: Number(c.toFixed(2)),
-        v: Math.round(v),
-        ma20: null
-      };
-      closeArr.push(bar.c);
-      if (i >= 19) {
-        let sum = 0;
-        for (let j = i - 19; j <= i; j++) sum += closeArr[j];
-        bar.ma20 = Number((sum / 20).toFixed(2));
-      }
-      bars.push(bar);
-    }
-    /* 对齐最后一根移动止损参考值，保证图表止损线与右侧数值完全一致 */
-    if (kind !== "reversal" && bars.length) {
-      bars[bars.length - 1].ma20 = opts.initStop;
-    }
-    return bars;
+  function unpackRealBars(code) {
+    const lib = window.PPBModules && window.PPBModules.breakoutRealCases;
+    if (!lib || !lib.cases || !lib.cases[code]) return null;
+    const dates = lib.dates || [];
+    const item = lib.cases[code];
+    const total = (item.bars || []).length;
+    const bars = (item.bars || []).map((row, idx) => ({
+      date: dates[idx] || ("T-" + (total - 1 - idx)),
+      o: row[0],
+      h: row[1],
+      l: row[2],
+      c: row[3],
+      v: row[4],
+      ma20: row[5],
+      ma60: row[6],
+      ma120: row[7]
+    }));
+    return { entryPrice: item.entryPrice, anno: item.anno || {}, bars };
   }
 
-  function calcRiskSizing(entryPrice, initStop, riskYuan) {
+  /* v1.0 小资金定仓：向下取整百股 FLOOR(risk / stopDist / 100) * 100，严格保证实际风险 <= 设定风险 */
+  function calcRiskSizing(entryPrice, initStop, riskYuan, limitMult) {
     const r = Math.max(0, Number(riskYuan) || 0);
+    const mult = Number(limitMult) > 0 ? Number(limitMult) : 1.02;
+    const limitPrice = Number((entryPrice * mult).toFixed(2));
     const stopDist = Math.max(0.01, Number((entryPrice - initStop).toFixed(4)));
     const stopDistPct = entryPrice > 0 ? (stopDist / entryPrice) * 100 : 0;
-    const rawLots = r > 0 ? Math.round(r / stopDist / 100) : 0;
-    const shares = r > 0 ? Math.max(100, rawLots * 100) : 0;
-    const estCapital = Number((shares * entryPrice).toFixed(2));
+    const shares = r > 0 ? Math.floor(r / stopDist / 100) * 100 : 0;
+    const estCapital = Number((shares * limitPrice).toFixed(2));
     const estFee = shares > 0 ? Number(Math.max(1, estCapital * 0.00015).toFixed(2)) : 0;
     const actualRisk = Number((shares * stopDist).toFixed(2));
     return {
       riskYuan: r,
+      limitPrice,
       stopDist: Number(stopDist.toFixed(2)),
       stopDistPct: Number(stopDistPct.toFixed(1)),
       shares,
@@ -181,88 +87,82 @@
   }
 
   function createInitialSignals() {
-    return [
+    const defs = [
       {
         code: "603101.SH",
         name: "精密传动 A",
         sub: "platform",
         industry: "机械设备",
         ind60Pct: 8.4,
-        signalDate: "2026-12-01",
-        entryPrice: 18.60,
-        initStop: 17.20,
-        stopBasis: "20 日均轨",
-        railR: 18.10,
-        railS: 16.65,
-        metrics: [
-          { k: "平台跨度", v: "78 根" },
-          { k: "平台宽度", v: "8.7%" },
-          { k: "放量倍数", v: "1.8×" },
-          { k: "实体强度", v: "79%" }
-        ],
-        summaryNote: "长横盘多顶点测试后尾部 6 根缩量收敛，放量阳线突破上轨。",
-        bars: generateDemoBars("platform", { seed: 11, railR: 18.10, railS: 16.65, entryPrice: 18.60, initStop: 17.20 })
+        fallbackEntry: 18.60,
+        fallbackStop: 17.37,
+        stopBasis: "20日均轨",
+        summaryNote: "真实案例波形 · 66 根窄幅横盘（宽度 5.7%）尾部缩波后 1.56× 放量强阳起爆。"
+      },
+      {
+        code: "603612.SH",
+        name: "工业传感 H",
+        sub: "platform",
+        industry: "电子",
+        ind60Pct: 10.6,
+        fallbackEntry: 25.80,
+        fallbackStop: 24.44,
+        stopBasis: "20日均轨",
+        summaryNote: "真实案例波形 · 75 根横盘多次测顶后尾部收敛，温和缩量（0.97×）实体突破上轨。"
       },
       {
         code: "300902.SZ",
         name: "光学模组 B",
         sub: "relay",
-        industry: "电子",
-        ind60Pct: 11.2,
-        signalDate: "2026-12-01",
-        entryPrice: 24.80,
-        initStop: 22.90,
-        stopBasis: "20 日均轨",
-        pivotHigh: 24.30,
-        pullbackLow: 21.10,
-        metrics: [
-          { k: "整理跨度", v: "24 根" },
-          { k: "回撤深度", v: "−13.2%" },
-          { k: "波幅收敛", v: "0.72×" },
-          { k: "放量倍数", v: "1.6×" }
-        ],
-        summaryNote: "主升趋势回踩生命线不破，尾部波幅压缩后放量突破前高枢轴。",
-        bars: generateDemoBars("relay", { seed: 29, startPrice: 18.40, pivotHigh: 24.30, pullbackLow: 21.10, entryPrice: 24.80, initStop: 22.90 })
+        industry: "有色金属",
+        ind60Pct: 14.2,
+        fallbackEntry: 37.50,
+        fallbackStop: 34.17,
+        stopBasis: "20日均轨",
+        summaryNote: "真实案例波形 · 均线多头 A 段主升后 32 根缩波回撤 −16.6%，1.71× 放量突破前高枢轴。"
       },
       {
         code: "002804.SZ",
         name: "工控系统 D",
         sub: "reversal",
         industry: "电力设备",
-        ind60Pct: -9.6,
-        signalDate: "2026-12-01",
-        entryPrice: 14.20,
-        initStop: 13.15,
-        stopBasis: "前一日最低",
-        metrics: [
-          { k: "下跌斜率", v: "陡峭加速" },
-          { k: "阳线实体", v: "84%" },
-          { k: "相对放量", v: "1.1×" },
-          { k: "反转同日", v: "2 只可选" }
-        ],
-        summaryNote: "冷市急跌加速 4 根后强阳反包前高，可自由单选或与同日反转标的共同配置。",
-        bars: generateDemoBars("reversal", { seed: 47, topPrice: 18.80, accelStart: 15.60, entryPrice: 14.20, initStop: 13.15 })
+        ind60Pct: -11.4,
+        fallbackEntry: 18.50,
+        fallbackStop: 16.74,
+        stopBasis: "前日最低",
+        summaryNote: "真实案例波形 · 44 根单边下跌（R² 0.95）+ 末 4 根 −6.9%/根 急跌后 98% 光头强阳反包。"
       },
       {
         code: "688403.SH",
         name: "新材设备 C",
         sub: "reversal",
         industry: "基础化工",
-        ind60Pct: -12.1,
-        signalDate: "2026-12-01",
-        entryPrice: 31.50,
-        initStop: 29.40,
-        stopBasis: "前一日最低",
-        metrics: [
-          { k: "下跌斜率", v: "陡峭加速" },
-          { k: "阳线实体", v: "76%" },
-          { k: "相对放量", v: "0.9×" },
-          { k: "反转同日", v: "2 只可选" }
-        ],
-        summaryNote: "连续急跌释放恐慌盘后实体阳线企稳，支持按个人风险偏好自调 1R 仓位。",
-        bars: generateDemoBars("reversal", { seed: 63, topPrice: 41.20, accelStart: 34.80, entryPrice: 31.50, initStop: 29.40 })
+        ind60Pct: -9.8,
+        fallbackEntry: 12.60,
+        fallbackStop: 11.37,
+        stopBasis: "前日最低",
+        summaryNote: "真实案例波形 · 49 根持续下跌（R² 0.86）+ 末 4 根 −5.7%/根 加速杀跌后强阳反包前高。"
       }
     ];
+
+    return defs.map((d) => {
+      const real = unpackRealBars(d.code);
+      const anno = real ? real.anno : {};
+      return {
+        code: d.code,
+        name: d.name,
+        sub: d.sub,
+        industry: d.industry,
+        ind60Pct: d.ind60Pct,
+        signalDate: "2026-12-01",
+        entryPrice: real ? real.entryPrice : d.fallbackEntry,
+        initStop: anno.initStop || d.fallbackStop,
+        stopBasis: anno.stopBasis || d.stopBasis,
+        anno,
+        summaryNote: d.summaryNote,
+        bars: real ? real.bars : []
+      };
+    });
   }
 
   function createInitialHoldings() {
@@ -275,16 +175,16 @@
         industry: "电力设备",
         entryDate: "2026-11-06",
         holdDays: 17,
-        shares: 2000,
+        shares: 1800,
         avgCost: 14.90,
         firstEntryPrice: 14.90,
         initStop: 13.85,
-        riskUnitR: 2100,
+        riskUnitR: 2000,
         curPrice: 16.18,
         curStop: 16.45,
+        trailNote: "破上轨追昨高",
         addCount: 0,
-        status: "stop_alert",
-        bigKAlert: null
+        status: "stop_alert"
       },
       {
         id: "B-300811",
@@ -294,18 +194,18 @@
         industry: "机械设备",
         entryDate: "2026-11-12",
         holdDays: 13,
-        shares: 1400,
+        shares: 1000,
         avgCost: 21.50,
         firstEntryPrice: 21.50,
         initStop: 19.60,
-        riskUnitR: 2660,
+        riskUnitR: 2000,
         curPrice: 25.40,
         curStop: 23.10,
+        trailNote: "已过保本闸",
         addCount: 0,
         status: "add_ready",
-        addSuggestedShares: 1100,
-        addLimitPrice: 25.40,
-        bigKAlert: null
+        addSuggestedShares: 800,
+        addLimitPrice: 25.40
       },
       {
         id: "B-601822",
@@ -315,46 +215,84 @@
         industry: "国防军工",
         entryDate: "2026-11-18",
         holdDays: 9,
-        shares: 1800,
+        shares: 1200,
         avgCost: 19.20,
         firstEntryPrice: 19.20,
         initStop: 17.65,
-        riskUnitR: 2790,
+        riskUnitR: 2000,
         curPrice: 20.35,
         curStop: 18.40,
+        trailNote: "第 5 根起已抬",
         addCount: 0,
-        status: "holding",
-        bigKAlert: {
-          kind: "two_big_bear",
-          label: "疑似连续 2 根大阴",
-          suggestAction: "人工确认是否平一半（机械影子维持全仓）",
-          halfShares: 900
-        }
+        status: "holding"
       }
     ];
   }
 
   function createStore() {
     let currentDate = "2026-12-01";
-    let macroStageId = "freezing"; // 演示默认「冰点」，三类子策略均有信号可供审图体验
-    let cashPool = 165000;
+    let macroStageId = "channel";
+    let baseRisk1R = BASE_RISK_1R;
+    let minRiskMult = MIN_RISK_MULT;
+    let cashPool = 72000;
     const signals = createInitialSignals();
     let holdings = createInitialHoldings();
+    const visualTags = VISUAL_TAGS.map((t) => Object.assign({}, t));
     let ticketSeq = 200;
 
-    /* 每只信号独立维护自调 1R、视觉标签与拍板态（null | adopted | skipped） */
+    function gradeRiskYuan(gradeId) {
+      const g = RISK_GRADES.find((x) => x.id === gradeId) || RISK_GRADES[0];
+      return Math.round((baseRisk1R * g.mult) / 100) * 100;
+    }
+
+    function getMinRiskYuan() {
+      return Math.max(100, Math.round((baseRisk1R * minRiskMult) / 100) * 100);
+    }
+
     const signalState = {};
     signals.forEach((s) => {
-      const defR = SUB_STRATEGIES[s.sub] ? SUB_STRATEGIES[s.sub].defaultRisk : 2000;
       signalState[s.code] = {
-        riskYuan: defR,
+        grade: "A",
+        riskYuan: gradeRiskYuan("A"),
+        scaledRiskYuan: null, // 等比缩配后的临时单笔风险（null 表示未缩配）
         tags: [],
-        decision: null, // null | { kind: "adopted" | "skipped", ticketId?, sizing? }
+        decision: null, // null | { kind: "adopted" | "skipped", ticketId?, sizing?, grade?, tags? }
         note: ""
       };
     });
 
-    /* 明日执行票据队列（自动汇总：止损平仓 / 释放加仓 / 大 K 确认 / 开仓审图采纳生成的待开仓票） */
+    function getEffectiveRisk(st) {
+      return st.scaledRiskYuan !== null ? st.scaledRiskYuan : st.riskYuan;
+    }
+
+    function getLimitMult(sig, macro) {
+      const subMeta = SUB_STRATEGIES[sig.sub] || SUB_STRATEGIES.platform;
+      const isIceOpen = sig.sub === "platform" && macro.id === "freezing";
+      return { subMeta, isIceOpen, limitMult: isIceOpen ? 1.0 : subMeta.limitMult };
+    }
+
+    function syncPendingOpenTicket(code) {
+      const sig = signals.find((s) => s.code === code);
+      const st = signalState[code];
+      if (!sig || !st || !st.decision || st.decision.kind !== "adopted" || !st.decision.ticketId) return;
+      const tk = tickets.find((t) => t.id === st.decision.ticketId);
+      if (!tk || tk.status !== "pending") return;
+      const macro = getMacro();
+      const lm = getLimitMult(sig, macro);
+      const effRisk = getEffectiveRisk(st);
+      const sizing = calcRiskSizing(sig.entryPrice, sig.initStop, effRisk, lm.limitMult);
+      const gradeTxt = st.grade === "custom" ? "自定" : (st.grade + "级");
+      const effR = (effRisk / baseRisk1R).toFixed(2).replace(/\.00$/, ".0");
+      tk.refPrice = lm.isIceOpen ? sig.entryPrice : sizing.limitPrice;
+      tk.shares = sizing.shares;
+      tk.riskYuan = sizing.riskYuan;
+      tk.triggerText =
+        gradeTxt + "采纳「" + lm.subMeta.short + "」· " +
+        (lm.isIceOpen ? "冰点开盘买" : ("限价 ¥" + sizing.limitPrice.toFixed(2) + " (+2%)")) +
+        (st.scaledRiskYuan !== null ? (" · 缩配 " + effR + "R (¥" + sizing.riskYuan.toLocaleString("zh-CN") + ")") : (" · 1R ¥" + sizing.riskYuan.toLocaleString("zh-CN")));
+      st.decision.sizing = sizing;
+    }
+
     let tickets = [
       {
         id: "TK-101",
@@ -363,11 +301,11 @@
         code: "603205.SH",
         name: "电力电子 E",
         sub: "platform",
-        triggerText: "收盘 ¥16.18 跌破移动止损 ¥16.45（持 2,000 股）",
+        triggerText: "开盘若 ≤ 止损 ¥16.45 先清仓不加仓（已触发上轨追昨高）",
         refPrice: 16.18,
-        shares: 2000,
-        riskYuan: 2100,
-        status: "pending", // pending | executed | skipped
+        shares: 1800,
+        riskYuan: 2000,
+        status: "pending",
         execSnapshot: null
       },
       {
@@ -377,24 +315,10 @@
         code: "300811.SZ",
         name: "自动化装备 F",
         sub: "relay",
-        triggerText: "移动止损 ¥23.10 ≥ 成本 ¥21.50（已保本 · 释放额度可加仓）",
+        triggerText: "四闸全过（保本/分母/上轨/释放）· 限价昨收 ¥25.40",
         refPrice: 25.40,
-        shares: 1100,
-        riskYuan: 2660,
-        status: "pending",
-        execSnapshot: null
-      },
-      {
-        id: "TK-103",
-        kind: "bigk_half",
-        holdingId: "B-601822",
-        code: "601822.SH",
-        name: "海洋工程 G",
-        sub: "platform",
-        triggerText: "疑似连续 2 根明显大阴 · 人工确认是否减半（900 股）",
-        refPrice: 20.35,
-        shares: 900,
-        riskYuan: 2790,
+        shares: 800,
+        riskYuan: 2000,
         status: "pending",
         execSnapshot: null
       }
@@ -408,28 +332,74 @@
       const macro = getMacro();
       const firedSet = new Set(macro.fires);
 
+      const minRiskYuan = getMinRiskYuan();
       const enrichedSignals = signals.map((s) => {
         const st = signalState[s.code];
-        const sizing = calcRiskSizing(s.entryPrice, s.initStop, st.riskYuan);
-        const subMeta = SUB_STRATEGIES[s.sub] || SUB_STRATEGIES.platform;
+        const lm = getLimitMult(s, macro);
+        const effRisk = getEffectiveRisk(st);
+        const sizing = calcRiskSizing(s.entryPrice, s.initStop, effRisk, lm.limitMult);
+        const linkedTicket = st.decision && st.decision.ticketId
+          ? tickets.find((t) => t.id === st.decision.ticketId) || null
+          : null;
         return Object.assign({}, s, {
-          subLabel: subMeta.label,
-          subShort: subMeta.short,
-          orderRule: subMeta.orderRule,
+          subLabel: lm.subMeta.label,
+          subShort: lm.subMeta.short,
+          orderRule: lm.isIceOpen ? "冰点 · 次日开盘无条件成交" : "次日限价 收盘×1.02（¥" + sizing.limitPrice.toFixed(2) + "）",
+          isIceOpen: lm.isIceOpen,
+          limitMult: lm.limitMult,
           fired: firedSet.has(s.sub),
-          riskYuan: st.riskYuan,
+          inShadowLedger: true, // 默认 100% 机器信号自动入影子账本（全量机械基准）
+          grade: st.grade,
+          gradeRiskYuan: st.riskYuan,
+          riskYuan: effRisk,
+          isScaled: st.scaledRiskYuan !== null,
+          riskRatioR: Number((effRisk / baseRisk1R).toFixed(2)),
           sizing,
           tags: st.tags.slice(),
-          decision: st.decision ? Object.assign({}, st.decision) : null
+          decision: st.decision ? Object.assign({}, st.decision) : null,
+          ticketStatus: linkedTicket ? linkedTicket.status : null,
+          ticketSnapshot: linkedTicket && linkedTicket.execSnapshot ? Object.assign({}, linkedTicket.execSnapshot) : null
         });
       });
 
       const activeSignals = enrichedSignals.filter((s) => s.fired);
       const pendingSignalCount = activeSignals.filter((s) => !s.decision).length;
       const adoptedSignals = activeSignals.filter((s) => s.decision && s.decision.kind === "adopted");
+      const pendingAdoptedSignals = adoptedSignals.filter((s) => !s.ticketStatus || s.ticketStatus === "pending");
+      const skippedSignals = activeSignals.filter((s) => s.decision && s.decision.kind === "skipped");
       const adoptedCapitalTotal = Number(
-        adoptedSignals.reduce((acc, s) => acc + (s.sizing ? s.sizing.estCapital : 0), 0).toFixed(2)
+        pendingAdoptedSignals.reduce((acc, s) => acc + (s.sizing ? s.sizing.estCapital : 0), 0).toFixed(2)
       );
+      const adoptedRiskTotal = Number(
+        pendingAdoptedSignals.reduce((acc, s) => acc + (s.riskYuan || 0), 0).toFixed(2)
+      );
+      const adoptedRTotal = Number((adoptedRiskTotal / baseRisk1R).toFixed(2));
+      const adoptedReversalRTotal = Number(
+        (pendingAdoptedSignals.filter((s) => s.sub === "reversal").reduce((acc, s) => acc + (s.riskYuan || 0), 0) / baseRisk1R).toFixed(2)
+      );
+
+      /* 资金约束与 0.5R 最小底线核算（仅统计待执行开仓票，避免重复扣减已成交持仓） */
+      const remainingCash = Number((cashPool - adoptedCapitalTotal).toFixed(2));
+      const cashShortfall = Math.max(0, Number((adoptedCapitalTotal - cashPool).toFixed(2)));
+      const floorCaps = pendingAdoptedSignals.map((s) => calcRiskSizing(s.entryPrice, s.initStop, minRiskYuan, s.limitMult).estCapital);
+      const floorCapitalTotal = Number(floorCaps.reduce((a, b) => a + b, 0).toFixed(2));
+      const floorShortfall = Math.max(0, Number((floorCapitalTotal - cashPool).toFixed(2)));
+      let needDropCount = 0;
+      if (floorShortfall > 0) {
+        const desc = floorCaps.slice().sort((a, b) => b - a);
+        let rem = floorCapitalTotal;
+        for (let i = 0; i < desc.length && rem > cashPool; i++) {
+          rem = Number((rem - desc[i]).toFixed(2));
+          needDropCount += 1;
+        }
+      }
+      const isScaled = pendingAdoptedSignals.some((s) => s.isScaled);
+      const allAtFloor = pendingAdoptedSignals.length > 0 && pendingAdoptedSignals.every((s) => s.riskYuan <= minRiskYuan);
+
+      const softWarnings = [];
+      if (adoptedReversalRTotal > 2.0) {
+        softWarnings.push("今日拟开反转合计 " + adoptedReversalRTotal.toFixed(1) + "R（超 2R，注意同日大底共振同步回撤）");
+      }
 
       const enrichedHoldings = holdings
         .filter((h) => h.shares > 0)
@@ -464,12 +434,23 @@
 
       return {
         currentDate,
+        baseRisk1R,
+        minRiskMult,
+        minRiskYuan,
         macro,
         subStrategies: Object.keys(SUB_STRATEGIES).map((k) => {
           const m = SUB_STRATEGIES[k];
           return Object.assign({}, m, { fired: firedSet.has(k) });
         }),
+        visualTags: visualTags.map((t) => Object.assign({}, t)),
         cashPool: Number(cashPool.toFixed(2)),
+        remainingCash,
+        cashShortfall,
+        floorCapitalTotal,
+        floorShortfall,
+        needDropCount,
+        isScaled,
+        allAtFloor,
         totalMv,
         totalAssets: Number((cashPool + totalMv).toFixed(2)),
         totalPnlAmt,
@@ -477,12 +458,139 @@
         signals: activeSignals,
         allSignals: enrichedSignals,
         pendingSignalCount,
-        adoptedCount: adoptedSignals.length,
+        adoptedCount: pendingAdoptedSignals.length,
+        skippedCount: skippedSignals.length,
+        shadowTotalCount: activeSignals.length, // 全量机器信号默认入影子账本
         adoptedCapitalTotal,
+        adoptedRiskTotal,
+        adoptedRTotal,
+        adoptedReversalRTotal,
+        softWarnings,
         tickets: tickets.map((t) => Object.assign({}, t)),
         pendingTicketsCount,
         holdings: enrichedHoldings
       };
+    }
+
+    function setCashPool(val) {
+      cashPool = Math.max(0, Number(val) || 0);
+      return { ok: true, data: compute() };
+    }
+
+    function setBaseRisk1R(val) {
+      const next = Math.max(500, Math.round(Number(val) || BASE_RISK_1R));
+      baseRisk1R = next;
+      Object.keys(signalState).forEach((code) => {
+        const st = signalState[code];
+        if (st.decision) return;
+        const g = RISK_GRADES.find((x) => x.id === st.grade);
+        if (g) st.riskYuan = Math.round((baseRisk1R * g.mult) / 100) * 100;
+        st.scaledRiskYuan = null;
+      });
+      return { ok: true, data: compute() };
+    }
+
+    /* 一键按可用资金等比降 R（严格守住 0.5R 单票底线，并实时同步持仓管理中的待开仓票据股数） */
+    function scaleAdoptedToCash() {
+      const macro = getMacro();
+      const firedSet = new Set(macro.fires);
+      const minRiskYuan = getMinRiskYuan();
+      const pendingList = signals.filter((s) => {
+        if (!firedSet.has(s.sub)) return false;
+        const st = signalState[s.code];
+        if (!st || !st.decision || st.decision.kind !== "adopted") return false;
+        const tk = tickets.find((t) => t.id === st.decision.ticketId);
+        return Boolean(tk && tk.status === "pending");
+      });
+      if (!pendingList.length) return { ok: false, reason: "暂无待执行拟开信号" };
+
+      const items = pendingList.map((s) => {
+        const st = signalState[s.code];
+        const lm = getLimitMult(s, macro);
+        return { sig: s, st, lm, baseRisk: st.riskYuan };
+      });
+
+      const sumCapAtAlpha = (alpha) =>
+        items.reduce((acc, it) => {
+          const r = it.baseRisk <= minRiskYuan
+            ? it.baseRisk
+            : Math.max(minRiskYuan, Math.floor((minRiskYuan + alpha * (it.baseRisk - minRiskYuan)) / 10) * 10);
+          return acc + calcRiskSizing(it.sig.entryPrice, it.sig.initStop, r, it.lm.limitMult).estCapital;
+        }, 0);
+
+      if (sumCapAtAlpha(1) <= cashPool + 0.01) {
+        items.forEach((it) => {
+          it.st.scaledRiskYuan = null;
+          syncPendingOpenTicket(it.sig.code);
+        });
+        return { ok: true, status: "already_fit", floorBreached: false, data: compute() };
+      }
+
+      const floorCap = sumCapAtAlpha(0);
+      if (floorCap > cashPool + 0.01) {
+        /* 即使全员降至 0.5R 最小底线仍资金不足：先压到 0.5R 并同步票据，提示用户自主放弃较弱标的 */
+        items.forEach((it) => {
+          it.st.scaledRiskYuan = it.baseRisk > minRiskYuan ? minRiskYuan : null;
+          syncPendingOpenTicket(it.sig.code);
+        });
+        const d = compute();
+        return {
+          ok: true,
+          status: "floor_clamped",
+          floorBreached: true,
+          remainingShortfall: d.cashShortfall,
+          needDropCount: d.needDropCount,
+          data: d
+        };
+      }
+
+      /* 可在 >= 0.5R 约束下保全全部标的：二分求最大可行超额比例 alpha */
+      let lo = 0;
+      let hi = 1;
+      for (let step = 0; step < 18; step++) {
+        const mid = (lo + hi) / 2;
+        if (sumCapAtAlpha(mid) <= cashPool + 0.01) lo = mid;
+        else hi = mid;
+      }
+
+      items.forEach((it) => {
+        if (it.baseRisk <= minRiskYuan) {
+          it.st.scaledRiskYuan = null;
+        } else {
+          const r = Math.max(minRiskYuan, Math.floor((minRiskYuan + lo * (it.baseRisk - minRiskYuan)) / 10) * 10);
+          it.st.scaledRiskYuan = r < it.baseRisk ? r : null;
+        }
+        syncPendingOpenTicket(it.sig.code);
+      });
+
+      return {
+        ok: true,
+        status: "scaled",
+        floorBreached: false,
+        alpha: Number(lo.toFixed(3)),
+        data: compute()
+      };
+    }
+
+    function resetAdoptedScale() {
+      Object.keys(signalState).forEach((code) => {
+        const st = signalState[code];
+        if (st.scaledRiskYuan !== null) {
+          st.scaledRiskYuan = null;
+          syncPendingOpenTicket(code);
+        }
+      });
+      return { ok: true, data: compute() };
+    }
+
+    function setSignalGrade(code, gradeId) {
+      if (!signalState[code]) return { ok: false, reason: "未找到该信号标的" };
+      if (signalState[code].decision) return { ok: false, reason: "该信号已拍板，请先撤销后再调整评级" };
+      const g = RISK_GRADES.find((x) => x.id === gradeId);
+      if (!g) return { ok: false, reason: "未知评级档位" };
+      signalState[code].grade = g.id;
+      signalState[code].riskYuan = Math.round((baseRisk1R * g.mult) / 100) * 100;
+      return { ok: true, data: compute() };
     }
 
     function setSignalRisk(code, riskYuan) {
@@ -490,6 +598,8 @@
       if (signalState[code].decision) return { ok: false, reason: "该信号已拍板，请先撤销后再调整 1R 风险" };
       const val = Math.max(0, Math.round(Number(riskYuan) || 0));
       signalState[code].riskYuan = val;
+      const matched = RISK_GRADES.find((g) => Math.round((baseRisk1R * g.mult) / 100) * 100 === val);
+      signalState[code].grade = matched ? matched.id : "custom";
       return { ok: true, data: compute() };
     }
 
@@ -502,17 +612,37 @@
       return { ok: true, data: compute() };
     }
 
+    function addCustomTag(label, tone, desc) {
+      const text = String(label || "").trim().slice(0, 10);
+      if (!text) return { ok: false, reason: "标签不能为空" };
+      const exists = visualTags.find((t) => t.label === text);
+      if (exists) return { ok: true, tag: exists, data: compute() };
+      const tag = {
+        id: "custom_" + Date.now() + "_" + visualTags.length,
+        label: text,
+        tone: tone === "pos" ? "pos" : "warn",
+        desc: String(desc || "自定义把关标准（在系统设置中可编辑释义）").trim()
+      };
+      visualTags.push(tag);
+      return { ok: true, tag, data: compute() };
+    }
+
     function adoptSignal(code) {
       const sig = signals.find((s) => s.code === code);
       const st = signalState[code];
       if (!sig || !st) return { ok: false, reason: "未找到该信号" };
       if (st.decision) return { ok: false, reason: "该信号已有结论，请先撤销" };
       if (st.riskYuan <= 0) return { ok: false, reason: "单笔风险 1R 须大于 0" };
-      const sizing = calcRiskSizing(sig.entryPrice, sig.initStop, st.riskYuan);
-      if (sizing.shares < 100) return { ok: false, reason: "按当前 1R 与止损距不足 1 手，请提高风险额" };
+      const macro = getMacro();
+      const subMeta = SUB_STRATEGIES[sig.sub] || SUB_STRATEGIES.platform;
+      const isIceOpen = sig.sub === "platform" && macro.id === "freezing";
+      const limitMult = isIceOpen ? 1.0 : subMeta.limitMult;
+      const sizing = calcRiskSizing(sig.entryPrice, sig.initStop, st.riskYuan, limitMult);
+      if (sizing.shares < 100) return { ok: false, reason: "向下取整后不足 1 手（100 股），请调高单笔风险" };
 
       ticketSeq += 1;
       const tid = "TK-" + ticketSeq;
+      const gradeTxt = st.grade === "custom" ? "自定" : (st.grade + "级");
       tickets.push({
         id: tid,
         kind: "open_buy",
@@ -522,14 +652,17 @@
         sub: sig.sub,
         industry: sig.industry,
         initStop: sig.initStop,
-        triggerText: "已采纳「" + (SUB_STRATEGIES[sig.sub]?.label || sig.sub) + "」· 1R ¥" + sizing.riskYuan.toLocaleString("zh-CN") + " → " + sizing.shares.toLocaleString("zh-CN") + " 股",
-        refPrice: sig.entryPrice,
+        triggerText:
+          gradeTxt + "采纳「" + subMeta.short + "」· " +
+          (isIceOpen ? "冰点开盘买" : ("限价 ¥" + sizing.limitPrice.toFixed(2) + " (+2%)")) +
+          " · 1R ¥" + sizing.riskYuan.toLocaleString("zh-CN"),
+        refPrice: isIceOpen ? sig.entryPrice : sizing.limitPrice,
         shares: sizing.shares,
         riskYuan: sizing.riskYuan,
         status: "pending",
         execSnapshot: null
       });
-      st.decision = { kind: "adopted", ticketId: tid, sizing };
+      st.decision = { kind: "adopted", ticketId: tid, sizing, grade: st.grade, tags: st.tags.slice() };
       return { ok: true, ticketId: tid, data: compute() };
     }
 
@@ -537,7 +670,7 @@
       const st = signalState[code];
       if (!st) return { ok: false };
       if (st.decision) return { ok: false, reason: "该信号已有结论，请先撤销" };
-      st.decision = { kind: "skipped" };
+      st.decision = { kind: "skipped", tags: st.tags.slice() };
       return { ok: true, data: compute() };
     }
 
@@ -553,6 +686,7 @@
           tickets.splice(tIdx, 1);
         }
       }
+      st.scaledRiskYuan = null;
       st.decision = null;
       return { ok: true, data: compute() };
     }
@@ -586,12 +720,12 @@
           avgCost: fillPrice,
           firstEntryPrice: fillPrice,
           initStop: tk.initStop || Number((fillPrice * 0.93).toFixed(2)),
-          riskUnitR: tk.riskYuan || 2000,
+          riskUnitR: tk.riskYuan || BASE_RISK_1R,
           curPrice: fillPrice,
           curStop: tk.initStop || Number((fillPrice * 0.93).toFixed(2)),
+          trailNote: "初始止损冻结期",
           addCount: 0,
-          status: "holding",
-          bigKAlert: null
+          status: "holding"
         };
         holdings.unshift(newHolding);
         tk.status = "executed";
@@ -620,18 +754,17 @@
         return { ok: true, data: compute() };
       }
 
-      if (tk.kind === "stop_exit" || tk.kind === "bigk_half") {
+      if (tk.kind === "stop_exit") {
         const h = holdings.find((x) => x.id === tk.holdingId);
         if (!h || h.shares <= 0) return { ok: false, reason: "未找到对应在途持仓" };
-        const sellShares = tk.kind === "stop_exit" ? h.shares : Math.min(h.shares, shares);
+        const sellShares = h.shares;
         const gross = Number((fillPrice * sellShares).toFixed(2));
         const fee = Number(Math.max(1, gross * 0.00115).toFixed(2));
         const netProceeds = Math.max(0, Number((gross - fee).toFixed(2)));
         const realizedR = h.riskUnitR > 0 ? Number(((netProceeds - sellShares * h.avgCost) / h.riskUnitR).toFixed(2)) : 0;
-        const prev = { shares: h.shares, status: h.status, bigKAlert: h.bigKAlert };
-        h.shares = Math.max(0, h.shares - sellShares);
-        if (tk.kind === "bigk_half") h.bigKAlert = null;
-        if (h.shares === 0) h.status = "closed";
+        const prev = { shares: h.shares, status: h.status };
+        h.shares = 0;
+        h.status = "closed";
         cashPool = Number((cashPool + netProceeds).toFixed(2));
         tk.status = "executed";
         tk.execSnapshot = { fillPrice, shares: sellShares, netProceeds, realizedR, prevHolding: prev };
@@ -670,12 +803,11 @@
             h.status = snap.prevHolding.status;
           }
           cashPool = Number((cashPool + snap.outlay).toFixed(2));
-        } else if (tk.kind === "stop_exit" || tk.kind === "bigk_half") {
+        } else if (tk.kind === "stop_exit") {
           const h = holdings.find((x) => x.id === tk.holdingId);
           if (h && snap.prevHolding) {
             h.shares = snap.prevHolding.shares;
             h.status = snap.prevHolding.status;
-            h.bigKAlert = snap.prevHolding.bigKAlert;
           }
           cashPool = Math.max(0, Number((cashPool - snap.netProceeds).toFixed(2)));
         }
@@ -693,13 +825,22 @@
     }
 
     return {
+      BASE_RISK_1R,
+      MIN_RISK_MULT,
       MACRO_STAGES,
       SUB_STRATEGIES,
+      RISK_GRADES,
       VISUAL_TAGS,
       compute,
       setMacroStage,
+      setCashPool,
+      setBaseRisk1R,
+      setSignalGrade,
       setSignalRisk,
+      scaleAdoptedToCash,
+      resetAdoptedScale,
       toggleVisualTag,
+      addCustomTag,
       adoptSignal,
       skipSignal,
       undoSignalDecision,
@@ -710,8 +851,11 @@
   }
 
   window.PPBModules.breakoutEngine = {
+    BASE_RISK_1R,
+    MIN_RISK_MULT,
     MACRO_STAGES,
     SUB_STRATEGIES,
+    RISK_GRADES,
     VISUAL_TAGS,
     calcRiskSizing,
     createStore
