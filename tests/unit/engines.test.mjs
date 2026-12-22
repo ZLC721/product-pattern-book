@@ -598,4 +598,21 @@ test("breakoutEngine: 策略 B v1.0 宏观门控、统一×1.02限价、评级�
   assert.equal(brk.compute().cashPool, cashBeforeTrim);
   assert.equal(brk.cancelManualTrim(planRes.ticketId).ok, true);
   assert.ok(!brk.compute().tickets.some((t) => t.id === planRes.ticketId));
+
+  // v1.1 单票最大加仓次数封顶不变量（三策略统一 MAX_ADD_COUNT = 3）
+  assert.equal(snapInit.maxAddCount, 3, "策略 B 应统一暴露单票最大加仓次数上限 3");
+  const gUnder = MODS.breakoutEngine.evalAddGates({
+    stopTriggered: false, curPrice: 25.0, curStop: 22.0, firstEntryPrice: 20.0,
+    initStop: 18.0, up20: 27.0, freeRiskYuan: 2000, addCount: 2, maxAddCount: 3
+  });
+  assert.equal(gUnder.underAddCap, true);
+  assert.equal(gUnder.allPass, true);
+  assert.ok(gUnder.releasedShares >= 100);
+  const gCapped = MODS.breakoutEngine.evalAddGates({
+    stopTriggered: false, curPrice: 25.0, curStop: 22.0, firstEntryPrice: 20.0,
+    initStop: 18.0, up20: 27.0, freeRiskYuan: 2000, addCount: 3, maxAddCount: 3
+  });
+  assert.equal(gCapped.underAddCap, false, "已加满 3 次后必须触发次数封顶闸");
+  assert.equal(gCapped.allPass, false);
+  assert.equal(gCapped.releasedShares, 0);
 });

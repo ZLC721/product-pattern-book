@@ -599,7 +599,7 @@
               '<div class="brk-nosig-kv"><span>基准 1R</span><strong>¥' + fmtMoney(d.baseRisk1R) + "（系统设置）</strong></div>" +
             "</div>" +
           "</div>" +
-          '<div class="brk-nosig-foot">规则之外不出手 · 在途仓位仍严格按 20 日均轨移动止损与四闸释放加仓执行</div>' +
+          '<div class="brk-nosig-foot">规则之外不出手 · 在途仓位仍严格按 20 日均轨移动止损与释放额度加仓（单票最多加 3 次）执行</div>' +
         "</div>"
       );
     }
@@ -915,7 +915,13 @@
         : '<div class="brk-panel-sec brk-panel-sec--risk" data-role="pyramid-card">' +
             '<div class="brk-risk-head">' +
               '<span class="brk-panel-title">实盈锁利与加仓额度</span>' +
-              '<span class="brk-base-hint">' + (g.allPass ? ("✦ 可加 " + g.releasedShares + "股") : ("1R ¥" + fmtMoney(h.riskUnitR))) + "</span>" +
+              '<span class="brk-base-hint">' +
+                (!g.underAddCap
+                  ? ("已达上限 " + (h.addCount || 0) + "/" + (h.maxAddCount || 3) + "次")
+                  : (g.allPass
+                      ? ("已加 " + (h.addCount || 0) + "/" + (h.maxAddCount || 3) + "次 · ✦ 可加 " + g.releasedShares + "股")
+                      : ("已加 " + (h.addCount || 0) + "/" + (h.maxAddCount || 3) + "次 · 1R ¥" + fmtMoney(h.riskUnitR)))) +
+              "</span>" +
             "</div>" +
             '<div class="brk-lock-row">' +
               '<div class="brk-lock-cell">' +
@@ -931,7 +937,7 @@
                 '<strong class="brk-gold" data-role="free-risk-val">¥' + fmtMoney(h.freeRiskYuan) + " (" + h.freeRiskR.toFixed(2) + "R)</strong>" +
               "</div>" +
             "</div>" +
-            '<div class="brk-risk-bar" title="在险风险占红段，随移动止损上移释放的实盈加仓额度占金段；总风险恒 ≤ 1R">' +
+            '<div class="brk-risk-bar" title="在险风险占红段，随移动止损上移释放的实盈加仓额度占金段；单票最多加 3 次，总风险恒 ≤ 1R">' +
               '<span class="brk-risk-bar-used" style="width:' + riskUsedPct + '%"></span>' +
               '<span class="brk-risk-bar-free" style="width:' + (h.freeRiskPct || 0) + '%"></span>' +
             "</div>" +

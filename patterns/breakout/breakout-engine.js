@@ -9,6 +9,7 @@
 
   const BASE_RISK_1R = 2000;
   const MIN_RISK_MULT = 0.5; // 单只标的最小风险底线 0.5R（可在系统设置维护）
+  const MAX_ADD_COUNT = 3; // v1.1 三策略统一单票最大加仓次数：1 底仓 + 最多 3 次实盈加仓
 
   /* 策略 B v1.0 宏观门控：中继突破仅做通道（已剔除冰点） */
   const MACRO_STAGES = [
@@ -61,6 +62,39 @@
       ma120: row[7]
     }));
     return { entryPrice: item.entryPrice, anno: item.anno || {}, bars };
+  }
+
+  /* v1.1 五闸加仓体检纯函数（次数封顶 ≤3 + 保本 + 分母≥0.5d0 + 昨收<上轨 + 释放≥1手） */
+  function evalAddGates(opts) {
+    const o = opts || {};
+    const stopTriggered = Boolean(o.stopTriggered);
+    const curPrice = Number(o.curPrice) || 0;
+    const curStop = Number(o.curStop) || 0;
+    const firstEntryPrice = Number(o.firstEntryPrice) || 0;
+    const initStop = Number(o.initStop) || 0;
+    const freeRiskYuan = Math.max(0, Number(o.freeRiskYuan) || 0);
+    const addCount = Math.max(0, Number(o.addCount) || 0);
+    const maxAddCount = o.maxAddCount === null ? Infinity : (Number(o.maxAddCount) >= 0 ? Number(o.maxAddCount) : MAX_ADD_COUNT);
+    const underAddCap = addCount < maxAddCount;
+    const breakeven = curStop >= firstEntryPrice;
+    const d0 = Math.max(0.01, firstEntryPrice - initStop);
+    const den = curPrice - curStop;
+    const denGuard = !stopTriggered && den >= 0.5 * d0;
+    const belowUpper = o.up20 ? curPrice < Number(o.up20) : true;
+    const releasedShares = !stopTriggered && underAddCap && breakeven && denGuard && belowUpper && den > 0
+      ? Math.floor(freeRiskYuan / den / 100) * 100
+      : 0;
+    return {
+      underAddCap,
+      addCount,
+      maxAddCount,
+      breakeven,
+      denGuard,
+      belowUpper,
+      hasReleasedLot: releasedShares >= 100,
+      releasedShares,
+      allPass: Boolean(!stopTriggered && underAddCap && breakeven && denGuard && belowUpper && releasedShares >= 100)
+    };
   }
 
   /* v1.0 小资金定仓：向下取整百股 FLOOR(risk / stopDist / 100) * 100，严格保证实际风险 <= 设定风险 */
@@ -572,21 +606,17 @@
         const freeRiskR = h.riskUnitR > 0 ? Number((freeRiskYuan / h.riskUnitR).toFixed(2)) : 0;
         const freeRiskPct = stopTriggered ? 0 : (h.riskUnitR > 0 ? Math.min(100, Math.round((freeRiskYuan / h.riskUnitR) * 100)) : 0);
         const lastBar = h.bars && h.bars.length ? h.bars[h.bars.length - 1] : null;
-        const d0 = Math.max(0.01, h.firstEntryPrice - h.initStop);
-        const den = h.curPrice - h.curStop;
-        const denGuard = !stopTriggered && den >= 0.5 * d0;
-        const belowUpper = lastBar && lastBar.up20 ? h.curPrice < lastBar.up20 : true;
-        const releasedShares = !stopTriggered && breakeven && denGuard && belowUpper && den > 0
-          ? Math.floor(freeRiskYuan / den / 100) * 100
-          : 0;
-        const fourGates = {
-          breakeven,
-          denGuard,
-          belowUpper,
-          hasReleasedLot: releasedShares >= 100,
-          releasedShares,
-          allPass: Boolean(!stopTriggered && breakeven && denGuard && belowUpper && releasedShares >= 100)
-        };
+        const fourGates = evalAddGates({
+          stopTriggered,
+          curPrice: h.curPrice,
+          curStop: h.curStop,
+          firstEntryPrice: h.firstEntryPrice,
+          initStop: h.initStop,
+          up20: lastBar && lastBar.up20 ? lastBar.up20 : null,
+          freeRiskYuan,
+          addCount: h.addCount || 0,
+          maxAddCount: MAX_ADD_COUNT
+        });
         const abnormalCandles = detectAbnormalCandles(h.bars || [], h.entryBarIdx || 0);
         const prevStop = Number(h.prevBrokerStopPrice !== undefined ? h.prevBrokerStopPrice : h.curStop);
         const stopUpdateDelta = Number((h.curStop - prevStop).toFixed(2));
@@ -640,6 +670,7 @@
           freeRiskYuan,
           freeRiskR,
           freeRiskPct,
+          maxAddCount: MAX_ADD_COUNT,
           fourGates,
           abnormalCandles,
           prevBrokerStopPrice: prevStop,
@@ -694,6 +725,7 @@
         baseRisk1R,
         minRiskMult,
         minRiskYuan,
+        maxAddCount: MAX_ADD_COUNT,
         macro,
         subStrategies: Object.keys(SUB_STRATEGIES).map((k) => {
           const m = SUB_STRATEGIES[k];
@@ -1018,6 +1050,9 @@
       if (tk.kind === "add_pos") {
         const h = holdings.find((x) => x.id === tk.holdingId);
         if (!h || h.shares <= 0) return { ok: false, reason: "未找到对应在途持仓" };
+        if ((h.addCount || 0) >= MAX_ADD_COUNT) {
+          return { ok: false, reason: "已达单票最大加仓上限（" + MAX_ADD_COUNT + " 次）" };
+        }
         const gross = Number((fillPrice * shares).toFixed(2));
         const fee = Number(Math.max(1, gross * 0.00015).toFixed(2));
         const outlay = Number((gross + fee).toFixed(2));
@@ -1263,6 +1298,7 @@
     return {
       BASE_RISK_1R,
       MIN_RISK_MULT,
+      MAX_ADD_COUNT,
       MACRO_STAGES,
       SUB_STRATEGIES,
       RISK_GRADES,
@@ -1297,12 +1333,14 @@
   window.PPBModules.breakoutEngine = {
     BASE_RISK_1R,
     MIN_RISK_MULT,
+    MAX_ADD_COUNT,
     MACRO_STAGES,
     SUB_STRATEGIES,
     RISK_GRADES,
     VISUAL_TAGS,
     ABNORMAL_CANDLE_RULES,
     TRIM_REASON_TAGS,
+    evalAddGates,
     calcRiskSizing,
     detectAbnormalCandles,
     createStore
