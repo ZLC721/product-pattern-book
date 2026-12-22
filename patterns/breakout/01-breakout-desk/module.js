@@ -28,6 +28,7 @@
   }
 
   const ZOOM_LEVELS = [90, 180, 250];
+  const HOLD_ZOOM_LEVELS = [60, 120, 250];
 
   function buildCandlestickSvg(sig, winBars, isModal) {
     const fullBars = sig && sig.bars ? sig.bars : [];
@@ -268,13 +269,281 @@
     );
   }
 
+  /* 在途持仓复盘 K 线图：聚焦持仓期（默认 60 根）· 仅留 2 条主线（成本虚线 + 金色止损线）+ 暖金已锁实盈带 + 底部仓位阶梯 */
+  function buildHoldingChartSvg(h, barCount, isModal) {
+    const fullBars = h && h.bars ? h.bars : [];
+    if (!fullBars.length) {
+      return '<div class="brk-calm-empty"><strong>暂无持仓 K 线数据</strong></div>';
+    }
+    const win = Math.max(30, Math.min(fullBars.length, Number(barCount) || 60));
+    const offset = Math.max(0, fullBars.length - win);
+    const bars = fullBars.slice(offset);
+    const n = bars.length;
+
+    const W = isModal ? 760 : 860;
+    const H = isModal ? 500 : 410;
+    const padL = 12;
+    const padR = 58;
+    const pTop = 28;
+    const pBot = isModal ? 378 : 302;
+    const vTop = pBot + 16;
+    const vBot = H - 22;
+    const plotW = W - padL - padR;
+
+    let minP = Infinity;
+    let maxP = -Infinity;
+    let maxV = 1;
+    bars.forEach((b) => {
+      if (b.l < minP) minP = b.l;
+      if (b.h > maxP) maxP = b.h;
+      if (b.trail && b.trail < minP) minP = b.trail;
+      if (b.v > maxV) maxV = b.v;
+    });
+    if (h.curStop < minP) minP = h.curStop;
+    if (h.avgCost < minP) minP = h.avgCost;
+    if (h.avgCost > maxP) maxP = h.avgCost;
+
+    const span = Math.max(0.1, maxP - minP);
+    minP -= span * 0.08;
+    maxP += span * 0.12;
+
+    const xOf = (i) => padL + ((i + 0.5) / n) * plotW;
+    const yOf = (p) => pTop + ((maxP - p) / (maxP - minP)) * (pBot - pTop);
+    const vYOf = (v) => vBot - (v / maxV) * (vBot - vTop);
+    const barW = Math.max(1.8, Math.min(isModal ? 7.6 : 6.4, (plotW / n) * 0.62));
+
+    const stopTagY = yOf(h.curStop);
+    const costTagY = yOf(h.avgCost);
+    let gridHtml = "";
+    for (let k = 0; k <= 4; k++) {
+      const p = minP + ((maxP - minP) * k) / 4;
+      const y = yOf(p);
+      const hideTick = Math.abs(y - stopTagY) < 13 || Math.abs(y - costTagY) < 13;
+      gridHtml +=
+        '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="var(--chart-grid)" stroke-width="1"/>' +
+        (hideTick ? "" : '<text x="' + (W - padR + 6) + '" y="' + (y + 3.5).toFixed(1) + '" font-size="10" fill="var(--chart-axis)">' + p.toFixed(2) + "</text>");
+    }
+
+    /* 极简 2 线 + 1 色带：仅在止损线爬过成本线时铺暖金色「保底实盈区」，彻底对齐 A 股视觉直觉 */
+    const avgSeriesFull = h.avgCostSeries || [];
+    const shSeriesFull = h.sharesSeries || [];
+
+    let linesHtml = "";
+    let ribbonHtml = "";
+    let costPath = "";
+    let lastCostY = null;
+    for (let i = 0; i < n; i++) {
+      const tr = bars[i].trail;
+      const ac = avgSeriesFull[offset + i];
+      if (ac !== null && ac !== undefined) {
+        const cx = xOf(i);
+        const cy = yOf(ac);
+        costPath += (costPath ? " L" : "M") + cx.toFixed(1) + " " + cy.toFixed(1);
+        lastCostY = cy;
+      }
+      if (i > 0 && tr !== null && tr !== undefined && ac !== null && ac !== undefined) {
+        const tr0 = bars[i - 1].trail;
+        const ac0 = avgSeriesFull[offset + i - 1];
+        if (tr0 !== null && tr0 !== undefined && ac0 !== null && ac0 !== undefined && (tr > ac || tr0 > ac0)) {
+          const x0 = xOf(i - 1);
+          const x1 = xOf(i);
+          const top0 = Math.max(tr0, ac0);
+          const top1 = Math.max(tr, ac);
+          ribbonHtml +=
+            '<polygon data-role="locked-ribbon" points="' +
+              x0.toFixed(1) + "," + yOf(top0).toFixed(1) + " " +
+              x1.toFixed(1) + "," + yOf(top1).toFixed(1) + " " +
+              x1.toFixed(1) + "," + yOf(ac).toFixed(1) + " " +
+              x0.toFixed(1) + "," + yOf(ac0).toFixed(1) +
+            '" fill="rgba(181, 123, 50, 0.20)"/>';
+        }
+      }
+    }
+    linesHtml += ribbonHtml;
+    if (costPath && lastCostY !== null) {
+      costPath += " L" + (W - padR).toFixed(1) + " " + lastCostY.toFixed(1);
+      linesHtml += '<path d="' + costPath + '" fill="none" stroke="#7c2d36" stroke-width="1.25" stroke-dasharray="4 3" stroke-opacity="0.72"/>';
+    }
+
+    /* 平滑连续移动止损轨 trail */
+    let trailPath = "";
+    let lastTrailY = null;
+    bars.forEach((b, i) => {
+      if (b.trail === null || b.trail === undefined) return;
+      const x = xOf(i);
+      const y = yOf(b.trail);
+      trailPath += (trailPath ? " L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+      lastTrailY = y;
+    });
+    if (trailPath && lastTrailY !== null) {
+      trailPath += " L" + (W - padR).toFixed(1) + " " + lastTrailY.toFixed(1);
+      linesHtml += '<path d="' + trailPath + '" fill="none" stroke="#b57b32" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>';
+    }
+
+    /* 右侧价格轴徽章：当前移动止损 + 持仓成本线 */
+    const yStop = yOf(h.curStop);
+    const yCost = yOf(h.avgCost);
+    const yCostBox = Math.abs(yCost - yStop) < 17 ? (yCost < yStop ? yStop - 18 : yStop + 18) : yCost;
+    linesHtml +=
+      '<rect x="' + (W - padR + 2) + '" y="' + (yCostBox - 8).toFixed(1) + '" width="54" height="16" rx="3" fill="#7c2d36" fill-opacity="0.88"/>' +
+      '<text x="' + (W - padR + 29) + '" y="' + (yCostBox + 3.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">' + h.avgCost.toFixed(2) + "</text>" +
+      '<rect x="' + (W - padR + 2) + '" y="' + (yStop - 8).toFixed(1) + '" width="54" height="16" rx="3" fill="#b57b32"/>' +
+      '<text x="' + (W - padR + 29) + '" y="' + (yStop + 3.5).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">' + h.curStop.toFixed(2) + "</text>";
+
+    /* K 线、成交量与底部仓位变化阶梯轨 */
+    let candlesHtml = "";
+    let volsHtml = "";
+    const abnormalSet = new Set((h.abnormalCandles || []).map((a) => a.idx - offset));
+    let maxSh = 0;
+    let firstSh = null;
+    let lastSh = null;
+    bars.forEach((b, i) => {
+      const sh = shSeriesFull[offset + i];
+      if (sh && sh > maxSh) maxSh = sh;
+      if (sh && firstSh === null) firstSh = sh;
+      if (sh) lastSh = sh;
+      const cx = xOf(i);
+      const isUp = b.c >= b.o;
+      const isAbn = abnormalSet.has(i);
+      const col = isUp ? "var(--mkt-up)" : "var(--mkt-down)";
+      const yH = yOf(b.h);
+      const yL = yOf(b.l);
+      const yTop = yOf(Math.max(b.o, b.c));
+      const yBot = yOf(Math.min(b.o, b.c));
+      const bodyH = Math.max(1.4, yBot - yTop);
+      candlesHtml +=
+        '<line x1="' + cx.toFixed(1) + '" y1="' + yH.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + yL.toFixed(1) + '" stroke="' + col + '" stroke-width="' + (isAbn ? "1.35" : "0.9") + '"/>' +
+        '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + yTop.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bodyH.toFixed(1) + '" fill="' + col + '" fill-opacity="' + (isAbn ? "1" : "0.84") + '" stroke="' + (isAbn ? "#94632c" : "none") + '" stroke-width="' + (isAbn ? "1" : "0") + '"/>';
+      const vy = vYOf(b.v);
+      volsHtml +=
+        '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + vy.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + Math.max(1.2, vBot - vy).toFixed(1) + '" fill="' + col + '" fill-opacity="' + (isAbn ? "0.95" : "0.30") + '"/>';
+    });
+
+    /* 底部副图叠加：持仓股数阶梯变化曲线（蓝灰实线 + 轻底填充，直观展示实盈滚仓过程） */
+    let posTrackHtml = "";
+    if (maxSh > 0) {
+      const shYOf = (sh) => vBot - (sh / (maxSh * 1.12)) * (vBot - vTop);
+      let pPath = "";
+      let pArea = "";
+      let firstPx = null;
+      let prevPy = null;
+      let lastPx = null;
+      for (let i = 0; i < n; i++) {
+        const sh = shSeriesFull[offset + i];
+        if (!sh) continue;
+        const px = xOf(i);
+        const py = shYOf(sh);
+        if (!pPath) {
+          pPath = "M" + px.toFixed(1) + " " + py.toFixed(1);
+          pArea = "M" + px.toFixed(1) + " " + vBot.toFixed(1) + " L" + px.toFixed(1) + " " + py.toFixed(1);
+          firstPx = px;
+        } else {
+          pPath += " L" + px.toFixed(1) + " " + prevPy.toFixed(1) + " L" + px.toFixed(1) + " " + py.toFixed(1);
+          pArea += " L" + px.toFixed(1) + " " + prevPy.toFixed(1) + " L" + px.toFixed(1) + " " + py.toFixed(1);
+        }
+        prevPy = py;
+        lastPx = px;
+      }
+      if (pPath && firstPx !== null && lastPx !== null) {
+        pArea += " L" + lastPx.toFixed(1) + " " + vBot.toFixed(1) + " Z";
+        posTrackHtml +=
+          '<path d="' + pArea + '" fill="rgba(62, 92, 110, 0.14)"/>' +
+          '<path d="' + pPath + '" fill="none" stroke="#3e5c6e" stroke-width="1.6"/>' +
+          '<text x="' + (W - padR - 4) + '" y="' + (vTop + 4) + '" text-anchor="end" font-size="9.5" font-weight="600" fill="#3e5c6e">仓位阶梯：' +
+            (firstSh ? firstSh.toLocaleString("zh-CN") : "—") + " → " + (lastSh ? lastSh.toLocaleString("zh-CN") : "—") + " 股" +
+          "</text>";
+      }
+    }
+
+    /* 标注层：建仓点、加仓点（带股数增幅）、异常 K 线闪电标 */
+    let markersHtml = "";
+    const eLocal = (h.entryBarIdx || 0) - offset;
+    if (eLocal >= 0 && eLocal < n) {
+      const ex = xOf(eLocal);
+      const ey = yOf(bars[eLocal].l);
+      markersHtml +=
+        '<path d="M' + ex.toFixed(1) + " " + (ey + 4).toFixed(1) + " L" + (ex - 4.5).toFixed(1) + " " + (ey + 11).toFixed(1) + " L" + (ex + 4.5).toFixed(1) + " " + (ey + 11).toFixed(1) + ' Z" fill="#7c2d36"/>' +
+        '<text x="' + ex.toFixed(1) + '" y="' + (ey + 22).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#7c2d36" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">建仓 ' + h.firstEntryPrice.toFixed(2) + "</text>";
+    }
+    const addPts = h.addPoints && h.addPoints.length
+      ? h.addPoints
+      : (h.addBarIndices || []).map((idx) => ({ idx, shares: null }));
+    const addGap = n <= 80 ? 3 : 6;
+    let lastAddLabelLocal = -99;
+    addPts.forEach((ap) => {
+      const aLocal = ap.idx - offset;
+      if (aLocal >= 0 && aLocal < n) {
+        const ax = xOf(aLocal);
+        const ay = yOf(bars[aLocal].l);
+        markersHtml +=
+          '<path d="M' + ax.toFixed(1) + " " + (ay + 4).toFixed(1) + " L" + (ax - 3.6).toFixed(1) + " " + (ay + 9.5).toFixed(1) + " L" + (ax + 3.6).toFixed(1) + " " + (ay + 9.5).toFixed(1) + ' Z" fill="#94632c"/>';
+        if (aLocal - lastAddLabelLocal >= addGap && Math.abs(aLocal - eLocal) >= 3) {
+          const addLbl = ap.shares ? ("+" + ap.shares) : "加仓";
+          markersHtml +=
+            '<text x="' + ax.toFixed(1) + '" y="' + (ay + 19.5).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#94632c" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">' + addLbl + "</text>";
+          lastAddLabelLocal = aLocal;
+        }
+      }
+    });
+    (h.abnormalCandles || []).forEach((ab) => {
+      const local = ab.idx - offset;
+      if (local < 0 || local >= n) return;
+      const ax = xOf(local);
+      const ay = Math.max(pTop + 14, yOf(bars[local].h) - 8);
+      const anchor = local > n - 12 ? "end" : "middle";
+      const tx = local > n - 12 ? ax + 2 : ax;
+      const fill = ab.tone === "danger" ? "#9f1239" : "#94632c";
+      markersHtml +=
+        '<text x="' + tx.toFixed(1) + '" y="' + ay.toFixed(1) + '" text-anchor="' + anchor + '" font-size="10.5" font-weight="700" fill="' + fill + '" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">⚡ ' + escapeHtml(ab.label) + "</text>";
+    });
+
+    const tickCount = 5;
+    let xTicksHtml = "";
+    for (let k = 0; k <= tickCount; k++) {
+      const idx = Math.min(n - 1, Math.round((k * (n - 1)) / tickCount));
+      if (!bars[idx]) continue;
+      xTicksHtml += '<text x="' + xOf(idx).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" fill="var(--chart-axis)">' + bars[idx].date.slice(5) + "</text>";
+    }
+
+    const hudDefault =
+      "持有 " + h.holdDays + " 天 · 建仓 ¥" + h.firstEntryPrice.toFixed(2) +
+      " · 止损 ¥" + h.curStop.toFixed(2) +
+      (h.stopTriggered
+        ? (" · 已触止损（触价 ≈+" + h.stopTriggerLockedR.toFixed(2) + "R）")
+        : (h.lockedProfitYuan > 0 ? (" · 已锁实盈 +" + h.lockedProfitR.toFixed(2) + "R") : (" · 在险 ¥" + fmtMoney(h.occupiedRiskYuan)))) +
+      (h.abnormalCandles && h.abnormalCandles.length ? (" · ⚡ " + h.abnormalCandles[h.abnormalCandles.length - 1].label) : "");
+    const legendTxt = "止损线(金) · 成本线(暗红虚) · 金色区 = 止损保底已锁实盈";
+
+    return (
+      '<svg class="brk-svg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" data-role="' + (isModal ? "brk-modal-svg" : "brk-chart-svg") + '">' +
+        gridHtml +
+        linesHtml +
+        candlesHtml +
+        markersHtml +
+        '<text x="' + (padL + 2) + '" y="15" font-size="11" font-weight="600" fill="var(--text-primary)" data-role="' + (isModal ? "modal-hud" : "chart-hud") + '" data-default-hud="' + escapeHtml(hudDefault) + '">' + escapeHtml(hudDefault) + "</text>" +
+        '<text x="' + (W - padR - 4) + '" y="15" text-anchor="end" font-size="10" fill="var(--text-muted)">' + escapeHtml(legendTxt) + "</text>" +
+        '<line x1="' + padL + '" y1="' + (vTop - 6) + '" x2="' + (W - padR) + '" y2="' + (vTop - 6) + '" stroke="var(--border)" stroke-width="1"/>' +
+        '<text x="' + padL + '" y="' + (vTop + 4) + '" font-size="9.5" fill="var(--text-muted)">成交量 / 仓位变化</text>' +
+        volsHtml +
+        posTrackHtml +
+        xTicksHtml +
+        '<line class="brk-xhair" data-role="' + (isModal ? "modal-xhair-v" : "xhair-v") + '" x1="0" y1="' + pTop + '" x2="0" y2="' + vBot + '" stroke="var(--gray-400)" stroke-width="1" stroke-dasharray="3 3" style="display:none;"/>' +
+      "</svg>"
+    );
+  }
+
   function mount(container, options) {
     const opts = options || {};
     const store = opts.store;
     const BE = window.PPBModules.breakoutEngine;
     let activeTab = opts.activeTab === "holdings" ? "holdings" : "open"; // open（开仓审图） | holdings（持仓管理）
     let selectedCode = null;
-    let barWindow = 180; // 默认 180 根，支持缩放到 90 / 180 / 250 根
+    let holdModalId = null; // 持仓复盘大浮窗当前展示的标的 id（null 表示关闭）
+    let holdTodoOnly = false;
+    let trimRatio = 0.5;
+    let trimErr = "";
+    let barWindow = 180; // 开仓审图默认 180 根，支持缩放到 90 / 180 / 250 根
+    let holdBarWindow = 60; // 持仓复盘图默认聚焦近 60 根（建仓前后+完整持仓期），支持 60 / 120 / 250 根与滚轮缩放
     let chartModalOpen = false;
     let pendingOnly = false;
     let sigPopoverOpen = false;
@@ -568,176 +837,419 @@
       );
     }
 
-    function renderHoldingsTab(d) {
-      const kindMap = {
-        stop_exit: { label: "止损平仓", cls: "brk-tk--stop", act: "确认平仓", skip: "跳过", priceLbl: "卖出价", showShares: false },
-        add_pos: { label: "释放加仓", cls: "brk-tk--add", act: "确认加仓", skip: "跳过", priceLbl: "加仓价", showShares: true },
-        open_buy: { label: "待成交开仓", cls: "brk-tk--open", act: "确认开仓", skip: "未成交作废", priceLbl: "成交价", showShares: true }
-      };
+    function renderHoldingChartModal(d) {
+      if (!holdModalId) return "";
+      const list = d.boardHoldings || d.holdings || [];
+      const h = list.find((x) => x.id === holdModalId) || list[0];
+      if (!h) return "";
+      const abnList = h.abnormalCandles || [];
+      const latestAbn = abnList.length ? abnList[abnList.length - 1] : null;
+      const g = h.fourGates || {};
+      const sellSharesPreview = trimRatio >= 0.99
+        ? h.shares
+        : Math.max(100, Math.min(h.shares, Math.floor((h.shares * trimRatio) / 100) * 100));
+      const lockedPositive = h.lockedProfitYuan > 0;
+      const riskUsedPct = Math.max(0, 100 - (h.freeRiskPct || 0));
+      const pendTrim = h.pendingManualTrim;
+      const abnShortMap = { long_upper_shadow: "长上影", heavy_drop: "巨阴", accel_above_upper: "离轨", huge_vol_stall: "滞涨" };
 
-      const tkRowsHtml = d.tickets.length
-        ? d.tickets
-            .map((tk) => {
-              const km = kindMap[tk.kind] || kindMap.open_buy;
-              const subLbl = (BE && BE.SUB_STRATEGIES[tk.sub]) ? BE.SUB_STRATEGIES[tk.sub].short : tk.sub;
-              const isExec = tk.status === "executed";
-              const isSkip = tk.status === "skipped";
-              const locked = isExec || isSkip ? " disabled" : "";
-              const priceVal = isExec && tk.execSnapshot ? tk.execSnapshot.fillPrice : tk.refPrice;
-              const sharesVal = isExec && tk.execSnapshot ? tk.execSnapshot.shares : tk.shares;
-              const tkErr = ticketErrMap[tk.id] || "";
+      const switcherHtml = list.map((item) => {
+        const active = item.id === h.id;
+        const ab = item.abnormalCandles && item.abnormalCandles.length ? item.abnormalCandles[item.abnormalCandles.length - 1] : null;
+        return (
+          '<button type="button" class="brk-sig-pill' + (active ? " is-active" : "") + '" data-open-hold-modal="' + escapeHtml(item.id) + '">' +
+            "<strong>" + escapeHtml(item.name) + "</strong>" +
+            (ab ? '<span class="brk-chip brk-pill-st--gold">⚡' + escapeHtml(abnShortMap[ab.kind] || ab.label) + "</span>" : "") +
+          "</button>"
+        );
+      }).join("");
 
-              let actCell = "";
-              if (isExec) {
-                const doneExtra = tk.execSnapshot && tk.execSnapshot.realizedR !== undefined
-                  ? (" · " + fmtSignedR(tk.execSnapshot.realizedR))
-                  : "";
-                actCell =
-                  '<span class="brk-row-acts">' +
-                    '<span class="brk-done-txt">✓ 已确认' + doneExtra + "</span>" +
-                    '<button type="button" class="brk-btn-ghost brk-btn-sm" data-tk-undo="' + escapeHtml(tk.id) + '">撤销</button>' +
-                  "</span>";
-              } else if (isSkip) {
-                actCell =
-                  '<span class="brk-row-acts">' +
-                    '<span class="brk-done-txt brk-done-txt--muted">' + (tk.kind === "open_buy" ? "已作废" : "已跳过") + "</span>" +
-                    '<button type="button" class="brk-btn-ghost brk-btn-sm" data-tk-undo="' + escapeHtml(tk.id) + '">撤销</button>' +
-                  "</span>";
-              } else {
-                actCell =
-                  '<span class="brk-row-acts">' +
-                    '<button type="button" class="brk-btn-ghost brk-btn-sm" data-tk-skip="' + escapeHtml(tk.id) + '">' + escapeHtml(km.skip) + "</button>" +
-                    '<button type="button" class="' + (tk.kind === "stop_exit" ? "brk-btn-danger" : "brk-btn-primary") + ' brk-btn-sm" data-tk-exec="' + escapeHtml(tk.id) + '">' + escapeHtml(km.act) + "</button>" +
-                  "</span>";
-              }
+      const planActionHtml = h.shares <= 0
+        ? '<div class="brk-abn-calm">该标的今日已清仓结清</div>'
+        : h.stopTriggered
+          ? '<div class="brk-abn-box brk-abn-box--danger" data-role="stop-triggered-note"><strong>已跌破止损条件单 ¥' + h.curStop.toFixed(2) + "</strong><span>盘中触价锁盈 ≈+¥" + fmtMoney(h.stopTriggerLockedYuan) + " (+" + h.stopTriggerLockedR.toFixed(2) + "R)，请回主屏核对实际卖出价平仓。</span></div>" +
+            '<button type="button" class="brk-btn-danger brk-btn-block" data-role="close-hold-modal">回主屏确认止损平仓 →</button>'
+          : pendTrim
+            ? '<div class="brk-trim-done">' +
+                "<span>✓ 已加入主屏减仓待办（" + pendTrim.shares + "股）</span>" +
+                '<button type="button" class="brk-btn-ghost brk-btn-xs" data-cancel-trim="' + escapeHtml(pendTrim.id) + '">撤销</button>' +
+              "</div>" +
+              '<button type="button" class="brk-btn-primary brk-btn-block" data-role="close-hold-modal">返回主屏填实际卖出价 →</button>'
+            : '<div class="brk-trim-ratios">' +
+                [
+                  { v: 1 / 3, lbl: "减 1/3" },
+                  { v: 0.5, lbl: "减 1/2" },
+                  { v: 1, lbl: "提前全平" }
+                ].map((opt) =>
+                  '<button type="button" class="brk-pre-btn' + (Math.abs(trimRatio - opt.v) < 0.02 ? " is-active" : "") + '" data-trim-ratio="' + opt.v + '">' + opt.lbl + "</button>"
+                ).join("") +
+              "</div>" +
+              '<button type="button" class="brk-btn-primary brk-btn-block" data-role="plan-trim-btn">加入主屏提前减仓待办（' + sellSharesPreview.toLocaleString("zh-CN") + " 股）</button>";
 
-              return (
-                '<tr data-tk-row="' + escapeHtml(tk.id) + '" data-tk-status="' + escapeHtml(tk.status) + '">' +
-                  '<td><span class="brk-tk-pill ' + km.cls + '">' + escapeHtml(km.label) + "</span></td>" +
-                  '<td class="brk-ellipsis"><strong>' + escapeHtml(tk.name) + '</strong><span class="brk-code">' + escapeHtml(tk.code.replace(/\.(SH|SZ)$/i, "")) + '</span><span class="brk-sub-mini">' + escapeHtml(subLbl) + "</span></td>" +
-                  '<td class="brk-ellipsis" title="' + escapeHtml(tk.triggerText) + '">' + escapeHtml(tk.triggerText) + (tkErr ? (' <span class="brk-err-mini">⚠ ' + escapeHtml(tkErr) + "</span>") : "") + "</td>" +
-                  '<td class="brk-num">' +
-                    '<span class="brk-tk-inputs">' +
-                      '<label class="brk-inp-lbl">' + km.priceLbl + '<input type="number" step="0.01" min="0.01" class="brk-inp" data-tk-price="' + escapeHtml(tk.id) + '" value="' + Number(priceVal).toFixed(2) + '"' + locked + " /></label>" +
-                      (km.showShares
-                        ? '<label class="brk-inp-lbl">股数<input type="number" step="100" min="100" class="brk-inp brk-inp--sh" data-tk-shares="' + escapeHtml(tk.id) + '" value="' + sharesVal + '"' + locked + " /></label>"
-                        : '<span class="brk-muted">' + sharesVal.toLocaleString("zh-CN") + " 股</span>") +
-                    "</span>" +
-                  "</td>" +
-                  '<td class="brk-num">' + actCell + "</td>" +
-                "</tr>"
-              );
-            })
-            .join("")
-        : '<tr><td colspan="5" class="brk-empty">当前无待执行开仓、加仓或平仓票据</td></tr>';
+      const lotBreakdownHtml = (!h.stopTriggered && h.addCount > 0 && h.lotLockedGrossYuan > 0)
+        ? '<div class="brk-lock-breakdown" data-role="locked-breakdown">' +
+            (h.occupiedRiskYuan > 0
+              ? ('<span>盈利批次 <strong>+¥' + fmtMoney(h.lotLockedGrossYuan) + '</strong></span><span>在险加仓 <strong class="brk-warn-txt">−¥' + fmtMoney(h.occupiedRiskYuan) + "</strong></span>")
+              : '<span>全仓零在险</span><span>止损覆盖全部批次</span>') +
+          "</div>"
+        : "";
 
-      const holdRowsHtml = d.holdings.length
-        ? d.holdings
-            .map((h) => {
-              const pnlCls = h.pnlAmt >= 0 ? "brk-pos" : "brk-neg";
-              const stopCls = h.distStopPct <= 0 ? "brk-pos" : h.distStopPct <= 3 ? "brk-warn-txt" : "";
-              const stTag = h.status === "stop_alert"
-                ? '<span class="brk-tk-pill brk-tk--stop">触止损线</span>'
-                : h.status === "add_ready"
-                  ? '<span class="brk-tk-pill brk-tk--add">可释放加仓</span>'
-                  : h.breakeven
-                    ? '<span class="brk-chip brk-chip--ok">已保本</span>'
-                    : '<span class="brk-chip brk-chip--muted">持仓中</span>';
-              return (
-                '<tr data-hold-id="' + escapeHtml(h.id) + '">' +
-                  '<td class="brk-ellipsis"><strong>' + escapeHtml(h.name) + '</strong><span class="brk-code">' + escapeHtml(h.code.replace(/\.(SH|SZ)$/i, "")) + "</span></td>" +
-                  "<td>" + escapeHtml(h.subShort) + (h.addCount > 0 ? (' <span class="brk-muted">+' + h.addCount + "加</span>") : "") + "</td>" +
-                  '<td class="brk-num">' + h.holdDays + " 天</td>" +
-                  '<td class="brk-num">' + h.shares.toLocaleString("zh-CN") + "</td>" +
-                  '<td class="brk-num">¥' + h.avgCost.toFixed(2) + "</td>" +
-                  '<td class="brk-num">¥' + h.curPrice.toFixed(2) + "</td>" +
-                  '<td class="brk-num"><strong>¥' + h.curStop.toFixed(2) + "</strong></td>" +
-                  '<td class="brk-num ' + stopCls + '">' + (h.distStopPct >= 0 ? "+" : "") + h.distStopPct.toFixed(1) + "%</td>" +
-                  '<td class="brk-num ' + pnlCls + '"><strong>' + fmtSignedR(h.pnlR) + "</strong></td>" +
-                  "<td>" + stTag + "</td>" +
-                "</tr>"
-              );
-            })
-            .join("")
-        : '<tr><td colspan="10" class="brk-empty">当前策略 B 无在途持仓（在「开仓审图」采纳并在上方确认开仓后自动入表）</td></tr>';
+      const pyramidSecHtml = h.stopTriggered
+        ? '<div class="brk-panel-sec brk-panel-sec--risk" data-role="pyramid-card">' +
+            '<div class="brk-risk-head">' +
+              '<span class="brk-panel-title">条件单止损状态</span>' +
+              '<span class="brk-base-hint brk-warn-txt">待平仓</span>' +
+            "</div>" +
+            '<div class="brk-lock-row">' +
+              '<div class="brk-lock-cell">' +
+                "<span>触发价 ¥" + h.curStop.toFixed(2) + " 预计锁盈</span>" +
+                '<strong class="brk-gold" data-role="locked-profit-val">+¥' + fmtMoney(h.stopTriggerLockedYuan) + " (+" + h.stopTriggerLockedR.toFixed(2) + "R)</strong>" +
+              "</div>" +
+              '<div class="brk-lock-cell brk-lock-cell--right">' +
+                "<span>收盘价口径</span>" +
+                '<strong class="' + (h.pnlAmt >= 0 ? "brk-pos" : "brk-neg") + '">+¥' + fmtMoney(h.pnlAmt) + " (" + fmtSignedR(h.pnlR) + ")</strong>" +
+              "</div>" +
+            "</div>" +
+            '<div class="brk-lock-breakdown">已触发平仓信号，停止加仓释放 · 实际盈亏以券商成交价为准</div>' +
+          "</div>"
+        : '<div class="brk-panel-sec brk-panel-sec--risk" data-role="pyramid-card">' +
+            '<div class="brk-risk-head">' +
+              '<span class="brk-panel-title">实盈锁利与加仓额度</span>' +
+              '<span class="brk-base-hint">' + (g.allPass ? ("✦ 可加 " + g.releasedShares + "股") : ("1R ¥" + fmtMoney(h.riskUnitR))) + "</span>" +
+            "</div>" +
+            '<div class="brk-lock-row">' +
+              '<div class="brk-lock-cell">' +
+                "<span>" + (lockedPositive ? "止损保底已锁实盈" : "当前在险风险") + "</span>" +
+                '<strong class="' + (lockedPositive ? "brk-pos" : "brk-warn-txt") + '" data-role="locked-profit-val">' +
+                  (lockedPositive
+                    ? ("+¥" + fmtMoney(h.lockedProfitYuan) + " (+" + h.lockedProfitR.toFixed(2) + "R)")
+                    : ("¥" + fmtMoney(h.occupiedRiskYuan))) +
+                "</strong>" +
+              "</div>" +
+              '<div class="brk-lock-cell brk-lock-cell--right">' +
+                "<span>释放可加风险</span>" +
+                '<strong class="brk-gold" data-role="free-risk-val">¥' + fmtMoney(h.freeRiskYuan) + " (" + h.freeRiskR.toFixed(2) + "R)</strong>" +
+              "</div>" +
+            "</div>" +
+            '<div class="brk-risk-bar" title="在险风险占红段，随移动止损上移释放的实盈加仓额度占金段；总风险恒 ≤ 1R">' +
+              '<span class="brk-risk-bar-used" style="width:' + riskUsedPct + '%"></span>' +
+              '<span class="brk-risk-bar-free" style="width:' + (h.freeRiskPct || 0) + '%"></span>' +
+            "</div>" +
+            lotBreakdownHtml +
+            '<div class="brk-gates-grid">' +
+              '<span class="brk-gate-pill' + (g.breakeven ? " is-pass" : "") + '">' + (g.breakeven ? "✓" : "·") + " 保本闸</span>" +
+              '<span class="brk-gate-pill' + (g.denGuard ? " is-pass" : "") + '">' + (g.denGuard ? "✓" : "·") + " 分母≥0.5d₀</span>" +
+              '<span class="brk-gate-pill' + (g.belowUpper ? " is-pass" : "") + '">' + (g.belowUpper ? "✓" : "·") + " 昨收<上轨</span>" +
+              '<span class="brk-gate-pill' + (g.hasReleasedLot ? " is-pass" : "") + '">' + (g.hasReleasedLot ? "✓" : "·") + " 释放≥1手</span>" +
+            "</div>" +
+          "</div>";
 
       return (
-        '<div class="brk-hold-stack">' +
-          '<div class="brk-section brk-section--tickets">' +
-            '<div class="brk-subbar">' +
-              "<span><strong>明日机械执行票据</strong>（先查开盘 ≤ 止损清仓不加仓 → 否则执行四闸释放加仓 · 严守 T+1）</span>" +
-              "<span>待执行 <strong>" + d.pendingTicketsCount + "</strong> 笔 · 共 " + d.tickets.length + " 笔</span>" +
+        '<div class="brk-modal-mask" data-role="brk-hold-modal">' +
+          '<div class="brk-modal-card">' +
+            '<div class="brk-chart-head">' +
+              '<div class="brk-chart-title">' +
+                '<div class="brk-modal-switch">' + switcherHtml + "</div>" +
+                '<span class="brk-modal-hint">滚轮缩放 (30–250根) · 双击复原 60根</span>' +
+              "</div>" +
+              '<div class="brk-chart-tools">' +
+                '<div class="brk-zoom-bar" role="group" aria-label="持仓图缩放">' +
+                  (!HOLD_ZOOM_LEVELS.includes(holdBarWindow) ? '<span class="brk-zoom-cur" data-role="modal-bar-count">' + holdBarWindow + "根</span>" : "") +
+                  HOLD_ZOOM_LEVELS.map((z) =>
+                    '<button type="button" class="brk-zoom-btn" data-hold-zoom="' + z + '" aria-pressed="' + (holdBarWindow === z) + '">' + z + "根</button>"
+                  ).join("") +
+                  '<button type="button" class="brk-zoom-btn brk-zoom-btn--expand" data-role="close-hold-modal">× 关闭</button>' +
+                "</div>" +
+              "</div>" +
             "</div>" +
-            '<div class="brk-tbl-scroll">' +
-              '<table class="brk-table brk-table--fixed" data-role="tickets-table">' +
-                "<colgroup>" +
-                  '<col style="width:98px;">' +
-                  '<col style="width:196px;">' +
-                  "<col>" +
-                  '<col style="width:244px;">' +
-                  '<col style="width:176px;">' +
-                "</colgroup>" +
-                "<thead><tr>" +
-                  "<th>票据类型</th>" +
-                  "<th>标的</th>" +
-                  "<th>触发依据与机械规则</th>" +
-                  '<th class="brk-num">执行价 / 股数</th>' +
-                  '<th class="brk-num">回填操作</th>' +
-                "</tr></thead>" +
-                "<tbody>" + tkRowsHtml + "</tbody>" +
-              "</table>" +
-            "</div>" +
-          "</div>" +
 
-          '<div class="brk-section brk-section--holdings">' +
-            '<div class="brk-subbar">' +
-              "<span><strong>策略 B 在途持仓</strong>（每笔独立 1R 核算 · 20 日均轨只上移不下移）</span>" +
-              '<span>在途 <strong>' + d.holdings.length + "</strong> 只 · 持仓市值 <strong>¥" + fmtMoney(d.totalMv) + '</strong> · 浮盈 <strong class="' + (d.totalPnlAmt >= 0 ? "brk-pos" : "brk-neg") + '">' + (d.totalPnlAmt >= 0 ? "+" : "−") + "¥" + fmtMoney(Math.abs(d.totalPnlAmt)) + " (" + fmtSignedR(d.totalPnlR) + ")</strong></span>" +
-            "</div>" +
-            '<div class="brk-tbl-scroll">' +
-              '<table class="brk-table brk-table--fixed" data-role="holdings-table">' +
-                "<colgroup>" +
-                  '<col style="width:168px;">' +
-                  '<col style="width:88px;">' +
-                  '<col style="width:74px;">' +
-                  '<col style="width:80px;">' +
-                  '<col style="width:84px;">' +
-                  '<col style="width:84px;">' +
-                  '<col style="width:96px;">' +
-                  '<col style="width:80px;">' +
-                  '<col style="width:84px;">' +
-                  "<col>" +
-                "</colgroup>" +
-                "<thead><tr>" +
-                  "<th>标的</th>" +
-                  "<th>子策略</th>" +
-                  '<th class="brk-num">持有</th>' +
-                  '<th class="brk-num">股数</th>' +
-                  '<th class="brk-num">成本价</th>' +
-                  '<th class="brk-num">现价</th>' +
-                  '<th class="brk-num">移动止损线</th>' +
-                  '<th class="brk-num">距止损</th>' +
-                  '<th class="brk-num">浮盈(R)</th>' +
-                  "<th>状态</th>" +
-                "</tr></thead>" +
-                "<tbody>" + holdRowsHtml + "</tbody>" +
-              "</table>" +
+            '<div class="brk-hold-modal-grid">' +
+              '<div class="brk-modal-body" data-role="brk-modal-body">' +
+                buildHoldingChartSvg(h, holdBarWindow, true) +
+              "</div>" +
+
+              '<div class="brk-panel brk-panel--modal">' +
+                '<div class="brk-panel-sec">' +
+                  '<div class="brk-risk-head">' +
+                    '<span class="brk-panel-title">' + escapeHtml(h.name) + ' <span class="brk-code">' + escapeHtml(h.code.replace(/\.(SH|SZ)$/i, "")) + "</span></span>" +
+                    '<span class="brk-base-hint">' + h.shares.toLocaleString("zh-CN") + "股 · " + h.holdDays + "天</span>" +
+                  "</div>" +
+                  '<div class="brk-kv-4">' +
+                    '<div class="brk-kv"><span>成本 / 现价</span><strong>¥' + h.avgCost.toFixed(2) + " / " + h.curPrice.toFixed(2) + "</strong></div>" +
+                    '<div class="brk-kv"><span>浮动盈亏</span><strong class="' + (h.pnlAmt >= 0 ? "brk-pos" : "brk-neg") + '">' + fmtSignedR(h.pnlR) + " (" + (h.pnlPct >= 0 ? "+" : "") + h.pnlPct.toFixed(1) + "%)</strong></div>" +
+                    '<div class="brk-kv"><span>移动止损 trail</span><strong class="brk-gold">¥' + h.curStop.toFixed(2) + "</strong></div>" +
+                    '<div class="brk-kv"><span>距止损安全垫</span><strong class="' + (h.distStopPct <= 0 ? "brk-warn-txt" : "") + '">' + (h.distStopPct >= 0 ? "+" : "") + h.distStopPct.toFixed(1) + "%</strong></div>" +
+                  "</div>" +
+                "</div>" +
+
+                pyramidSecHtml +
+
+                '<div class="brk-panel-sec">' +
+                  '<div class="brk-risk-head">' +
+                    '<span class="brk-panel-title">' + (h.stopTriggered ? "平仓处置" : "异常 K 线与主观提前减仓") + "</span>" +
+                    '<span class="brk-base-hint">' + (h.stopTriggered ? "条件单优先" : "回主屏填成交价") + "</span>" +
+                  "</div>" +
+                  (!h.stopTriggered
+                    ? (latestAbn
+                        ? '<div class="brk-abn-box brk-abn-box--' + escapeHtml(latestAbn.tone) + '" data-role="abn-alert"><strong>⚡ ' + escapeHtml(latestAbn.label) + "</strong><span>" + escapeHtml(latestAbn.detail) + "</span></div>"
+                        : '<div class="brk-abn-calm">近 3 日无异常 K 线 · 建议继续守条件单</div>')
+                    : "") +
+                  planActionHtml +
+                  (trimErr ? '<div class="brk-inline-err">' + escapeHtml(trimErr) + "</div>" : "") +
+                "</div>" +
+              "</div>" +
             "</div>" +
           "</div>" +
         "</div>"
       );
     }
 
-    function bindChartHover(sig, isModal) {
+    function renderHoldingActionRow(tk, h) {
+      const isExec = tk.status === "executed";
+      const isSkip = tk.status === "skipped";
+      const locked = isExec || isSkip ? " disabled" : "";
+      const priceVal = isExec && tk.execSnapshot ? tk.execSnapshot.fillPrice : tk.refPrice;
+      const sharesVal = isExec && tk.execSnapshot ? tk.execSnapshot.shares : tk.shares;
+      const tkErr = ticketErrMap[tk.id] || "";
+
+      const kindMeta = {
+        stop_exit: { tag: "止损平仓", cls: "brk-tk--stop", priceLbl: "卖", showShInp: false, execBtn: "确认平仓", skipBtn: "未触发", doneLbl: "已平仓", skipLbl: "未触发", danger: true },
+        add_pos: { tag: "实盈加仓", cls: "brk-tk--add", priceLbl: "买", showShInp: true, execBtn: "确认加仓", skipBtn: "跳过", doneLbl: "已加仓", skipLbl: "已跳过", danger: false },
+        manual_trim: { tag: "提前减仓", cls: "brk-tk--trim", priceLbl: "卖", showShInp: true, execBtn: "确认减仓", skipBtn: "撤销", doneLbl: "已减仓", skipLbl: "已撤销", danger: false }
+      }[tk.kind] || { tag: "待办", cls: "brk-tk--open", priceLbl: "价", showShInp: true, execBtn: "确认", skipBtn: "跳过", doneLbl: "已确认", skipLbl: "已跳过", danger: false };
+
+      let actCell = "";
+      if (isExec) {
+        const doneExtra = tk.execSnapshot && tk.execSnapshot.realizedR !== undefined ? (" · " + fmtSignedR(tk.execSnapshot.realizedR)) : "";
+        actCell =
+          '<span class="brk-row-acts">' +
+            '<span class="brk-done-txt">✓ ' + kindMeta.doneLbl + doneExtra + "</span>" +
+            '<button type="button" class="brk-btn-ghost brk-btn-sm" data-tk-undo="' + escapeHtml(tk.id) + '">撤销</button>' +
+          "</span>";
+      } else if (isSkip) {
+        actCell =
+          '<span class="brk-row-acts">' +
+            '<span class="brk-done-txt brk-done-txt--muted">' + kindMeta.skipLbl + "</span>" +
+            '<button type="button" class="brk-btn-ghost brk-btn-sm" data-tk-undo="' + escapeHtml(tk.id) + '">撤销</button>' +
+          "</span>";
+      } else {
+        const skipAttr = tk.kind === "manual_trim"
+          ? ('data-cancel-trim="' + escapeHtml(tk.id) + '"')
+          : ('data-tk-skip="' + escapeHtml(tk.id) + '"');
+        actCell =
+          '<span class="brk-row-acts">' +
+            '<button type="button" class="brk-btn-ghost brk-btn-sm" ' + skipAttr + ">" + kindMeta.skipBtn + "</button>" +
+            '<button type="button" class="' + (kindMeta.danger ? "brk-btn-danger" : "brk-btn-primary") + ' brk-btn-sm brk-btn-act" data-tk-exec="' + escapeHtml(tk.id) + '">' + kindMeta.execBtn + "</button>" +
+          "</span>";
+      }
+
+      return (
+        '<tr class="brk-hold-child" data-tk-row="' + escapeHtml(tk.id) + '" data-tk-kind="' + escapeHtml(tk.kind) + '" data-tk-status="' + escapeHtml(tk.status) + '" data-hold-ref="' + escapeHtml(h.id) + '" data-card-for="' + escapeHtml(h.id) + '">' +
+          '<td class="brk-child-tag-cell"><span class="brk-tree-branch" aria-hidden="true">↳</span><span class="brk-tk-pill ' + kindMeta.cls + '">' + kindMeta.tag + "</span></td>" +
+          '<td colspan="3" class="brk-ellipsis brk-child-desc" title="' + escapeHtml(tk.triggerText) + '">' + escapeHtml(tk.triggerText) + (tkErr ? (' <span class="brk-err-mini">⚠ ' + escapeHtml(tkErr) + "</span>") : "") + "</td>" +
+          '<td class="brk-num">' +
+            (kindMeta.showShInp
+              ? '<input type="number" step="100" min="100" class="brk-inp brk-inp--sh" data-tk-shares="' + escapeHtml(tk.id) + '" value="' + sharesVal + '"' + locked + " />"
+              : '<span class="brk-muted">' + sharesVal.toLocaleString("zh-CN") + " 股</span>") +
+          "</td>" +
+          '<td class="brk-num"><label class="brk-inp-lbl">' + kindMeta.priceLbl + '<input type="number" step="0.01" min="0.01" class="brk-inp" data-tk-price="' + escapeHtml(tk.id) + '" value="' + Number(priceVal).toFixed(2) + '"' + locked + " /></label></td>" +
+          '<td class="brk-num">' + actCell + "</td>" +
+        "</tr>"
+      );
+    }
+
+    function renderHoldingsTab(d) {
+      const abnShortMap = { long_upper_shadow: "长上影", heavy_drop: "巨阴", accel_above_upper: "离轨", huge_vol_stall: "滞涨" };
+      const allBoard = d.boardHoldings || d.holdings || [];
+      const shownBoard = holdTodoOnly
+        ? allBoard.filter((h) => (h.needStopUpdate && !h.stopUpdateConfirmed) || h.myTickets.some((t) => t.status === "pending"))
+        : allBoard;
+
+      const stopOrderPend = d.pendingStopUpdatesCount + d.tickets.filter((t) => t.kind === "stop_exit" && t.status === "pending").length;
+      const addPend = d.tickets.filter((t) => t.kind === "add_pos" && t.status === "pending").length;
+      const trimPend = d.tickets.filter((t) => t.kind === "manual_trim" && t.status === "pending").length;
+      const openList = d.tickets.filter((t) => t.kind === "open_buy");
+      const openPend = openList.filter((t) => t.status === "pending").length;
+
+      const holdRowsHtml = shownBoard.length
+        ? shownBoard.map((h, idx) => {
+            const subCls = h.sub === "platform" ? "brk-sub--plat" : h.sub === "relay" ? "brk-sub--relay" : "brk-sub--rev";
+            const abn = h.abnormalCandles && h.abnormalCandles.length ? h.abnormalCandles[h.abnormalCandles.length - 1] : null;
+            const isClosed = h.shares <= 0;
+            const lockedPos = h.lockedProfitYuan > 0;
+
+            /* 归集该只股票名下的全部待办/今日留痕子行（紧迫度：平仓 → 改价 → 加仓 → 减仓） */
+            const exitTks = h.myTickets.filter((t) => t.kind === "stop_exit");
+            const addTks = h.myTickets.filter((t) => t.kind === "add_pos");
+            const trimTks = h.myTickets.filter((t) => t.kind === "manual_trim");
+
+            const stopUpdRowHtml = h.needStopUpdate
+              ? '<tr class="brk-hold-child" data-stop-upd-row="' + escapeHtml(h.id) + '" data-card-for="' + escapeHtml(h.id) + '">' +
+                  '<td class="brk-child-tag-cell"><span class="brk-tree-branch" aria-hidden="true">↳</span><span class="brk-tk-pill brk-tk--upd">条件改价</span></td>' +
+                  '<td colspan="3" class="brk-ellipsis brk-child-desc">止损上移 +¥' + h.stopUpdateDelta.toFixed(2) + "</td>" +
+                  '<td class="brk-num brk-muted">全仓</td>' +
+                  '<td class="brk-num"><span class="brk-muted">' + h.prevBrokerStopPrice.toFixed(2) + ' → </span><strong class="brk-gold">' + h.curStop.toFixed(2) + "</strong></td>" +
+                  '<td class="brk-num">' +
+                    (h.stopUpdateConfirmed
+                      ? '<span class="brk-row-acts"><span class="brk-done-txt">✓ 已改价</span><button type="button" class="brk-btn-ghost brk-btn-sm" data-stop-undo="' + escapeHtml(h.id) + '">撤销</button></span>'
+                      : '<span class="brk-row-acts"><button type="button" class="brk-btn-primary brk-btn-sm brk-btn-act" data-stop-confirm="' + escapeHtml(h.id) + '">已改价</button></span>') +
+                  "</td>" +
+                "</tr>"
+              : "";
+
+            const actionRowsHtml =
+              exitTks.map((tk) => renderHoldingActionRow(tk, h)).join("") +
+              stopUpdRowHtml +
+              addTks.map((tk) => renderHoldingActionRow(tk, h)).join("") +
+              trimTks.map((tk) => renderHoldingActionRow(tk, h)).join("");
+
+            const hasActions = Boolean(actionRowsHtml);
+
+            return (
+              '<tr class="brk-hold-parent' + (isClosed ? " is-closed" : "") + (idx > 0 ? " is-next-group" : "") + '" data-hold-card="' + escapeHtml(h.id) + '">' +
+                '<td class="brk-ellipsis">' +
+                  '<span class="brk-parent-id">' +
+                    '<span class="brk-sub ' + subCls + '">' + escapeHtml(h.subShort) + "</span>" +
+                    '<button type="button" class="brk-link-btn brk-hcard-name" data-open-hold-modal="' + escapeHtml(h.id) + '" title="展开持仓复盘大浮窗">' + escapeHtml(h.name) + "</button>" +
+                    '<span class="brk-code">' + escapeHtml(h.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
+                    (abn && !isClosed ? '<span class="brk-chip brk-pill-st--gold">⚡' + escapeHtml(abnShortMap[abn.kind] || abn.label) + "</span>" : "") +
+                    (isClosed ? '<span class="brk-chip brk-chip--muted">今日已清仓</span>' : "") +
+                  "</span>" +
+                "</td>" +
+                '<td class="brk-ellipsis">' + (isClosed ? '<span class="brk-muted">0 股</span>' : ("<strong>" + h.shares.toLocaleString("zh-CN") + "股</strong>" + '<span class="brk-muted"> · ' + h.holdDays + "天</span>")) + "</td>" +
+                '<td class="brk-num">' + h.avgCost.toFixed(2) + " / <strong>" + h.curPrice.toFixed(2) + "</strong></td>" +
+                '<td class="brk-num"><strong class="' + (h.pnlAmt >= 0 ? "brk-pos" : "brk-neg") + '">' + (isClosed ? "—" : fmtSignedR(h.pnlR)) + "</strong></td>" +
+                '<td class="brk-num">' + (isClosed ? '<span class="brk-muted">—</span>' : h.stopTriggered ? '<strong class="brk-warn-txt">已触止损</strong>' : ('<strong class="' + (lockedPos ? "brk-gold" : "brk-muted") + '">' + (lockedPos ? ("+" + h.lockedProfitR.toFixed(2) + "R") : ("在险 ¥" + fmtMoney(h.occupiedRiskYuan))) + "</strong>")) + "</td>" +
+                '<td class="brk-num"><strong class="brk-gold">¥' + h.curStop.toFixed(2) + "</strong></td>" +
+                '<td class="brk-num">' +
+                  '<span class="brk-row-acts">' +
+                    (!hasActions && !isClosed ? '<span class="brk-base-hint">✓ 守护中</span>' : "") +
+                    '<button type="button" class="brk-btn-ghost brk-btn-sm brk-btn-act" data-open-hold-modal="' + escapeHtml(h.id) + '">看图</button>' +
+                  "</span>" +
+                "</td>" +
+              "</tr>" +
+              actionRowsHtml
+            );
+          }).join("")
+        : '<tr><td colspan="7" class="brk-empty">暂无匹配在途持仓</td></tr>';
+
+      const holdTableSecHtml =
+        '<div class="brk-exec-sec">' +
+          '<table class="brk-table brk-table--fixed brk-hold-unified" data-role="brk-hold-table">' +
+            "<colgroup>" +
+              '<col style="width:236px;">' +
+              "<col>" +
+              '<col style="width:124px;">' +
+              '<col style="width:72px;">' +
+              '<col style="width:96px;">' +
+              '<col style="width:154px;">' +
+              '<col style="width:184px;">' +
+            "</colgroup>" +
+            "<thead><tr>" +
+              "<th>标的</th>" +
+              "<th>持仓 / 事项</th>" +
+              '<th class="brk-num">成本 / 现价</th>' +
+              '<th class="brk-num">浮盈</th>' +
+              '<th class="brk-num">实盈 / 股数</th>' +
+              '<th class="brk-num">止损 / 实价</th>' +
+              '<th class="brk-num">操作</th>' +
+            "</tr></thead>" +
+            "<tbody>" + holdRowsHtml + "</tbody>" +
+          "</table>" +
+        "</div>";
+
+      /* 下方精简区：首次开仓回写（列宽与上方完全同轴对齐） */
+      const openRowsHtml = openList.map((tk) => {
+        const subLbl = (BE && BE.SUB_STRATEGIES[tk.sub]) ? BE.SUB_STRATEGIES[tk.sub].short : tk.sub;
+        const isExec = tk.status === "executed";
+        const isSkip = tk.status === "skipped";
+        const locked = isExec || isSkip ? " disabled" : "";
+        const priceVal = isExec && tk.execSnapshot ? tk.execSnapshot.fillPrice : tk.refPrice;
+        const sharesVal = isExec && tk.execSnapshot ? tk.execSnapshot.shares : tk.shares;
+        const tkErr = ticketErrMap[tk.id] || "";
+        const actCell = isExec
+          ? '<span class="brk-row-acts"><span class="brk-done-txt">✓ 已入仓</span><button type="button" class="brk-btn-ghost brk-btn-sm" data-tk-undo="' + escapeHtml(tk.id) + '">撤销</button></span>'
+          : isSkip
+            ? '<span class="brk-row-acts"><span class="brk-done-txt brk-done-txt--muted">已作废</span><button type="button" class="brk-btn-ghost brk-btn-sm" data-tk-undo="' + escapeHtml(tk.id) + '">撤销</button></span>'
+            : '<span class="brk-row-acts"><button type="button" class="brk-btn-ghost brk-btn-sm" data-tk-skip="' + escapeHtml(tk.id) + '">作废</button><button type="button" class="brk-btn-primary brk-btn-sm brk-btn-act" data-tk-exec="' + escapeHtml(tk.id) + '">确认开仓</button></span>';
+        return (
+          '<tr data-tk-row="' + escapeHtml(tk.id) + '" data-tk-kind="open_buy" data-tk-status="' + escapeHtml(tk.status) + '">' +
+            '<td class="brk-ellipsis"><strong>' + escapeHtml(tk.name) + '</strong><span class="brk-code">' + escapeHtml(tk.code.replace(/\.(SH|SZ)$/i, "")) + '</span><span class="brk-sub-mini">' + escapeHtml(subLbl) + "</span></td>" +
+            '<td class="brk-ellipsis" title="' + escapeHtml(tk.triggerText) + '">' + escapeHtml(tk.triggerText) + (tkErr ? (' <span class="brk-err-mini">⚠ ' + escapeHtml(tkErr) + "</span>") : "") + "</td>" +
+            '<td class="brk-num"><input type="number" step="100" min="100" class="brk-inp brk-inp--sh" data-tk-shares="' + escapeHtml(tk.id) + '" value="' + sharesVal + '"' + locked + " /></td>" +
+            '<td class="brk-num"><label class="brk-inp-lbl">买<input type="number" step="0.01" min="0.01" class="brk-inp" data-tk-price="' + escapeHtml(tk.id) + '" value="' + Number(priceVal).toFixed(2) + '"' + locked + " /></label></td>" +
+            '<td class="brk-num">' + actCell + "</td>" +
+          "</tr>"
+        );
+      }).join("");
+
+      const openSecHtml = !openList.length
+        ? '<div class="brk-exec-sec brk-exec-sec--empty">' +
+            '<span class="brk-exec-sec-title"><span class="brk-sec-dot brk-sec-dot--open"></span>首次开仓回写</span>' +
+            '<span class="brk-exec-empty-txt">暂无待确认开仓票</span>' +
+          "</div>"
+        : '<div class="brk-exec-sec">' +
+            '<div class="brk-exec-sec-head">' +
+              '<span class="brk-exec-sec-title"><span class="brk-sec-dot brk-sec-dot--open"></span><strong>首次开仓回写</strong></span>' +
+              '<span class="brk-exec-cnt">' + (openPend > 0 ? ('待办 <strong>' + openPend + "</strong> / " + openList.length) : ('✓ ' + openList.length + " 已处理")) + "</span>" +
+            "</div>" +
+            '<table class="brk-table brk-table--fixed" data-role="open-buy-table">' +
+              "<colgroup>" +
+                '<col style="width:236px;">' +
+                "<col>" +
+                '<col style="width:96px;">' +
+                '<col style="width:154px;">' +
+                '<col style="width:184px;">' +
+              "</colgroup>" +
+              "<thead><tr>" +
+                "<th>标的</th>" +
+                "<th>开仓口径</th>" +
+                '<th class="brk-num">股数</th>' +
+                '<th class="brk-num">成交价</th>' +
+                '<th class="brk-num">操作</th>' +
+              "</tr></thead>" +
+              "<tbody>" + openRowsHtml + "</tbody>" +
+            "</table>" +
+          "</div>";
+
+      return (
+        '<div class="brk-open-shell">' +
+          '<div class="brk-sig-strip brk-hold-subbar">' +
+            '<div class="brk-exec-bar-summary">' +
+              "<span>在途 <strong>" + d.holdings.length + " 只 · ¥" + fmtMoney(d.totalMv) + "</strong></span>" +
+              '<span class="brk-sep"></span>' +
+              '<span>已锁实盈 <strong class="brk-gold">+¥' + fmtMoney(d.totalLockedProfitYuan) + " (+" + d.totalLockedProfitR.toFixed(2) + "R)</strong></span>" +
+            "</div>" +
+            '<div class="brk-exec-bar-summary">' +
+              "<span>条件单 <strong>" + stopOrderPend + "</strong></span>" +
+              '<span class="brk-sep"></span>' +
+              "<span>加仓 <strong>" + addPend + "</strong></span>" +
+              (trimPend > 0 ? ('<span class="brk-sep"></span><span>减仓 <strong>' + trimPend + "</strong></span>") : "") +
+              '<span class="brk-sep"></span>' +
+              "<span>首开 <strong>" + openPend + "</strong></span>" +
+              '<button type="button" class="brk-strip-tool-btn" data-role="toggle-hold-todo" aria-pressed="' + holdTodoOnly + '">仅看待办</button>' +
+            "</div>" +
+          "</div>" +
+          '<div class="brk-exec-scroll" data-role="brk-hold-board">' +
+            holdTableSecHtml +
+            openSecHtml +
+          "</div>" +
+          renderHoldingChartModal(d) +
+        "</div>"
+      );
+    }
+
+    function bindChartHover(sig, isModal, winCount, svgWidth) {
       const svg = container.querySelector(isModal ? '[data-role="brk-modal-svg"]' : '[data-role="brk-chart-svg"]');
       const xh = container.querySelector(isModal ? '[data-role="modal-xhair-v"]' : '[data-role="xhair-v"]');
       const hud = container.querySelector(isModal ? '[data-role="modal-hud"]' : '[data-role="chart-hud"]');
       if (!svg || !sig || !sig.bars || !sig.bars.length) return;
-      const offset = Math.max(0, sig.bars.length - barWindow);
+      const useWin = Number(winCount) || barWindow;
+      const offset = Math.max(0, sig.bars.length - useWin);
       const bars = sig.bars.slice(offset);
       const padL = 12;
       const padR = 58;
-      const W = isModal ? 1040 : 860;
+      const W = Number(svgWidth) || (isModal ? 1040 : 860);
       const plotW = W - padL - padR;
 
       svg.addEventListener("mousemove", (e) => {
@@ -754,10 +1266,17 @@
           xh.style.display = "";
         }
         if (hud && b) {
+          const isHoldingObj = sig.entryBarIdx !== undefined;
+          const shVal = isHoldingObj && sig.sharesSeries ? sig.sharesSeries[offset + idx] : null;
+          const acVal = isHoldingObj && sig.avgCostSeries ? sig.avgCostSeries[offset + idx] : null;
           hud.textContent =
             b.date + "  开 " + b.o.toFixed(2) + "  高 " + b.h.toFixed(2) + "  低 " + b.l.toFixed(2) + "  收 " + b.c.toFixed(2) +
-            (b.ma20 !== null && b.ma20 !== undefined ? ("  MA20 " + b.ma20.toFixed(2)) : "") +
-            (sig.sub === "relay" && b.ma60 !== null && b.ma60 !== undefined ? ("  MA60 " + b.ma60.toFixed(2)) : "");
+            (isHoldingObj
+              ? ((acVal ? ("  成本 " + acVal.toFixed(2)) : "") +
+                 (b.trail !== null && b.trail !== undefined ? ("  止损 " + b.trail.toFixed(2)) : "") +
+                 (shVal ? ("  持仓 " + shVal.toLocaleString("zh-CN") + "股") : ""))
+              : ((b.ma20 !== null && b.ma20 !== undefined ? ("  MA20 " + b.ma20.toFixed(2)) : "") +
+                 (sig.sub === "relay" && b.ma60 !== null && b.ma60 !== undefined ? ("  MA60 " + b.ma60.toFixed(2)) : "")));
         }
       });
       svg.addEventListener("mouseleave", () => {
@@ -791,8 +1310,8 @@
           ? '<span class="brk-tab-badge brk-tab-badge--ok">已采 ' + d.adoptedCount + "</span>"
           : '<span class="brk-tab-badge brk-tab-badge--muted">静默</span>';
 
-      const holdBadge = d.pendingTicketsCount > 0
-        ? '<span class="brk-tab-badge brk-tab-badge--alert">待办 ' + d.pendingTicketsCount + "</span>"
+      const holdBadge = d.pendingActionsCount > 0
+        ? '<span class="brk-tab-badge brk-tab-badge--alert">待办 ' + d.pendingActionsCount + "</span>"
         : '<span class="brk-tab-badge brk-tab-badge--muted">' + d.holdings.length + " 只</span>";
 
       const firePillsHtml = d.subStrategies
@@ -832,6 +1351,9 @@
           headCashActHtml = '<button type="button" class="brk-btn-ghost brk-btn-xs" data-role="reset-scale-btn" title="已等比缩配并同步持仓票，点击恢复原始 A/B/C 评级">还原原 R</button>';
         }
       }
+
+      const prevHoldScroll = container.querySelector(".brk-exec-scroll");
+      const prevHoldScrollTop = prevHoldScroll ? prevHoldScroll.scrollTop : 0;
 
       container.innerHTML =
         '<div class="brk-wrap" data-stale="' + (isStale ? "true" : "false") + '">' +
@@ -881,6 +1403,11 @@
           '<div class="brk-body">' + bodyHtml + "</div>" +
         "</div>";
 
+      const nextHoldScroll = container.querySelector(".brk-exec-scroll");
+      if (nextHoldScroll && prevHoldScrollTop > 0) {
+        nextHoldScroll.scrollTop = prevHoldScrollTop;
+      }
+
       /* 绑定顶栏与返航事件 */
       const backBtn = container.querySelector('[data-role="back-btn"]');
       if (backBtn) backBtn.addEventListener("click", () => { if (opts.onBack) opts.onBack(); });
@@ -893,11 +1420,18 @@
         });
       });
 
+      function notifyMutate(msg, action) {
+        if (opts.onMutate) {
+          opts.onMutate(msg, { action: action || "mutate", data: store.compute() });
+        }
+      }
+
       container.querySelectorAll("[data-macro-stage]").forEach((b) => {
         b.addEventListener("click", () => {
           store.setMacroStage(b.getAttribute("data-macro-stage"));
           chartModalOpen = false;
           inlineErr = "";
+          notifyMutate("已切换沪深 300 模拟阶段。", "macro-stage");
           render();
         });
       });
@@ -1087,7 +1621,7 @@
               return;
             }
             inlineErr = "";
-            if (opts.onMutate) opts.onMutate("策略 B 已采纳「" + sig.name + "」（1R ¥" + sig.riskYuan + "），已自动生成开仓票送入持仓管理。");
+            notifyMutate("策略 B 已采纳「" + sig.name + "」（1R ¥" + sig.riskYuan + "），已自动生成开仓票送入持仓管理。", "adopt");
             render();
           });
         }
@@ -1097,7 +1631,7 @@
           skipBtn.addEventListener("click", () => {
             store.skipSignal(sig.code);
             inlineErr = "";
-            if (opts.onMutate) opts.onMutate("策略 B 已放弃「" + sig.name + "」，后台继续滚动机械影子单供评估对照。");
+            notifyMutate("策略 B 已放弃「" + sig.name + "」，后台继续滚动机械影子单供评估对照。", "skip");
             render();
           });
         }
@@ -1112,13 +1646,66 @@
               return;
             }
             inlineErr = "";
+            notifyMutate("已撤销「" + sig.name + "」开仓拍板。", "undo-sig");
             render();
           });
         }
       }
 
-      /* 绑定 Tab 2：持仓管理与执行票回填 */
+      /* 绑定 Tab 2：持仓管理（按股票单主屏 + 持仓复盘大浮窗） */
       if (activeTab === "holdings" && !isEmpty) {
+        const todoBtn = container.querySelector('[data-role="toggle-hold-todo"]');
+        if (todoBtn) {
+          todoBtn.addEventListener("click", () => {
+            holdTodoOnly = !holdTodoOnly;
+            render();
+          });
+        }
+
+        container.querySelectorAll("[data-open-hold-modal]").forEach((b) => {
+          b.addEventListener("click", () => {
+            holdModalId = b.getAttribute("data-open-hold-modal");
+            trimErr = "";
+            render();
+          });
+        });
+
+        container.querySelectorAll('[data-role="close-hold-modal"]').forEach((b) => {
+          b.addEventListener("click", () => {
+            holdModalId = null;
+            trimErr = "";
+            render();
+          });
+        });
+
+        const holdMaskEl = container.querySelector('[data-role="brk-hold-modal"]');
+        if (holdMaskEl) {
+          holdMaskEl.addEventListener("click", (ev) => {
+            if (ev.target === holdMaskEl) {
+              holdModalId = null;
+              trimErr = "";
+              render();
+            }
+          });
+        }
+
+        /* 改条件单止损价核对与撤销 */
+        container.querySelectorAll("[data-stop-confirm]").forEach((b) => {
+          b.addEventListener("click", () => {
+            store.confirmStopOrderUpdate(b.getAttribute("data-stop-confirm"));
+            notifyMutate("已核对并更新券商条件单止损价。", "stop-confirm");
+            render();
+          });
+        });
+        container.querySelectorAll("[data-stop-undo]").forEach((b) => {
+          b.addEventListener("click", () => {
+            store.undoStopOrderUpdate(b.getAttribute("data-stop-undo"));
+            notifyMutate("已撤销条件单改价核对。", "stop-undo");
+            render();
+          });
+        });
+
+        /* 平仓 / 加仓 / 减仓 / 首开 回写与撤销 */
         container.querySelectorAll("[data-tk-exec]").forEach((b) => {
           b.addEventListener("click", () => {
             const id = b.getAttribute("data-tk-exec");
@@ -1134,7 +1721,7 @@
               return;
             }
             delete ticketErrMap[id];
-            if (opts.onMutate) opts.onMutate("策略 B 执行票 " + id + " 已确认成交并更新在途持仓。");
+            notifyMutate("策略 B 执行票 " + id + " 已确认成交并更新在途持仓。", "tk-exec");
             render();
           });
         });
@@ -1144,6 +1731,7 @@
             const id = b.getAttribute("data-tk-skip");
             store.skipTicket(id);
             delete ticketErrMap[id];
+            notifyMutate("策略 B 执行票 " + id + " 已标记跳过/作废。", "tk-skip");
             render();
           });
         });
@@ -1153,14 +1741,81 @@
             const id = b.getAttribute("data-tk-undo");
             store.undoTicket(id);
             delete ticketErrMap[id];
+            notifyMutate("已撤销策略 B 执行票 " + id + "。", "tk-undo");
             render();
           });
         });
+
+        container.querySelectorAll("[data-cancel-trim]").forEach((b) => {
+          b.addEventListener("click", () => {
+            store.cancelManualTrim(b.getAttribute("data-cancel-trim"));
+            notifyMutate("已撤销主观提前减仓计划。", "cancel-trim");
+            render();
+          });
+        });
+
+        /* 持仓复盘大浮窗内交互：缩放、滚轮、OHLC 悬停、发起主屏减仓计划 */
+        if (holdModalId) {
+          const list = d.boardHoldings || d.holdings || [];
+          const h = list.find((x) => x.id === holdModalId) || list[0];
+          if (h) {
+            const latestAbn = h.abnormalCandles && h.abnormalCandles.length ? h.abnormalCandles[h.abnormalCandles.length - 1] : null;
+            bindChartHover(h, true, holdBarWindow, 760);
+
+            container.querySelectorAll("[data-hold-zoom]").forEach((b) => {
+              b.addEventListener("click", () => {
+                holdBarWindow = Number(b.getAttribute("data-hold-zoom")) || 60;
+                render();
+              });
+            });
+            const modalBodyEl = container.querySelector('[data-role="brk-modal-body"]');
+            if (modalBodyEl) {
+              modalBodyEl.addEventListener("wheel", (ev) => {
+                ev.preventDefault();
+                const step = ev.deltaY < 0 ? -15 : 15;
+                const next = Math.max(30, Math.min(250, holdBarWindow + step));
+                if (next !== holdBarWindow) { holdBarWindow = next; render(); }
+              }, { passive: false });
+              modalBodyEl.addEventListener("dblclick", () => {
+                if (holdBarWindow !== 60) { holdBarWindow = 60; render(); }
+              });
+            }
+            container.querySelectorAll("[data-trim-ratio]").forEach((b) => {
+              b.addEventListener("click", () => {
+                trimRatio = Number(b.getAttribute("data-trim-ratio")) || 0.5;
+                trimErr = "";
+                render();
+              });
+            });
+            const planTrimBtn = container.querySelector('[data-role="plan-trim-btn"]');
+            if (planTrimBtn) {
+              planTrimBtn.addEventListener("click", () => {
+                const autoReason = latestAbn ? latestAbn.kind : "manual_lock";
+                const res = store.planManualTrim(h.id, { ratio: trimRatio, reasonTag: autoReason });
+                if (!res.ok) {
+                  trimErr = res.reason || "发起计划失败";
+                  render();
+                  return;
+                }
+                trimErr = "";
+                notifyMutate("已将「" + h.name + "」提前减仓计划送入主屏待办，成交后在主屏填实际卖出价回写。", "plan-trim");
+                render();
+              });
+            }
+          }
+        }
       }
     }
 
     const onKeyDown = (ev) => {
       if (ev.key === "Escape") {
+        if (holdModalId) {
+          ev.stopPropagation();
+          holdModalId = null;
+          trimErr = "";
+          render();
+          return;
+        }
         if (chartModalOpen) {
           ev.stopPropagation();
           chartModalOpen = false;

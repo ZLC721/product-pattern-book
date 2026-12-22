@@ -216,14 +216,14 @@ async function main() {
     await cdp.evalJs(`document.querySelector('button[data-shell="live"]').click();`);
     await sleep(150);
 
-    await step("初始工作台待办条数与侧边栏角标一致（策略 A+C 共 5 === 5）", async () => {
+    await step("初始工作台待办条数与侧边栏角标一致（策略 A+B+C 共 8 === 8）", async () => {
       const res = await cdp.evalJs(`
         const pill = document.querySelector('#wb-node-trigger [data-role="count-pill"]').textContent.trim();
         const badge = document.querySelector('[data-nav-key="workbench"] .sn-badge').textContent.trim();
         return { pill, badge };
       `);
-      assert.equal(res.pill, "待处理 5 条");
-      assert.equal(res.badge, "5");
+      assert.equal(res.pill, "待处理 8 条");
+      assert.equal(res.badge, "8");
     });
 
     await step("工作台弹窗（勋章荣誉墙 / 未来计划）居中于工作台画布而非整页视口", async () => {
@@ -313,7 +313,7 @@ async function main() {
       await sleep(120);
     });
 
-    await step("一键日终更新 → 推进至 12-02 + 注入除息待办（6 === 6）+ 2026-10-家电反弹仍锁定 + 联动策略 C", async () => {
+    await step("一键日终更新 → 推进至 12-02 + 注入除息待办（9 === 9）+ 2026-10-家电反弹仍锁定 + 联动策略 C", async () => {
       await cdp.evalJs(`document.querySelector('[data-role="open-sync"]').click();`);
       await sleep(80);
       await cdp.evalJs(`document.getElementById('sync-run-btn').click();`);
@@ -338,12 +338,12 @@ async function main() {
           focusCur: document.querySelector('#wb-node-trigger [data-role="cur"]').textContent.trim()
         };
       `);
-      assert.equal(wb.pill, "待处理 6 条");
-      assert.equal(wb.badge, "6");
+      assert.equal(wb.pill, "待处理 9 条");
+      assert.equal(wb.badge, "9");
       assert.match(wb.focusCur, /1\.396.*已反弹/);
     });
 
-    await step("工作台跳月度决策保留反弹挂起止损态 → 确认清仓 → 角标 6→5 & 持仓移除", async () => {
+    await step("工作台跳月度决策保留反弹挂起止损态 → 确认清仓 → 角标 9→8 & 持仓移除", async () => {
       await cdp.evalJs(`document.querySelector('#wb-node-trigger [data-role="btn-primary"]').click();`);
       await sleep(150);
       const stopStrip = await cdp.evalJs(`
@@ -360,7 +360,7 @@ async function main() {
       await cdp.evalJs(`document.querySelector('#dc-slot-stop [data-confirm-lot="2026-10-家电"]').click();`);
       await sleep(120);
       const badgeAfterSell = await cdp.evalJs(`return document.querySelector('[data-nav-key="workbench"] .sn-badge').textContent.trim();`);
-      assert.equal(badgeAfterSell, "5");
+      assert.equal(badgeAfterSell, "8");
 
       // 核对当前持仓已移除 2026-10-家电
       await cdp.evalJs(`document.querySelector('[data-nav-key="holdings"]').click();`);

@@ -535,16 +535,67 @@ test("breakoutEngine: 策略 B v1.0 宏观门控、统一×1.02限价、评级�
   assert.equal(brk.compute().holdings.length, holdBefore);
   assert.equal(brk.undoSignalDecision("603101.SH").ok, true);
 
-  // 验证止损平仓票与四闸释放加仓票可逆闭环
-  const stopExec = brk.executeTicket("TK-101", { fillPrice: 16.18 });
+  // 验证止损平仓票与四闸释放加仓票可逆闭环（使用真实脱敏持仓数据 + 实盈 ≤ 浮盈不变量 + 分批拆解守恒）
+  const snapInit = brk.compute();
+  const hStopInit = snapInit.holdings.find((h) => h.id === "B-603205");
+  const hAddInit = snapInit.holdings.find((h) => h.id === "B-300811");
+  const hAbnInit = snapInit.holdings.find((h) => h.id === "B-601822");
+  assert.equal(hStopInit.bars.length, 250, "真实在途持仓应包含完整 250 根真实 K 线与移动止损曲线");
+  assert.equal(hAbnInit.avgCostSeries.length, 250, "持仓应生成逐日动态滚动成本序列供图内实盈带绘制");
+  assert.equal(hAbnInit.sharesSeries.length, 250, "持仓应生成逐日持仓股数阶梯序列供副图仓位曲线绘制");
+  for (const h of snapInit.holdings) {
+    assert.ok(h.lockedProfitYuan <= h.pnlAmt + 0.01, `${h.name} 已锁实盈不得高于当前浮盈`);
+  }
+  assert.equal(hStopInit.stopTriggered, true, "电力电子 E 收盘跌破条件单 16.48 应标为 stopTriggered");
+  assert.equal(hStopInit.freeRiskYuan, 0, "已触发止损平仓标的不得再释放加仓风险额度");
+  assert.equal(snapInit.tickets.find((t) => t.id === "TK-101").refPrice, hStopInit.curStop, "止损平仓默认卖出价应对齐条件单触发价");
+  assert.ok(Math.abs((hAddInit.lotLockedGrossYuan - hAddInit.occupiedRiskYuan) - hAddInit.lockedProfitYuan) <= 15, "自动化装备 F 底仓锁盈 − 加仓在险应等于净保底实盈");
+  assert.ok(snapInit.totalLockedProfitYuan > 0, "组合应汇总各在途持仓已锁定的正实盈总额");
+  assert.ok(s0.pendingStopExitCount === 1 && s0.pendingHoldOpsCount === 3, "初始工作台待办计数器应对齐 1 笔止损平仓 + 3 项持仓待办");
+  assert.ok(snapInit.pendingStopExitCount === 1 && snapInit.pendingHoldOpsCount === 4, "采纳 1 只开仓票后持仓待办应同步增至 4 项");
+  assert.ok(hAddInit.lockedProfitYuan > 0 && hAddInit.freeRiskYuan > 0, "自动化装备 F 应锁定实盈并释放加仓风险额度");
+  assert.ok(hAbnInit.addPoints.length >= 1, "海洋工程 G 应包含真实实盈加仓点位");
+
+  const stopExec = brk.executeTicket("TK-101", { fillPrice: hStopInit.curPrice });
   assert.equal(stopExec.ok, true);
   assert.ok(!stopExec.data.holdings.some((h) => h.id === "B-603205"));
+  assert.ok(stopExec.data.boardHoldings.some((h) => h.id === "B-603205" && h.shares === 0), "当日清仓标的应留在 boardHoldings 原位支持撤销");
   assert.equal(brk.undoTicket("TK-101").ok, true);
-  assert.ok(brk.compute().holdings.some((h) => h.id === "B-603205" && h.shares === 1800));
+  assert.ok(brk.compute().holdings.some((h) => h.id === "B-603205" && h.shares === hStopInit.shares));
 
-  const addExec = brk.executeTicket("TK-102", { fillPrice: 25.40, shares: 800 });
+  const addExec = brk.executeTicket("TK-102", { fillPrice: hAddInit.curPrice, shares: 400 });
   assert.equal(addExec.ok, true);
-  assert.equal(addExec.data.holdings.find((h) => h.id === "B-300811").shares, 1800);
+  assert.equal(addExec.data.holdings.find((h) => h.id === "B-300811").shares, hAddInit.shares + 400);
   assert.equal(brk.undoTicket("TK-102").ok, true);
-  assert.equal(brk.compute().holdings.find((h) => h.id === "B-300811").shares, 1000);
+  assert.equal(brk.compute().holdings.find((h) => h.id === "B-300811").shares, hAddInit.shares);
+
+  // 验证改条件单核对/撤销 + 真实异常 K 线雷达 + 持仓四闸体检 + 两步式主观提前减仓（浮窗建计划 -> 主屏填实价回写 -> 撤销/撤计划）
+  const hSnap = brk.compute();
+  assert.equal(hSnap.pendingStopUpdatesCount, 2, "自动化装备 F 与海洋工程 G 均有条件单止损价抬升待核对");
+  assert.equal(hSnap.holdings.find((h) => h.id === "B-300811").fourGates.allPass, true, "自动化装备 F 应四闸全过");
+  assert.ok(hSnap.holdings.find((h) => h.id === "B-601822").abnormalCandles.some((a) => a.kind === "long_upper_shadow"), "海洋工程 G 应检出真实放量长上影");
+  assert.ok(hSnap.holdings.find((h) => h.id === "B-603205").abnormalCandles.some((a) => a.kind === "heavy_drop"), "电力电子 E 应检出真实放量巨阴");
+
+  assert.equal(brk.confirmStopOrderUpdate("B-300811").data.pendingStopUpdatesCount, 1);
+  assert.equal(brk.undoStopOrderUpdate("B-300811").data.pendingStopUpdatesCount, 2);
+
+  const cashBeforeTrim = brk.compute().cashPool;
+  const planRes = brk.planManualTrim("B-601822", { ratio: 0.5, reasonTag: "long_upper_shadow" });
+  assert.equal(planRes.ok, true);
+  const expectedSellSh = Math.floor((hAbnInit.shares * 0.5) / 100) * 100;
+  const plannedTk = planRes.data.tickets.find((t) => t.id === planRes.ticketId);
+  assert.equal(plannedTk.kind, "manual_trim");
+  assert.equal(plannedTk.shares, expectedSellSh);
+  assert.equal(plannedTk.inShadowLedger, true, "主观提前减仓计划必须标记记入影子对照");
+  assert.ok(planRes.data.boardHoldings.find((h) => h.id === "B-601822").pendingManualTrim);
+
+  const execTrim = brk.executeTicket(planRes.ticketId, { fillPrice: hAbnInit.curPrice, shares: expectedSellSh });
+  assert.equal(execTrim.ok, true);
+  assert.equal(execTrim.data.holdings.find((h) => h.id === "B-601822").shares, hAbnInit.shares - expectedSellSh);
+  assert.ok(execTrim.data.cashPool > cashBeforeTrim);
+  assert.equal(brk.undoTicket(planRes.ticketId).ok, true);
+  assert.equal(brk.compute().holdings.find((h) => h.id === "B-601822").shares, hAbnInit.shares);
+  assert.equal(brk.compute().cashPool, cashBeforeTrim);
+  assert.equal(brk.cancelManualTrim(planRes.ticketId).ok, true);
+  assert.ok(!brk.compute().tickets.some((t) => t.id === planRes.ticketId));
 });

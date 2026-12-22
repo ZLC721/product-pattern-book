@@ -166,6 +166,61 @@ async function main() {
     await cdp.evalJs(`document.querySelector('button[data-shell="live"]').click();`);
     await sleep(120);
 
+    await step("工作台策略 B 待办直达持仓管理 → 确认平仓核销角标(8→7) → ← 返回工作台 → 撤销还原(7→8)", async () => {
+      await cdp.evalJs(`document.querySelector('#wb-node-trigger [data-role="open-allq"]').click();`);
+      await sleep(80);
+      const wb0 = await cdp.evalJs(`
+        const badge = document.querySelector('[data-nav-key="workbench"] .sn-badge')?.textContent.trim();
+        const modal = document.querySelector('#app-main-host .tt-modal-backdrop:not([hidden])');
+        const hasBrkStop = Boolean(modal && modal.querySelector('button[data-pick-id="trig-brk-stop"]'));
+        const hasBrkHold = Boolean(modal && modal.querySelector('button[data-pick-id="trig-brk-hold"]'));
+        const hasBrkOpen = Boolean(modal && modal.querySelector('button[data-pick-id="trig-brk-open"]'));
+        if (hasBrkStop) modal.querySelector('button[data-pick-id="trig-brk-stop"]').click();
+        return { badge, hasBrkStop, hasBrkHold, hasBrkOpen };
+      `);
+      assert.equal(wb0.badge, "8");
+      assert.equal(wb0.hasBrkStop && wb0.hasBrkHold && wb0.hasBrkOpen, true, "工作台全部队列应挂接策略 B 的平仓、持仓维护与开仓审图 3 条待办");
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#wb-node-trigger [data-role="btn-primary"]').click();`);
+      await sleep(120);
+
+      const jumped = await cdp.evalJs(`
+        return {
+          visible: !document.getElementById('page-brk-desk').hidden,
+          holdTabSelected: document.querySelector('#brk-slot-desk [data-brk-tab="holdings"]')?.getAttribute('aria-selected'),
+          hasBackBar: Boolean(document.querySelector('#brk-slot-desk [data-role="back-btn"]')),
+          stopRowTxt: document.querySelector('#brk-slot-desk [data-hold-card="B-603205"]')?.textContent || ''
+        };
+      `);
+      assert.equal(jumped.visible, true);
+      assert.equal(jumped.holdTabSelected, "true");
+      assert.equal(jumped.hasBackBar, true, "从工作台跳策略 B 必须展示共享返航上下文条");
+      assert.match(jumped.stopRowTxt, /已触止损/, "已跌破条件单的电力电子 E 应标为已触止损而非高于浮盈的实盈数");
+
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-exec="TK-101"]').click();`);
+      await sleep(80);
+      const badge7 = await cdp.evalJs(`return document.querySelector('[data-nav-key="workbench"] .sn-badge')?.textContent.trim();`);
+      assert.equal(badge7, "7", "确认电力电子 E 平仓后工作台角标应实时核销 8 → 7");
+
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-role="back-btn"]').click();`);
+      await sleep(100);
+      const backWb = await cdp.evalJs(`return { wbVisible: !document.getElementById('page-workbench').hidden, pill: document.querySelector('#wb-node-trigger [data-role="count-pill"]')?.textContent.trim() };`);
+      assert.equal(backWb.wbVisible, true);
+      assert.equal(backWb.pill, "待处理 7 条");
+
+      // 返回策略 B 撤销平仓恢复 8 条初始态，继续下方回归
+      await cdp.evalJs(`document.querySelector('[data-nav-key="brk-desk"]').click();`);
+      await sleep(90);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-brk-tab="holdings"]').click();`);
+      await sleep(70);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-undo="TK-101"]').click();`);
+      await sleep(70);
+      const badge8 = await cdp.evalJs(`return document.querySelector('[data-nav-key="workbench"] .sn-badge')?.textContent.trim();`);
+      assert.equal(badge8, "8", "撤销平仓后工作台角标应实时还原 7 → 8");
+      await cdp.evalJs(`document.querySelector('[data-nav-key="workbench"]').click();`);
+      await sleep(80);
+    });
+
     await step("侧边栏直达「策略 B · 趋势突破」（无多余下拉、628px 定高、三子策略宏观门控）", async () => {
       const hasDropdown = await cdp.evalJs(`return Boolean(document.querySelector('[data-toggle-group="breakout"]'));`);
       assert.equal(hasDropdown, false, "单入口策略 B 不应存在多余折叠下拉菜单");
@@ -355,55 +410,151 @@ async function main() {
       await sleep(60);
     });
 
-    await step("切至「持仓管理」验证开仓/加仓/止损平仓回填与撤销，双表列宽 0px 漂移", async () => {
+    await step("切至「持仓管理」验证单表头父子行同轴对齐、60根暖金实盈带大浮窗与两步式提前减仓闭环，0px 列漂移", async () => {
       await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-brk-tab="holdings"]').click();`);
       await sleep(100);
       const before = await cdp.evalJs(`
         const host = document.getElementById('brk-slot-desk');
+        const holdThs = Array.from(host.querySelectorAll('[data-role="brk-hold-table"] thead th')).map(el => Math.round(el.getBoundingClientRect().left));
+        const openThs = Array.from(host.querySelectorAll('[data-role="open-buy-table"] thead th')).map(el => Math.round(el.getBoundingClientRect().left));
         return {
-          tkThLefts: Array.from(host.querySelectorAll('[data-role="tickets-table"] thead th')).map(el => Math.round(el.getBoundingClientRect().left)),
-          hdThLefts: Array.from(host.querySelectorAll('[data-role="holdings-table"] thead th')).map(el => Math.round(el.getBoundingClientRect().left)),
+          hasSubTabs: Boolean(host.querySelector('[data-hold-view]')),
+          cardCount: host.querySelectorAll('[data-hold-card]').length,
+          holdLefts: holdThs,
+          openBuyLefts: openThs,
+          stopUpdCount: host.querySelectorAll('[data-stop-upd-row]').length,
           tkCount: host.querySelectorAll('[data-tk-row]').length,
-          hdCount: host.querySelectorAll('[data-hold-id]').length
+          pageH: Math.round(document.getElementById('page-brk-desk').getBoundingClientRect().height)
         };
       `);
-      assert.equal(before.tkCount, 4, "原有 2 笔机械执行票 + 新采纳 2 笔待开仓票 = 4 笔");
-      assert.equal(before.hdCount, 3);
+      assert.equal(before.hasSubTabs, false, "持仓管理应已合并为按股归集单屏，不再有二级页签");
+      assert.equal(before.cardCount, 3, "默认应展示 3 只在途持仓父行");
+      assert.equal(before.stopUpdCount, 2, "自动化装备 F 与海洋工程 G 下应有 2 条条件单改价子行");
+      assert.equal(before.tkCount, 4, "原有 2 笔止损/加仓票 + 新采纳 2 笔开仓票 = 4 笔");
+      assert.ok(Math.abs(before.holdLefts[4] - before.openBuyLefts[2]) <= 1, "上下两表股数列应同轴对齐");
+      assert.ok(Math.abs(before.holdLefts[5] - before.openBuyLefts[3]) <= 1, "上下两表价格列应同轴对齐");
+      assert.ok(Math.abs(before.holdLefts[6] - before.openBuyLefts[4]) <= 1, "上下两表操作列应同轴对齐");
+      assert.ok(before.pageH <= 630, `持仓管理页面高度超限: ${before.pageH}px`);
 
-      // 确认止损平仓 TK-101 + 确认新采纳开仓票 → 检查在途持仓变化与列宽 0px 漂移
+      // 1) 在自动化装备 F 下核对改条件单并撤销，验证 0px 列宽漂移
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-stop-confirm="B-300811"]').click();`);
+      await sleep(60);
+      const stopUpdAfter = await cdp.evalJs(`
+        const host = document.getElementById('brk-slot-desk');
+        return {
+          lefts: Array.from(host.querySelectorAll('[data-role="brk-hold-table"] thead th')).map(el => Math.round(el.getBoundingClientRect().left)),
+          hasUndo: Boolean(host.querySelector('[data-stop-undo="B-300811"]'))
+        };
+      `);
+      assert.equal(stopUpdAfter.hasUndo, true);
+      stopUpdAfter.lefts.forEach((x, i) => {
+        assert.ok(Math.abs(x - before.holdLefts[i]) <= 1, `持仓主表第 ${i + 1} 列发生位移`);
+      });
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-stop-undo="B-300811"]').click();`);
+      await sleep(50);
+
+      // 2) 确认止损平仓 TK-101（父行留在原位标今日已清仓支持撤销）+ 确认新采纳开仓票（精密传动 A 进入上方持仓列表）
       await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-exec="TK-101"]').click();`);
-      await sleep(80);
-      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-exec="TK-101"]')?.click();`);
+      await sleep(70);
+      const closedCardState = await cdp.evalJs(`
+        const row = document.querySelector('#brk-slot-desk [data-hold-card="B-603205"]');
+        return { exists: Boolean(row), txt: row ? row.textContent : '', hasUndo: Boolean(document.querySelector('#brk-slot-desk [data-tk-undo="TK-101"]')) };
+      `);
+      assert.equal(closedCardState.exists, true, "确认平仓后原持仓父行不应瞬间消失");
+      assert.match(closedCardState.txt, /今日已清仓/);
+      assert.equal(closedCardState.hasUndo, true);
+
       const openBtnId = await cdp.evalJs(`
         const row = Array.from(document.querySelectorAll('#brk-slot-desk [data-tk-row]')).find(tr => tr.textContent.includes('精密传动 A'));
         return row ? row.getAttribute('data-tk-row') : '';
       `);
       assert.ok(openBtnId);
       await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-exec="' + ${JSON.stringify(openBtnId)} + '"]').click();`);
-      await sleep(80);
+      await sleep(70);
 
-      const after = await cdp.evalJs(`
+      const afterOpen = await cdp.evalJs(`
         const host = document.getElementById('brk-slot-desk');
         return {
-          tkThLefts: Array.from(host.querySelectorAll('[data-role="tickets-table"] thead th')).map(el => Math.round(el.getBoundingClientRect().left)),
-          hdThLefts: Array.from(host.querySelectorAll('[data-role="holdings-table"] thead th')).map(el => Math.round(el.getBoundingClientRect().left)),
-          hdText: host.querySelector('[data-role="holdings-table"]').textContent
+          cardCount: host.querySelectorAll('[data-hold-card]').length,
+          boardTxt: host.querySelector('[data-role="brk-hold-board"]')?.textContent || '',
+          openBuyLefts: Array.from(host.querySelectorAll('[data-role="open-buy-table"] thead th')).map(el => Math.round(el.getBoundingClientRect().left))
         };
       `);
-      assert.match(after.hdText, /精密传动 A/, "确认开仓后应实时进入在途持仓表");
-      assert.equal(after.hdText.includes("电力电子 E"), false, "确认止损平仓后应从在途持仓移除");
-      after.tkThLefts.forEach((x, i) => {
-        assert.ok(Math.abs(x - before.tkThLefts[i]) <= 1, `票据表第 ${i + 1} 列发生位移: ${before.tkThLefts[i]} -> ${x}`);
-      });
-      after.hdThLefts.forEach((x, i) => {
-        assert.ok(Math.abs(x - before.hdThLefts[i]) <= 1, `持仓表第 ${i + 1} 列发生位移: ${before.hdThLefts[i]} -> ${x}`);
+      assert.equal(afterOpen.cardCount, 4, "确认开仓后精密传动 A 应立即出现在上方在途持仓列表中");
+      assert.match(afterOpen.boardTxt, /精密传动 A/);
+      afterOpen.openBuyLefts.forEach((x, i) => {
+        assert.ok(Math.abs(x - before.openBuyLefts[i]) <= 1, `首次开仓回写表第 ${i + 1} 列发生位移`);
       });
 
-      // 撤销平仓还原电力电子 E，并切回开仓审图验证「已开仓」实际成交价反向同步
+      // 3) 撤销平仓还原电力电子 E，点击海洋工程 G 展开「持仓复盘大浮窗」验证默认 60 根、暖金保底实盈带与仓位阶梯
       await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-undo="TK-101"]').click();`);
+      await sleep(70);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-open-hold-modal="B-601822"]').click();`);
       await sleep(80);
-      const restored = await cdp.evalJs(`return document.querySelector('#brk-slot-desk [data-role="holdings-table"]').textContent.includes('电力电子 E');`);
-      assert.equal(restored, true);
+      const modalCheck = await cdp.evalJs(`
+        const host = document.getElementById('brk-slot-desk');
+        const modal = host.querySelector('[data-role="brk-hold-modal"]');
+        const svg = modal ? modal.querySelector('[data-role="brk-modal-svg"]') : null;
+        return {
+          open: Boolean(modal),
+          zoom60Active: modal?.querySelector('[data-hold-zoom="60"]')?.getAttribute('aria-pressed'),
+          svgTxt: svg ? svg.textContent : '',
+          hasGoldRibbon: Boolean(svg && svg.querySelector('[data-role="locked-ribbon"]')),
+          abnTxt: modal?.querySelector('[data-role="abn-alert"]')?.textContent || '',
+          lockTxt: modal?.querySelector('[data-role="locked-profit-val"]')?.textContent || '',
+          hasTrimPriceInp: Boolean(modal?.querySelector('[data-role="trim-price"]')),
+          hasDupSelect: Boolean(modal?.querySelector('[data-role="trim-reason"]')),
+          pageH: Math.round(document.getElementById('page-brk-desk').getBoundingClientRect().height)
+        };
+      `);
+      assert.equal(modalCheck.open, true, "点击海洋工程 G 应直接在画布内弹出持仓复盘大浮窗");
+      assert.equal(modalCheck.zoom60Active, "true", "持仓复盘图默认应聚焦 60 根 K 线");
+      assert.equal(modalCheck.hasGoldRibbon, true, "持仓 K 线图内应绘制暖金色止损保底实盈带");
+      assert.match(modalCheck.svgTxt, /仓位阶梯：/, "副图应展示持仓股数阶梯变化曲线");
+      assert.match(modalCheck.svgTxt, /放量长上影/, "海洋工程 G 持仓图应标出 ⚡ 放量长上影");
+      assert.match(modalCheck.abnTxt, /放量长上影/);
+      assert.match(modalCheck.lockTxt, /\+¥/, "实盈锁利卡片应展示止损保底已锁定的真实盈利");
+      assert.equal(modalCheck.hasTrimPriceInp, false, "浮窗仅发起提前减仓计划，不应存在假的卖出价输入框");
+      assert.equal(modalCheck.hasDupSelect, false, "不应存在与异常 K 线重复的理由下拉框");
+      assert.ok(modalCheck.pageH <= 630, `展开持仓复盘大浮窗不应撑高外框: ${modalCheck.pageH}px`);
+
+      // 验证自动化装备 F 的单行实盈拆解（盈利批次 / 在险加仓）及电力电子 E 的已触止损态（不展示提前减仓按钮）
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-role="brk-hold-modal"] [data-open-hold-modal="B-300811"]').click();`);
+      await sleep(60);
+      const fBreakdown = await cdp.evalJs(`return document.querySelector('#brk-slot-desk [data-role="locked-breakdown"]')?.textContent || '';`);
+      assert.match(fBreakdown, /盈利批次.*在险加仓/, "自动化装备 F 浮窗应展示单行盈利批次 / 在险加仓拆解");
+
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-role="brk-hold-modal"] [data-open-hold-modal="B-603205"]').click();`);
+      await sleep(60);
+      const eStopState = await cdp.evalJs(`
+        const m = document.querySelector('#brk-slot-desk [data-role="brk-hold-modal"]');
+        return { hasStopNote: Boolean(m.querySelector('[data-role="stop-triggered-note"]')), hasPlanTrim: Boolean(m.querySelector('[data-role="plan-trim-btn"]')) };
+      `);
+      assert.equal(eStopState.hasStopNote, true, "已触止损的电力电子 E 浮窗应展示触发平仓提示");
+      assert.equal(eStopState.hasPlanTrim, false, "已触止损标的不应再展示提前减仓计划按钮");
+
+      // 切回海洋工程 G 继续测试两步式提前减仓闭环
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-role="brk-hold-modal"] [data-open-hold-modal="B-601822"]').click();`);
+      await sleep(60);
+
+      // 4) 浮窗点击「加入主屏提前减仓待办」-> 关闭浮窗 -> 主屏海洋工程 G 下填实价确认减仓 -> 撤销 -> 撤销计划
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-role="plan-trim-btn"]').click();`);
+      await sleep(60);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-role="close-hold-modal"]').click();`);
+      await sleep(60);
+      const trimRowId = await cdp.evalJs(`
+        const tr = document.querySelector('#brk-slot-desk [data-card-for="B-601822"][data-tk-kind="manual_trim"]');
+        return tr ? tr.getAttribute('data-tk-row') : '';
+      `);
+      assert.ok(trimRowId, "加入减仓待办后，主屏海洋工程 G 卡片下应立即出现主观提前减仓待办行");
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-exec="' + ${JSON.stringify(trimRowId)} + '"]').click();`);
+      await sleep(60);
+      const trimExecTxt = await cdp.evalJs(`return document.querySelector('#brk-slot-desk [data-tk-row="' + ${JSON.stringify(trimRowId)} + '"]')?.textContent || '';`);
+      assert.match(trimExecTxt, /已减仓/);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-undo="' + ${JSON.stringify(trimRowId)} + '"]').click();`);
+      await sleep(60);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-cancel-trim="' + ${JSON.stringify(trimRowId)} + '"]').click();`);
+      await sleep(60);
 
       await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-brk-tab="open"]').click();`);
       await sleep(60);
@@ -411,6 +562,59 @@ async function main() {
       await sleep(60);
       const syncedTxt = await cdp.evalJs(`return document.querySelector('#brk-slot-desk .brk-panel')?.textContent || '';`);
       assert.match(syncedTxt, /已入在途持仓/, "持仓管理确认开仓后，开仓审图应锁定撤销并提示已入在途持仓");
+    });
+
+    await step("顶栏「今日挂单」纯只读抄单一页纸聚合 A/B/C，支持本地防漏勾选与按策略筛选且不改账本", async () => {
+      const pre = await cdp.evalJs(`
+        return {
+          execBadge: Number(document.getElementById('header-exec-badge')?.textContent.trim()),
+          wbBadge: Number(document.querySelector('[data-nav-key="workbench"] .sn-badge')?.textContent.trim())
+        };
+      `);
+      assert.ok(pre.execBadge >= 7, `顶栏今日挂单角标应实时汇总三策略待挂单项: ${pre.execBadge}`);
+      await cdp.evalJs(`document.getElementById('header-exec-btn').click();`);
+      await sleep(90);
+
+      const sheetState = await cdp.evalJs(`
+        const m = document.querySelector('[data-role="exec-sheet-modal"]');
+        const txt = m ? m.textContent : '';
+        const body0 = m ? m.querySelector('.es-body') : null;
+        if (body0) body0.scrollTop = 140;
+        const beforeTop = body0 ? body0.scrollTop : 0;
+        const cbs = m ? Array.from(m.querySelectorAll('[data-es-placed]')) : [];
+        const lastCb = cbs.length ? cbs[cbs.length - 1] : null;
+        if (lastCb) lastCb.click();
+        const body1 = m ? m.querySelector('.es-body') : null;
+        const afterTop = body1 ? body1.scrollTop : 0;
+        return {
+          open: Boolean(m && !m.hidden),
+          hasA: txt.includes('策略 A'),
+          hasB: txt.includes('策略 B'),
+          hasC: txt.includes('策略 C'),
+          hasStops: Boolean(m && m.querySelector('[data-role="es-stop-table"]')),
+          hasSells: Boolean(m && m.querySelector('[data-role="es-sell-table"]')),
+          hasBuys: Boolean(m && m.querySelector('[data-role="es-buy-table"]')),
+          hasPriceInp: Boolean(m && m.querySelector('input[type="number"]')),
+          hasExecBtn: Boolean(m && m.querySelector('[data-es-exec]')),
+          beforeTop,
+          afterTop,
+          placedSummary: m ? m.querySelector('[data-role="es-summary"]')?.textContent.trim() : '',
+          wbBadgeAfterCheck: Number(document.querySelector('[data-nav-key="workbench"] .sn-badge')?.textContent.trim())
+        };
+      `);
+      assert.equal(sheetState.open, true);
+      assert.equal(sheetState.hasA && sheetState.hasB && sheetState.hasC, true, "今日挂单应同时汇总 A/B/C 三个策略");
+      assert.equal(sheetState.hasStops && sheetState.hasSells && sheetState.hasBuys, true, "今日挂单应按改条件单 / 卖出 / 买入三组归集");
+      assert.equal(sheetState.hasPriceInp, false, "今日挂单为纯只读抄单页，不应包含价格输入框");
+      assert.equal(sheetState.hasExecBtn, false, "今日挂单不应包含回写/入账按钮");
+      assert.ok(sheetState.beforeTop > 0 && Math.abs(sheetState.afterTop - sheetState.beforeTop) <= 1, `勾选下方挂单不应导致滚动条跳回顶部: ${sheetState.beforeTop} -> ${sheetState.afterTop}`);
+      assert.match(sheetState.placedSummary, /已勾选 1 笔/);
+      assert.equal(sheetState.wbBadgeAfterCheck, pre.wbBadge, "勾选本地已挂不应改动工作台待办角标");
+
+      await cdp.evalJs(`document.querySelector('[data-role="exec-sheet-modal"] [data-role="es-clear-placed"]').click();`);
+      await sleep(50);
+      await cdp.evalJs(`document.querySelector('[data-role="exec-sheet-modal"] [data-role="es-close-btn"]').click();`);
+      await sleep(60);
     });
 
     await step("全流程零运行时异常、零控制台报错", async () => {

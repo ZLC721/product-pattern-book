@@ -34,6 +34,7 @@
   <link rel="stylesheet" href="./patterns/dividend/01-funnel-view/module.css" />
   <link rel="stylesheet" href="./patterns/form/01-settings-hub/module.css" />
   <link rel="stylesheet" href="./patterns/workbench/06-ai-copilot/module.css" />
+  <link rel="stylesheet" href="./patterns/shared/execution-sheet.css" />
   <style>
     .page {
       max-width: 1480px;
@@ -1331,10 +1332,16 @@
                 <strong id="header-page-title">工作台</strong>
                 <span id="header-page-meta" style="color:var(--text-muted);">· 数据截止 2026-12-01 收盘</span>
               </div>
-              <button type="button" id="open-cmd-btn" class="app-search-btn" title="快捷键 Ctrl+K（Mac 为 ⌘K）打开全局搜索">
-                <span id="header-cmd-text">全局搜索标的 / 规则 / 页面…</span>
-                <span id="header-cmd-kbd" class="kbd">Ctrl K</span>
-              </button>
+              <div class="app-header__right">
+                <button type="button" id="header-exec-btn" class="app-exec-btn" data-role="open-exec-sheet" title="纯只读汇总 A/B/C 三策略待挂单清单（9:15 券商抄单一页纸）">
+                  <span>今日挂单</span>
+                  <span class="app-exec-badge" id="header-exec-badge" data-zero="false">0</span>
+                </button>
+                <button type="button" id="open-cmd-btn" class="app-search-btn" title="快捷键 Ctrl+K（Mac 为 ⌘K）打开全局搜索">
+                  <span id="header-cmd-text">全局搜索标的 / 规则 / 页面…</span>
+                  <span id="header-cmd-kbd" class="kbd">Ctrl K</span>
+                </button>
+              </div>
             </header>
 
             <div class="app-content">
@@ -1586,6 +1593,7 @@
 
   <!-- 单一事实源：加载全局共用原语 + 全部独立模块 + 趋势/决策演示数据存储 -->
   <script src="./patterns/shared/context-bar.js"></script>
+  <script src="./patterns/shared/execution-sheet.js"></script>
   <script src="./patterns/navigation/01-sidebar-nav/module.js"></script>
   <script src="./patterns/workbench/01-personal-status/module.js"></script>
   <script src="./patterns/workbench/02-core-overview/module.js"></script>
@@ -1687,6 +1695,7 @@
       let dvBackContext = null;
       let fmSettings = null;
       let fmBackContext = null;
+      let execSheet = null;
 
       /* ========== 顶层投资准则 ========== */
       const MOTTO_POOL = [
@@ -1879,8 +1888,15 @@
           : (stale ? "· 数据截至 2026-11-26（落后 3 交易日）" : ("· 数据截止 " + latestDataDate + " 收盘"));
       }
 
-      /* 左侧导航角标单一事实源：始终与工作台「触发待办」真实条数 + 月度决策锁定态保持 100% 一致 */
+      /* 左侧导航角标与顶栏「今日执行单」角标单一事实源：始终与工作台待办 + A/B/C 实时待执行数保持 100% 一致 */
       function syncNavBadges() {
+        const execBadge = document.getElementById("header-exec-badge");
+        if (execBadge && execSheet && execSheet.getPendingCount) {
+          const cnt = (currentScene === "calm" || currentScene === "empty") ? 0 : execSheet.getPendingCount();
+          execBadge.textContent = String(cnt);
+          execBadge.setAttribute("data-zero", cnt === 0 ? "true" : "false");
+        }
+        if (execSheet && execSheet.refresh) execSheet.refresh();
         if (!shellNav) return;
         if (currentScene === "calm" || currentScene === "empty") {
           shellNav.setBadges({});
@@ -2558,6 +2574,78 @@
           spokeActions: ["确认除名清仓并回流"]
         },
         {
+          id: "trig-brk-stop",
+          typeLabel: "防线守卫",
+          pillClass: "tt-pill--p0",
+          icon: "!",
+          title: "策略 B · 持仓「电力电子 E」盘中跌破条件单 ¥16.48 待确认平仓",
+          time: "12-01 盘中触发",
+          current: "¥16.20",
+          currentDanger: true,
+          rule: "/ 条件单 ¥16.48",
+          gap: "· 持 5,000 股 · 触价锁盈 +3.80R",
+          quoteTag: "条件单止损纪律",
+          quote: "在途持仓一旦跌破券商盘中移动止损条件单即刻离场，盘后核对实际成交价回写台账，不幻想反抽。",
+          sopSteps: "① 进策略 B 持仓管理 → ② 核对「电力电子 E」实际卖出价 → ③ 点「确认平仓」自动核销",
+          historyStat: "历史条件单移动止损 11 次 · 均按规兑现 · 保底胜率 64%",
+          historyRecords: [
+            { date: "2026-10-18", choice: "跌破移动止损线按条件单离场", outcome: "稳稳兑现 +2.4R 实盈，避开后续回撤 −11.6%。" }
+          ],
+          mode: "jump",
+          primaryAction: "去确认平仓 ↗",
+          targetPage: "策略 B · 持仓管理",
+          targetSub: "直达策略 B 持仓管理核对卖出价并确认平仓",
+          spokeActions: ["确认条件单平仓"]
+        },
+        {
+          id: "trig-brk-hold",
+          typeLabel: "持仓维护",
+          pillClass: "tt-pill--p1",
+          icon: "◆",
+          title: "策略 B · 「自动化装备 F / 海洋工程 G」2 只持仓待维护",
+          time: "12-01 盘后更新",
+          current: "2 只待维护",
+          currentDanger: false,
+          rule: "/ 均轨上移 · 实盈加仓",
+          gap: "· 持仓页按标的逐只处理",
+          quoteTag: "实盈滚仓与条件单纪律",
+          quote: "每日盘后按最新 20 日均轨上调券商盘中条件单价（只升不降），四闸全过释放实盈额度时按限价加仓，总风险恒 ≤ 1R。",
+          sopSteps: "① 进策略 B 持仓管理（或顶栏「今日执行单」）→ ② 逐只核对改价与加仓实价 → ③ 全部处理后自动核销",
+          historyStat: "近 3 个月条件单上调 19 次 · 零漏改单",
+          historyRecords: [
+            { date: "2026-11-24", choice: "上调海洋工程 G 条件单并加仓 500 股", outcome: "把保底实盈抬升至 +2.56R，总风险仍锁在 1R 以内。" }
+          ],
+          mode: "jump",
+          primaryAction: "去持仓管理 ↗",
+          targetPage: "策略 B · 持仓管理",
+          targetSub: "直达策略 B 持仓管理按标的逐只处理改价、加仓与开仓回写",
+          spokeActions: ["完成持仓改价与加仓"]
+        },
+        {
+          id: "trig-brk-open",
+          typeLabel: "窗口捕捉",
+          pillClass: "tt-pill--p1",
+          icon: "◆",
+          title: "策略 B · 今日 3 只突破信号待审图拍板（通道：平台 + 中继）",
+          time: "12-01 盘后扫描",
+          current: "待审 3 只",
+          currentDanger: false,
+          rule: "/ 通道期开火",
+          gap: "· 精密传动 A / 光学模组 B / 精密轴承 C",
+          quoteTag: "有规则的主观把关",
+          quote: "仅在沪深 300 对应阶段开火子策略；盘后逐只审图定 A/B/C 评级，采纳送持仓页挂限价单，放弃自动进影子对照。",
+          sopSteps: "① 进策略 B 开仓审图 → ② 逐只看图选评级采纳或放弃 → ③ 待审清零后自动核销本待办",
+          historyStat: "近 20 笔审图把关 · 采纳组合均盈高于全量影子基准 +0.18R",
+          historyRecords: [
+            { date: "2026-11-19", choice: "审图采纳 1 只平台突破，放弃 2 只高位滞涨", outcome: "采纳标的顺利走趋势，规避 2 笔假突破磨损。" }
+          ],
+          mode: "jump",
+          primaryAction: "去开仓审图 ↗",
+          targetPage: "策略 B · 开仓审图",
+          targetSub: "直达策略 B 开仓审图逐只看图拍板",
+          spokeActions: ["完成今日突破信号审图"]
+        },
+        {
           id: "trig-div-buy",
           typeLabel: "窗口捕捉",
           pillClass: "tt-pill--p1",
@@ -2731,6 +2819,51 @@
                 todoKind: "trigger",
                 todoId: "trig-corp-div",
                 guideText: "核对券商端「央企红利 561580」实际到账分红并录入，保存后自动核销本提醒",
+                done: false
+              }
+            });
+            return;
+          }
+          if (item.id === "trig-brk-stop") {
+            showBreakoutDesk({
+              tab: "holdings",
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "trigger",
+                todoId: "trig-brk-stop",
+                guideText: "在「持仓管理」核对「电力电子 E」实际卖出价并点击「确认平仓」，自动核销本待办",
+                done: false
+              }
+            });
+            return;
+          }
+          if (item.id === "trig-brk-hold") {
+            showBreakoutDesk({
+              tab: "holdings",
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "trigger",
+                todoId: "trig-brk-hold",
+                guideText: "在「持仓管理」逐项完成条件单改价、实盈加仓或开仓回写，全部处理后自动核销本待办",
+                done: false
+              }
+            });
+            return;
+          }
+          if (item.id === "trig-brk-open") {
+            showBreakoutDesk({
+              tab: "open",
+              backContext: {
+                labelExample: "← 返回工作台",
+                labelAbstract: "← 返回 01 工作台",
+                returnRoute: "workbench",
+                todoKind: "trigger",
+                todoId: "trig-brk-open",
+                guideText: "在「开仓审图」逐只完成采纳或放弃拍板，全部待审清零后自动核销本待办",
                 done: false
               }
             });
@@ -3977,6 +4110,70 @@
 
       /* ========== 挂载策略 B · 趋势突破（开仓审图 & 持仓管理） ========== */
       brkStore = window.PPBModules.breakoutEngine.createStore();
+      function syncBreakoutWorkbenchTodos(snap, msg) {
+        if (!tt || !snap) return;
+
+        function syncOne(todoId, isDone, doneLabel, doneNote, patch) {
+          const tpl = WB_STRATEGY_A_TRIGGERS.find((x) => x.id === todoId);
+          if (isDone) {
+            const remain = tt.completeFromSpoke(todoId, doneLabel, doneNote);
+            if (remain === 0) pendingCalmToastOnReturn = true;
+            if (brkBackContext && brkBackContext.todoId === todoId) {
+              brkBackContext.done = true;
+              brkBackContext.doneText = doneLabel + "并核销工作台待办";
+              brkView.setBackContext(brkBackContext);
+            }
+          } else if (tpl && tt.upsertItem) {
+            tt.upsertItem(patch ? Object.assign({}, tpl, patch) : tpl, false);
+            if (brkBackContext && brkBackContext.todoId === todoId) {
+              brkBackContext.done = false;
+              brkView.setBackContext(brkBackContext);
+            }
+          }
+        }
+
+        const pendingHoldNames = [];
+        (snap.boardHoldings || []).forEach((h) => {
+          const hasHoldMaint = (h.needStopUpdate && !h.stopUpdateConfirmed) ||
+            (h.myTickets || []).some((t) => (t.kind === "add_pos" || t.kind === "manual_trim") && t.status === "pending");
+          if (hasHoldMaint && !pendingHoldNames.includes(h.name)) pendingHoldNames.push(h.name);
+        });
+        const pendOpenList = (snap.tickets || []).filter((t) => t.kind === "open_buy" && t.status === "pending");
+        let holdTitle = "";
+        let holdCur = "";
+        if (pendingHoldNames.length) {
+          const preview = pendingHoldNames.slice(0, 2).join(" / ") + (pendingHoldNames.length > 2 ? " 等" : "");
+          holdTitle = "策略 B · 「" + preview + "」" + pendingHoldNames.length + " 只持仓待维护" + (pendOpenList.length ? ("（含 " + pendOpenList.length + " 笔首开）") : "");
+          holdCur = pendingHoldNames.length + " 只待维护";
+        } else if (pendOpenList.length) {
+          const preview = pendOpenList.slice(0, 2).map((t) => t.name).join(" / ") + (pendOpenList.length > 2 ? " 等" : "");
+          holdTitle = "策略 B · 「" + preview + "」" + pendOpenList.length + " 笔首次开仓待回写";
+          holdCur = pendOpenList.length + " 笔待首开";
+        }
+
+        syncOne("trig-brk-stop", snap.pendingStopExitCount === 0, "已完成策略 B 条件单平仓", msg);
+        syncOne(
+          "trig-brk-hold",
+          snap.pendingHoldOpsCount === 0,
+          "已完成策略 B 持仓维护与回写",
+          msg,
+          holdTitle ? { title: holdTitle, current: holdCur } : null
+        );
+        syncOne(
+          "trig-brk-open",
+          snap.pendingSignalCount === 0,
+          "已完成今日策略 B 突破信号审图",
+          msg,
+          snap.pendingSignalCount > 0
+            ? {
+                title: "策略 B · 今日 " + snap.pendingSignalCount + " 只突破信号待审图拍板（" + snap.macro.label + "）",
+                current: "待审 " + snap.pendingSignalCount + " 只"
+              }
+            : null
+        );
+        syncNavBadges();
+      }
+
       brkView = window.PPBModules.breakoutDeskView.mount(document.getElementById("brk-slot-desk"), {
         store: brkStore,
         viewMode: currentView,
@@ -3986,7 +4183,9 @@
           brkView.setBackContext(null);
           showWorkbench(true);
         },
-        onMutate(msg) {
+        onMutate(msg, meta) {
+          const snap = (meta && meta.data) || (brkStore && brkStore.compute());
+          syncBreakoutWorkbenchTodos(snap, msg);
           ai.logEvent(msg);
         }
       });
@@ -4073,6 +4272,25 @@
           ai.logEvent("策略 C 提示：" + msg);
         }
       });
+
+      /* ========== 全站共享「今日挂单 · 券商抄单一页纸」（纯只读投影，不改任何账本） ========== */
+      execSheet = window.PPBModules.executionSheet.mount(document.getElementById("app-main-host"), {
+        dcStore,
+        brkStore,
+        dvStore,
+        onJumpStrategy(strat, tab) {
+          if (strat === "A") showDecision({ backContext: null });
+          else if (strat === "B") showBreakoutDesk({ tab: tab || "holdings", backContext: null });
+          else if (strat === "C") showDivFunnel({ tab: tab || "l3", backContext: null });
+        }
+      });
+
+      const headerExecBtn = document.getElementById("header-exec-btn");
+      if (headerExecBtn) {
+        headerExecBtn.addEventListener("click", () => {
+          if (execSheet) execSheet.open("all");
+        });
+      }
 
       /* ========== 06 系统设置（录入与配置 · 资金规则 / 策略参数 / 周期待办 / 数据与 AI / 版本日志）挂载 ========== */
       fmSettings = window.PPBModules.settingsHub.mount(document.getElementById("fm-slot-settings"), {

@@ -165,26 +165,141 @@
     });
   }
 
+  /* 异常 K 线雷达 4 类客观量化规则（低误报、仅作视觉提醒，不自动卖出；后续在系统设置可调参） */
+  const ABNORMAL_CANDLE_RULES = [
+    { id: "long_upper_shadow", label: "放量长上影", tone: "warn", desc: "上影 ≥ 1.5×实体且占全振幅 ≥ 50%，振幅 ≥ 6%，量 ≥ 1.8×均量" },
+    { id: "heavy_drop", label: "放量巨阴", tone: "danger", desc: "阴线且单日跌幅 ≤ −6%（或实体 ≤ −5%），量 ≥ 1.5×均量" },
+    { id: "accel_above_upper", label: "加速大阳离轨", tone: "gold", desc: "涨幅 ≥ +7% 且收盘 > 上轨×1.03，或连续 3 日收盘在上轨之上" },
+    { id: "huge_vol_stall", label: "天量滞涨", tone: "warn", desc: "量 ≥ 2.5×20日均量，涨幅 < +1.5% 且收盘落于振幅下半区 (<40%)" }
+  ];
+
+  const TRIM_REASON_TAGS = [
+    { id: "long_upper_shadow", label: "放量长上影" },
+    { id: "heavy_drop", label: "放量巨阴" },
+    { id: "accel_above_upper", label: "大阳离轨高潮" },
+    { id: "huge_vol_stall", label: "天量滞涨" },
+    { id: "manual_lock", label: "主动兑现落袋" }
+  ];
+
+  /* 纯函数：扫描持仓近 3 根 K 线，识别 4 类客观异常 K 线（零 DOM 依赖，可供单测直接验证） */
+  function detectAbnormalCandles(bars, entryIdx) {
+    if (!bars || bars.length < 22) return [];
+    const n = bars.length;
+    const start = Math.max(20, Number(entryIdx) || 0, n - 3);
+    const out = [];
+    for (let i = start; i < n; i++) {
+      const b = bars[i];
+      const prev = bars[i - 1];
+      if (!b || !prev || prev.c <= 0) continue;
+      let vSum = 0;
+      for (let k = i - 20; k < i; k++) vSum += bars[k].v || 0;
+      const avgV20 = vSum / 20;
+      const vRatio = avgV20 > 0 ? (b.v || 0) / avgV20 : 1;
+      const range = Math.max(0.0001, b.h - b.l);
+      const body = Math.abs(b.c - b.o);
+      const upperShadow = b.h - Math.max(b.o, b.c);
+      const ampPct = ((b.h - b.l) / prev.c) * 100;
+      const pct = ((b.c - prev.c) / prev.c) * 100;
+      const bodyPct = ((b.c - b.o) / prev.c) * 100;
+      const closePos = (b.c - b.l) / range;
+
+      /* 1. 放量长上影 */
+      if (
+        ampPct >= 6.0 &&
+        upperShadow >= body * 1.5 &&
+        upperShadow / range >= 0.50 &&
+        vRatio >= 1.8
+      ) {
+        out.push({
+          idx: i,
+          date: b.date,
+          kind: "long_upper_shadow",
+          label: "放量长上影",
+          tone: "warn",
+          detail: "振幅 " + ampPct.toFixed(1) + "% · 上影占比 " + Math.round((upperShadow / range) * 100) + "% · 量 " + vRatio.toFixed(1) + "×"
+        });
+        continue;
+      }
+
+      /* 2. 放量巨阴 */
+      if (b.c < b.o && (pct <= -6.0 || bodyPct <= -5.0) && vRatio >= 1.5) {
+        out.push({
+          idx: i,
+          date: b.date,
+          kind: "heavy_drop",
+          label: "放量巨阴",
+          tone: "danger",
+          detail: "单日 " + pct.toFixed(1) + "% · 量 " + vRatio.toFixed(1) + "× 均量"
+        });
+        continue;
+      }
+
+      /* 3. 加速大阳偏离上轨（或连 3 日收盘在上轨上方） */
+      const aboveUp3 =
+        i >= 2 &&
+        bars[i].up20 && bars[i].c > bars[i].up20 &&
+        bars[i - 1].up20 && bars[i - 1].c > bars[i - 1].up20 &&
+        bars[i - 2].up20 && bars[i - 2].c > bars[i - 2].up20;
+      if ((pct >= 7.0 && b.up20 && b.c > b.up20 * 1.03) || aboveUp3) {
+        out.push({
+          idx: i,
+          date: b.date,
+          kind: "accel_above_upper",
+          label: "加速大阳离轨",
+          tone: "gold",
+          detail: aboveUp3 ? "连续 3 日收盘位于 20 日上轨之上" : ("涨幅 +" + pct.toFixed(1) + "% · 偏离上轨 " + (((b.c / b.up20) - 1) * 100).toFixed(1) + "%")
+        });
+        continue;
+      }
+
+      /* 4. 天量滞涨 */
+      if (vRatio >= 2.5 && pct < 1.5 && closePos < 0.40) {
+        out.push({
+          idx: i,
+          date: b.date,
+          kind: "huge_vol_stall",
+          label: "天量滞涨",
+          tone: "warn",
+          detail: "量 " + vRatio.toFixed(1) + "× 均量 · 涨幅 " + (pct >= 0 ? "+" : "") + pct.toFixed(1) + "% · 收于低位"
+        });
+      }
+    }
+    return out;
+  }
+
+  /* 解包 real-case-bars.js 中的真实在途持仓 250 根波形（含真实 MA20 / 上轨 / 阶梯止损 / 实盈加仓点） */
+  function unpackRealHolding(hid) {
+    const lib = window.PPBModules && window.PPBModules.breakoutRealCases;
+    if (!lib || !lib.holdings || !lib.holdings[hid]) return null;
+    const dates = lib.dates || [];
+    const item = lib.holdings[hid];
+    const total = (item.bars || []).length;
+    const bars = (item.bars || []).map((row, idx) => ({
+      date: dates[idx] || ("T-" + (total - 1 - idx)),
+      o: row[0],
+      h: row[1],
+      l: row[2],
+      c: row[3],
+      v: row[4],
+      ma20: row[5],
+      up20: row[6],
+      trail: row[7]
+    }));
+    return Object.assign({}, item, { bars });
+  }
+
   function createInitialHoldings() {
-    return [
+    const defs = [
       {
         id: "B-603205",
         code: "603205.SH",
         name: "电力电子 E",
         sub: "platform",
         industry: "电力设备",
-        entryDate: "2026-11-06",
-        holdDays: 17,
-        shares: 1800,
-        avgCost: 14.90,
-        firstEntryPrice: 14.90,
-        initStop: 13.85,
-        riskUnitR: 2000,
-        curPrice: 16.18,
-        curStop: 16.45,
-        trailNote: "破上轨追昨高",
-        addCount: 0,
-        status: "stop_alert"
+        entryDate: "2026-10-30",
+        riskUnitR: BASE_RISK_1R,
+        status: "stop_alert",
+        fallback: { holdDays: 22, shares: 1800, avgCost: 14.90, firstEntryPrice: 14.90, initStop: 13.85, curPrice: 16.18, brokerStopPrice: 16.45, curStop: 16.45, trailNote: "破上轨追昨高", addCount: 0, addPoints: [] }
       },
       {
         id: "B-300811",
@@ -192,20 +307,10 @@
         name: "自动化装备 F",
         sub: "relay",
         industry: "机械设备",
-        entryDate: "2026-11-12",
-        holdDays: 13,
-        shares: 1000,
-        avgCost: 21.50,
-        firstEntryPrice: 21.50,
-        initStop: 19.60,
-        riskUnitR: 2000,
-        curPrice: 25.40,
-        curStop: 23.10,
-        trailNote: "已过保本闸",
-        addCount: 0,
+        entryDate: "2026-11-05",
+        riskUnitR: BASE_RISK_1R,
         status: "add_ready",
-        addSuggestedShares: 800,
-        addLimitPrice: 25.40
+        fallback: { holdDays: 18, shares: 1000, avgCost: 21.50, firstEntryPrice: 21.50, initStop: 19.60, curPrice: 25.40, brokerStopPrice: 22.65, curStop: 23.10, trailNote: "20日均轨上移", addCount: 0, addPoints: [], addSuggestedShares: 400 }
       },
       {
         id: "B-601822",
@@ -213,20 +318,52 @@
         name: "海洋工程 G",
         sub: "platform",
         industry: "国防军工",
-        entryDate: "2026-11-18",
-        holdDays: 9,
-        shares: 1200,
-        avgCost: 19.20,
-        firstEntryPrice: 19.20,
-        initStop: 17.65,
-        riskUnitR: 2000,
-        curPrice: 20.35,
-        curStop: 18.40,
-        trailNote: "第 5 根起已抬",
-        addCount: 0,
-        status: "holding"
+        entryDate: "2026-10-30",
+        riskUnitR: BASE_RISK_1R,
+        status: "holding",
+        fallback: { holdDays: 22, shares: 1200, avgCost: 19.20, firstEntryPrice: 19.20, initStop: 17.65, curPrice: 20.35, brokerStopPrice: 18.12, curStop: 18.40, trailNote: "20日均轨上移", addCount: 0, addPoints: [] }
       }
     ];
+    return defs.map((d) => {
+      const real = unpackRealHolding(d.id);
+      const src = real || d.fallback;
+      const curStop = Number(src.curStop);
+      const prevStop = Number(src.prevBrokerStopPrice !== undefined ? src.prevBrokerStopPrice : src.brokerStopPrice);
+      const delta = Number((curStop - prevStop).toFixed(2));
+      const trailNote = src.chaseLift
+        ? (d.status === "stop_alert" ? "破上轨追昨高（已触条件单）" : ("破上轨追昨高 (+¥" + delta.toFixed(2) + ")"))
+        : (delta > 0.005 ? ("20日均轨上移 (+¥" + delta.toFixed(2) + ")") : "止损线保持不变");
+      const addPoints = (src.addPoints || []).slice();
+      return {
+        id: d.id,
+        code: d.code,
+        name: d.name,
+        sub: d.sub,
+        industry: d.industry,
+        entryDate: d.entryDate,
+        holdDays: src.holdDays,
+        shares: src.shares,
+        avgCost: src.avgCost,
+        firstEntryPrice: src.firstEntryPrice,
+        initStop: src.initStop,
+        riskUnitR: d.riskUnitR,
+        curPrice: src.curPrice,
+        brokerStopPrice: prevStop,
+        prevBrokerStopPrice: prevStop,
+        curStop,
+        stopUpdateConfirmed: false,
+        trailNote,
+        addCount: src.addCount || addPoints.length,
+        addPoints,
+        addBarIndices: addPoints.map((a) => a.idx),
+        lots: (src.lots || [{ idx: src.entryBarIdx || 0, price: src.avgCost, shares: src.shares }]).map((x) => Object.assign({}, x)),
+        addSuggestedShares: src.addSuggestedShares || 400,
+        addLimitPrice: src.curPrice,
+        bars: real ? real.bars : [],
+        entryBarIdx: real ? real.entryBarIdx : 0,
+        status: d.status
+      };
+    });
   }
 
   function createStore() {
@@ -239,6 +376,8 @@
     let holdings = createInitialHoldings();
     const visualTags = VISUAL_TAGS.map((t) => Object.assign({}, t));
     let ticketSeq = 200;
+    let trimSeq = 1;
+    const trimRecords = []; // 主观异常 K 线提前减仓留痕（原仓继续进影子对照，支持原位撤销）
 
     function gradeRiskYuan(gradeId) {
       const g = RISK_GRADES.find((x) => x.id === gradeId) || RISK_GRADES[0];
@@ -287,12 +426,14 @@
       tk.shares = sizing.shares;
       tk.riskYuan = sizing.riskYuan;
       tk.triggerText =
-        gradeTxt + "采纳「" + lm.subMeta.short + "」· " +
-        (lm.isIceOpen ? "冰点开盘买" : ("限价 ¥" + sizing.limitPrice.toFixed(2) + " (+2%)")) +
-        (st.scaledRiskYuan !== null ? (" · 缩配 " + effR + "R (¥" + sizing.riskYuan.toLocaleString("zh-CN") + ")") : (" · 1R ¥" + sizing.riskYuan.toLocaleString("zh-CN")));
+        gradeTxt + " · " +
+        (lm.isIceOpen ? "开盘买" : ("限价 ¥" + sizing.limitPrice.toFixed(2))) +
+        (st.scaledRiskYuan !== null ? (" · 缩配 " + effR + "R") : (" · 1R ¥" + sizing.riskYuan.toLocaleString("zh-CN")));
       st.decision.sizing = sizing;
     }
 
+    const hStop0 = holdings.find((x) => x.id === "B-603205");
+    const hAdd0 = holdings.find((x) => x.id === "B-300811");
     let tickets = [
       {
         id: "TK-101",
@@ -301,10 +442,10 @@
         code: "603205.SH",
         name: "电力电子 E",
         sub: "platform",
-        triggerText: "开盘若 ≤ 止损 ¥16.45 先清仓不加仓（已触发上轨追昨高）",
-        refPrice: 16.18,
-        shares: 1800,
-        riskYuan: 2000,
+        triggerText: "跌破条件单 ¥" + (hStop0 ? hStop0.curStop.toFixed(2) : "16.48"),
+        refPrice: hStop0 ? hStop0.curStop : 16.48,
+        shares: hStop0 ? hStop0.shares : 1800,
+        riskYuan: BASE_RISK_1R,
         status: "pending",
         execSnapshot: null
       },
@@ -315,10 +456,10 @@
         code: "300811.SZ",
         name: "自动化装备 F",
         sub: "relay",
-        triggerText: "四闸全过（保本/分母/上轨/释放）· 限价昨收 ¥25.40",
-        refPrice: 25.40,
-        shares: 800,
-        riskYuan: 2000,
+        triggerText: "四闸全过 · 限价 ¥" + (hAdd0 ? hAdd0.curPrice.toFixed(2) : "25.40"),
+        refPrice: hAdd0 ? hAdd0.curPrice : 25.40,
+        shares: hAdd0 ? (hAdd0.addSuggestedShares || 400) : 400,
+        riskYuan: BASE_RISK_1R,
         status: "pending",
         execSnapshot: null
       }
@@ -401,36 +542,152 @@
         softWarnings.push("今日拟开反转合计 " + adoptedReversalRTotal.toFixed(1) + "R（超 2R，注意同日大底共振同步回撤）");
       }
 
-      const enrichedHoldings = holdings
-        .filter((h) => h.shares > 0)
-        .map((h) => {
-          const subMeta = SUB_STRATEGIES[h.sub] || SUB_STRATEGIES.platform;
-          const marketVal = Number((h.shares * h.curPrice).toFixed(2));
-          const costVal = Number((h.shares * h.avgCost).toFixed(2));
-          const pnlAmt = Number((marketVal - costVal).toFixed(2));
-          const pnlPct = costVal > 0 ? (pnlAmt / costVal) * 100 : 0;
-          const pnlR = h.riskUnitR > 0 ? pnlAmt / h.riskUnitR : 0;
-          const distStopPct = h.curPrice > 0 ? ((h.curPrice - h.curStop) / h.curPrice) * 100 : 0;
-          const breakeven = h.curStop >= h.avgCost;
-          const openRiskYuan = breakeven ? 0 : Math.max(0, Number((h.shares * (h.avgCost - h.curStop)).toFixed(2)));
-          return Object.assign({}, h, {
-            subLabel: subMeta.label,
-            subShort: subMeta.short,
-            marketVal,
-            costVal,
-            pnlAmt,
-            pnlPct: Number(pnlPct.toFixed(1)),
-            pnlR: Number(pnlR.toFixed(2)),
-            distStopPct: Number(distStopPct.toFixed(1)),
-            breakeven,
-            openRiskYuan
-          });
+      function enrichOneHolding(h) {
+        const subMeta = SUB_STRATEGIES[h.sub] || SUB_STRATEGIES.platform;
+        const marketVal = Number((h.shares * h.curPrice).toFixed(2));
+        const costVal = Number((h.shares * h.avgCost).toFixed(2));
+        const pnlAmt = Number((marketVal - costVal).toFixed(2));
+        const pnlPct = costVal > 0 ? (pnlAmt / costVal) * 100 : 0;
+        const pnlR = h.riskUnitR > 0 ? pnlAmt / h.riskUnitR : 0;
+        const distStopPct = h.curPrice > 0 ? ((h.curPrice - h.curStop) / h.curPrice) * 100 : 0;
+        const stopTriggered = Boolean(h.shares > 0 && h.curPrice <= h.curStop);
+        const breakeven = h.curStop >= h.firstEntryPrice;
+        /* 实盈加仓核心核算（严格对齐 position_engine.py，并守住 lockedProfitYuan <= pnlAmt 不变量） */
+        const stopTriggerLockedYuan = Number((h.shares * (h.curStop - h.avgCost)).toFixed(2));
+        const stopTriggerLockedR = h.riskUnitR > 0 ? Number((stopTriggerLockedYuan / h.riskUnitR).toFixed(2)) : 0;
+        const effLockPx = Math.min(h.curStop, h.curPrice);
+        const lockedProfitYuan = Number((h.shares * (effLockPx - h.avgCost)).toFixed(2));
+        const lockedProfitR = h.riskUnitR > 0 ? Number((lockedProfitYuan / h.riskUnitR).toFixed(2)) : 0;
+        const lotList = h.lots && h.lots.length ? h.lots : [{ idx: h.entryBarIdx || 0, price: h.avgCost, shares: h.shares }];
+        const lotSum = lotList.reduce((s, x) => s + x.shares, 0);
+        const ratioScale = lotSum > 0 ? h.shares / lotSum : 1;
+        const lotLockedGrossYuan = Number(
+          lotList.reduce((acc, lt) => acc + lt.shares * ratioScale * Math.max(h.curStop - lt.price, 0), 0).toFixed(2)
+        );
+        const occupiedRiskYuan = Number(
+          lotList.reduce((acc, lt) => acc + lt.shares * ratioScale * Math.max(lt.price - h.curStop, 0), 0).toFixed(2)
+        );
+        const openRiskYuan = occupiedRiskYuan;
+        const freeRiskYuan = stopTriggered ? 0 : Math.max(0, Number((h.riskUnitR - occupiedRiskYuan).toFixed(2)));
+        const freeRiskR = h.riskUnitR > 0 ? Number((freeRiskYuan / h.riskUnitR).toFixed(2)) : 0;
+        const freeRiskPct = stopTriggered ? 0 : (h.riskUnitR > 0 ? Math.min(100, Math.round((freeRiskYuan / h.riskUnitR) * 100)) : 0);
+        const lastBar = h.bars && h.bars.length ? h.bars[h.bars.length - 1] : null;
+        const d0 = Math.max(0.01, h.firstEntryPrice - h.initStop);
+        const den = h.curPrice - h.curStop;
+        const denGuard = !stopTriggered && den >= 0.5 * d0;
+        const belowUpper = lastBar && lastBar.up20 ? h.curPrice < lastBar.up20 : true;
+        const releasedShares = !stopTriggered && breakeven && denGuard && belowUpper && den > 0
+          ? Math.floor(freeRiskYuan / den / 100) * 100
+          : 0;
+        const fourGates = {
+          breakeven,
+          denGuard,
+          belowUpper,
+          hasReleasedLot: releasedShares >= 100,
+          releasedShares,
+          allPass: Boolean(!stopTriggered && breakeven && denGuard && belowUpper && releasedShares >= 100)
+        };
+        const abnormalCandles = detectAbnormalCandles(h.bars || [], h.entryBarIdx || 0);
+        const prevStop = Number(h.prevBrokerStopPrice !== undefined ? h.prevBrokerStopPrice : h.curStop);
+        const stopUpdateDelta = Number((h.curStop - prevStop).toFixed(2));
+        const needStopUpdate = h.shares > 0 && stopUpdateDelta > 0.005;
+        const myTrims = trimRecords.filter((tr) => tr.holdingId === h.id && !tr.undone);
+
+        /* 构建逐日滚动成本 avgCostSeries 与逐日持仓股数 sharesSeries（供 K 线图绘制实盈绿带与仓位阶梯轨） */
+        const nBars = (h.bars || []).length;
+        const avgCostSeries = new Array(nBars).fill(null);
+        const sharesSeries = new Array(nBars).fill(null);
+        if (nBars > 0 && lotList.length) {
+          const sortedLots = lotList.slice().sort((a, b) => (a.idx || 0) - (b.idx || 0));
+          const startIdx = Math.max(0, h.entryBarIdx || sortedLots[0].idx || 0);
+          let accSh = 0;
+          let accCost = 0;
+          let lp = 0;
+          for (let bi = startIdx; bi < nBars; bi++) {
+            while (lp < sortedLots.length && (sortedLots[lp].idx || startIdx) <= bi) {
+              accSh += sortedLots[lp].shares;
+              accCost += sortedLots[lp].shares * sortedLots[lp].price;
+              lp += 1;
+            }
+            if (accSh > 0) {
+              sharesSeries[bi] = accSh;
+              avgCostSeries[bi] = Number((accCost / accSh).toFixed(2));
+            }
+          }
+        }
+
+        const myTickets = tickets.filter((t) => t.holdingId === h.id);
+        const pendingManualTrim = myTickets.find((t) => t.kind === "manual_trim" && t.status === "pending") || null;
+
+        return Object.assign({}, h, {
+          subLabel: subMeta.label,
+          subShort: subMeta.short,
+          marketVal,
+          costVal,
+          pnlAmt,
+          pnlPct: Number(pnlPct.toFixed(1)),
+          pnlR: Number(pnlR.toFixed(2)),
+          distStopPct: Number(distStopPct.toFixed(1)),
+          stopTriggered,
+          breakeven,
+          stopTriggerLockedYuan,
+          stopTriggerLockedR,
+          lockedProfitYuan,
+          lockedProfitR,
+          lotLockedGrossYuan,
+          occupiedRiskYuan,
+          openRiskYuan,
+          freeRiskYuan,
+          freeRiskR,
+          freeRiskPct,
+          fourGates,
+          abnormalCandles,
+          prevBrokerStopPrice: prevStop,
+          stopUpdateDelta,
+          needStopUpdate,
+          myTrims,
+          myTickets: myTickets.map((t) => Object.assign({}, t)),
+          pendingManualTrim: pendingManualTrim ? Object.assign({}, pendingManualTrim) : null,
+          avgCostSeries,
+          sharesSeries
         });
+      }
+
+      const enrichedHoldings = holdings.filter((h) => h.shares > 0).map(enrichOneHolding);
+      /* 主屏股票卡片列表：保留在途持仓 + 今日刚在平仓/减仓票中结清的标的（原位留痕支持撤销，不会突然消失） */
+      const boardHoldings = holdings
+        .filter((h) => h.shares > 0 || tickets.some((t) => t.holdingId === h.id))
+        .map(enrichOneHolding);
+
+      const stopUpdateRows = enrichedHoldings
+        .filter((h) => h.needStopUpdate)
+        .map((h) => ({
+          holdingId: h.id,
+          code: h.code,
+          name: h.name,
+          sub: h.sub,
+          subShort: h.subShort,
+          oldStop: h.prevBrokerStopPrice,
+          newStop: h.curStop,
+          delta: h.stopUpdateDelta,
+          reason: h.trailNote || "20日均轨上移",
+          confirmed: Boolean(h.stopUpdateConfirmed)
+        }));
+      const pendingStopUpdatesCount = stopUpdateRows.filter((r) => !r.confirmed).length;
 
       const totalMv = Number(enrichedHoldings.reduce((s, h) => s + h.marketVal, 0).toFixed(2));
       const totalPnlAmt = Number(enrichedHoldings.reduce((s, h) => s + h.pnlAmt, 0).toFixed(2));
       const totalPnlR = Number(enrichedHoldings.reduce((s, h) => s + h.pnlR, 0).toFixed(2));
+      const totalLockedProfitYuan = Number(
+        enrichedHoldings.reduce((s, h) => s + Math.max(0, h.lockedProfitYuan), 0).toFixed(2)
+      );
+      const totalLockedProfitR = Number((totalLockedProfitYuan / baseRisk1R).toFixed(2));
+      const pendingStopExitCount = tickets.filter((t) => t.kind === "stop_exit" && t.status === "pending").length;
+      const pendingHoldOpsCount =
+        pendingStopUpdatesCount +
+        tickets.filter((t) => t.kind !== "stop_exit" && t.status === "pending").length;
       const pendingTicketsCount = tickets.filter((t) => t.status === "pending").length;
+      const pendingActionsCount = pendingTicketsCount + pendingStopUpdatesCount;
 
       return {
         currentDate,
@@ -443,6 +700,8 @@
           return Object.assign({}, m, { fired: firedSet.has(k) });
         }),
         visualTags: visualTags.map((t) => Object.assign({}, t)),
+        abnormalRules: ABNORMAL_CANDLE_RULES.map((r) => Object.assign({}, r)),
+        trimReasons: TRIM_REASON_TAGS.map((r) => Object.assign({}, r)),
         cashPool: Number(cashPool.toFixed(2)),
         remainingCash,
         cashShortfall,
@@ -455,6 +714,8 @@
         totalAssets: Number((cashPool + totalMv).toFixed(2)),
         totalPnlAmt,
         totalPnlR,
+        totalLockedProfitYuan,
+        totalLockedProfitR,
         signals: activeSignals,
         allSignals: enrichedSignals,
         pendingSignalCount,
@@ -466,9 +727,16 @@
         adoptedRTotal,
         adoptedReversalRTotal,
         softWarnings,
+        stopUpdateRows,
+        pendingStopUpdatesCount,
+        pendingStopExitCount,
+        pendingHoldOpsCount,
         tickets: tickets.map((t) => Object.assign({}, t)),
         pendingTicketsCount,
-        holdings: enrichedHoldings
+        pendingActionsCount,
+        trimRecords: trimRecords.filter((tr) => !tr.undone).map((tr) => Object.assign({}, tr)),
+        holdings: enrichedHoldings,
+        boardHoldings
       };
     }
 
@@ -653,8 +921,8 @@
         industry: sig.industry,
         initStop: sig.initStop,
         triggerText:
-          gradeTxt + "采纳「" + subMeta.short + "」· " +
-          (isIceOpen ? "冰点开盘买" : ("限价 ¥" + sizing.limitPrice.toFixed(2) + " (+2%)")) +
+          gradeTxt + " · " +
+          (isIceOpen ? "开盘买" : ("限价 ¥" + sizing.limitPrice.toFixed(2))) +
           " · 1R ¥" + sizing.riskYuan.toLocaleString("zh-CN"),
         refPrice: isIceOpen ? sig.entryPrice : sizing.limitPrice,
         shares: sizing.shares,
@@ -708,6 +976,14 @@
         }
         cashPool = Number((cashPool - outlay).toFixed(2));
         const hid = "B-" + tk.code.replace(/\.(SH|SZ)$/i, "");
+        const srcSig = signals.find((s) => s.code === tk.code);
+        const initStopVal = tk.initStop || Number((fillPrice * 0.93).toFixed(2));
+        const initBars = srcSig && srcSig.bars && srcSig.bars.length
+          ? srcSig.bars.map((b, bi, arr) => Object.assign({}, b, {
+              up20: b.ma20 !== null ? Number((b.ma20 * 1.08).toFixed(2)) : null,
+              trail: bi === arr.length - 1 ? initStopVal : null
+            }))
+          : [];
         const newHolding = {
           id: hid,
           code: tk.code,
@@ -719,12 +995,18 @@
           shares,
           avgCost: fillPrice,
           firstEntryPrice: fillPrice,
-          initStop: tk.initStop || Number((fillPrice * 0.93).toFixed(2)),
+          initStop: initStopVal,
           riskUnitR: tk.riskYuan || BASE_RISK_1R,
           curPrice: fillPrice,
-          curStop: tk.initStop || Number((fillPrice * 0.93).toFixed(2)),
-          trailNote: "初始止损冻结期",
+          brokerStopPrice: initStopVal,
+          prevBrokerStopPrice: initStopVal,
+          curStop: initStopVal,
+          stopUpdateConfirmed: false,
+          trailNote: "初始止损冻结期（第 5 根起抬）",
           addCount: 0,
+          addBarIndices: [],
+          bars: initBars,
+          entryBarIdx: Math.max(0, initBars.length - 1),
           status: "holding"
         };
         holdings.unshift(newHolding);
@@ -742,11 +1024,14 @@
         if (outlay > cashPool + 0.01) {
           return { ok: false, reason: "账本 B 可用资金 ¥" + Math.round(cashPool).toLocaleString("zh-CN") + " 不足本次加仓 ¥" + Math.round(outlay).toLocaleString("zh-CN") };
         }
-        const prev = { shares: h.shares, avgCost: h.avgCost, addCount: h.addCount, status: h.status };
+        const prev = { shares: h.shares, avgCost: h.avgCost, addCount: h.addCount, status: h.status, addBarIndices: (h.addBarIndices || []).slice(), lots: (h.lots || []).map((x) => Object.assign({}, x)) };
         const nextShares = h.shares + shares;
         h.avgCost = Number(((h.shares * h.avgCost + gross) / nextShares).toFixed(3));
         h.shares = nextShares;
         h.addCount += 1;
+        const lastBarIdx = Math.max(0, (h.bars ? h.bars.length - 1 : 0));
+        h.addBarIndices = (h.addBarIndices || []).concat([lastBarIdx]);
+        h.lots = (h.lots || []).concat([{ idx: lastBarIdx, price: fillPrice, shares }]);
         h.status = "holding";
         cashPool = Number((cashPool - outlay).toFixed(2));
         tk.status = "executed";
@@ -768,6 +1053,26 @@
         cashPool = Number((cashPool + netProceeds).toFixed(2));
         tk.status = "executed";
         tk.execSnapshot = { fillPrice, shares: sellShares, netProceeds, realizedR, prevHolding: prev };
+        return { ok: true, data: compute() };
+      }
+
+      if (tk.kind === "manual_trim") {
+        const h = holdings.find((x) => x.id === tk.holdingId);
+        if (!h || h.shares <= 0) return { ok: false, reason: "未找到可减仓在途持仓" };
+        const sellShares = Math.min(h.shares, Math.max(100, Math.floor(shares / 100) * 100));
+        if (sellShares < 100 || sellShares > h.shares) {
+          return { ok: false, reason: "减仓股数须为整百股且不超过当前持仓" };
+        }
+        const gross = Number((fillPrice * sellShares).toFixed(2));
+        const fee = Number(Math.max(1, gross * 0.00115).toFixed(2));
+        const netProceeds = Math.max(0, Number((gross - fee).toFixed(2)));
+        const realizedR = h.riskUnitR > 0 ? Number(((netProceeds - sellShares * h.avgCost) / h.riskUnitR).toFixed(2)) : 0;
+        const prev = { shares: h.shares, status: h.status };
+        h.shares = prev.shares - sellShares;
+        if (h.shares === 0) h.status = "closed";
+        cashPool = Number((cashPool + netProceeds).toFixed(2));
+        tk.status = "executed";
+        tk.execSnapshot = { fillPrice, shares: sellShares, netProceeds, realizedR, inShadowLedger: true, prevHolding: prev };
         return { ok: true, data: compute() };
       }
 
@@ -801,9 +1106,11 @@
             h.avgCost = snap.prevHolding.avgCost;
             h.addCount = snap.prevHolding.addCount;
             h.status = snap.prevHolding.status;
+            if (snap.prevHolding.addBarIndices) h.addBarIndices = snap.prevHolding.addBarIndices.slice();
+            if (snap.prevHolding.lots) h.lots = snap.prevHolding.lots.map((x) => Object.assign({}, x));
           }
           cashPool = Number((cashPool + snap.outlay).toFixed(2));
-        } else if (tk.kind === "stop_exit") {
+        } else if (tk.kind === "stop_exit" || tk.kind === "manual_trim") {
           const h = holdings.find((x) => x.id === tk.holdingId);
           if (h && snap.prevHolding) {
             h.shares = snap.prevHolding.shares;
@@ -814,6 +1121,135 @@
       }
       tk.status = "pending";
       tk.execSnapshot = null;
+      return { ok: true, data: compute() };
+    }
+
+    function confirmStopOrderUpdate(holdingId) {
+      const h = holdings.find((x) => x.id === holdingId);
+      if (!h) return { ok: false, reason: "未找到对应在途持仓" };
+      h.brokerStopPrice = h.curStop;
+      h.stopUpdateConfirmed = true;
+      return { ok: true, data: compute() };
+    }
+
+    function undoStopOrderUpdate(holdingId) {
+      const h = holdings.find((x) => x.id === holdingId);
+      if (!h) return { ok: false, reason: "未找到对应在途持仓" };
+      h.brokerStopPrice = h.prevBrokerStopPrice;
+      h.stopUpdateConfirmed = false;
+      return { ok: true, data: compute() };
+    }
+
+    /* 在「持仓复盘大浮窗」中发起主观提前减/平仓计划（落入主屏该股名下统一填实际卖出价回写） */
+    function planManualTrim(holdingId, opts) {
+      const h = holdings.find((x) => x.id === holdingId);
+      if (!h || h.shares <= 0) return { ok: false, reason: "未找到可减仓在途持仓" };
+      const o = opts || {};
+      const ratio = Number(o.ratio) > 0 ? Math.min(1, Number(o.ratio)) : 0.5;
+      const sellShares = ratio >= 0.99
+        ? h.shares
+        : Math.max(100, Math.min(h.shares, Math.floor((h.shares * ratio) / 100) * 100));
+      const ratioLabel = ratio >= 0.99 ? "提前全平" : ratio <= 0.36 ? "减 1/3" : "减 1/2";
+      const reasonObj = TRIM_REASON_TAGS.find((r) => r.id === o.reasonTag) || TRIM_REASON_TAGS[TRIM_REASON_TAGS.length - 1];
+      const existing = tickets.find((t) => t.kind === "manual_trim" && t.holdingId === h.id && t.status === "pending");
+      if (existing) {
+        existing.ratio = ratio;
+        existing.shares = sellShares;
+        existing.refPrice = h.curPrice;
+        existing.reasonTag = reasonObj.id;
+        existing.reasonLabel = reasonObj.label;
+        existing.inShadowLedger = true;
+        existing.triggerText = ratioLabel + " · " + reasonObj.label;
+        return { ok: true, ticketId: existing.id, data: compute() };
+      }
+      ticketSeq += 1;
+      const tid = "TK-" + ticketSeq;
+      tickets.push({
+        id: tid,
+        kind: "manual_trim",
+        holdingId: h.id,
+        code: h.code,
+        name: h.name,
+        sub: h.sub,
+        ratio,
+        reasonTag: reasonObj.id,
+        reasonLabel: reasonObj.label,
+        inShadowLedger: true,
+        triggerText: ratioLabel + " · " + reasonObj.label,
+        refPrice: h.curPrice,
+        shares: sellShares,
+        riskYuan: h.riskUnitR || BASE_RISK_1R,
+        status: "pending",
+        execSnapshot: null
+      });
+      return { ok: true, ticketId: tid, data: compute() };
+    }
+
+    function cancelManualTrim(ticketId) {
+      const idx = tickets.findIndex((t) => t.id === ticketId && t.kind === "manual_trim" && t.status === "pending");
+      if (idx === -1) return { ok: false, reason: "未找到待撤销的减仓计划" };
+      tickets.splice(idx, 1);
+      return { ok: true, data: compute() };
+    }
+
+    /* 异常 K 线主观提前减仓 / 清仓（原未减仓位自动留存影子对照，支持原位撤销） */
+    function trimHolding(holdingId, opts) {
+      const h = holdings.find((x) => x.id === holdingId);
+      if (!h || h.shares <= 0) return { ok: false, reason: "未找到可减仓在途持仓" };
+      const o = opts || {};
+      const ratio = Number(o.ratio) > 0 ? Math.min(1, Number(o.ratio)) : 0.5;
+      const fillPrice = Number(o.fillPrice) > 0 ? Number(o.fillPrice) : h.curPrice;
+      const sellShares = ratio >= 0.99
+        ? h.shares
+        : Math.max(100, Math.min(h.shares, Math.floor((h.shares * ratio) / 100) * 100));
+      if (sellShares < 100 || sellShares > h.shares) {
+        return { ok: false, reason: "减仓股数须为整百股且不超过当前持仓" };
+      }
+      const gross = Number((fillPrice * sellShares).toFixed(2));
+      const fee = Number(Math.max(1, gross * 0.00115).toFixed(2));
+      const netProceeds = Math.max(0, Number((gross - fee).toFixed(2)));
+      const realizedR = h.riskUnitR > 0
+        ? Number(((netProceeds - sellShares * h.avgCost) / h.riskUnitR).toFixed(2))
+        : 0;
+      const prevShares = h.shares;
+      const prevStatus = h.status;
+      h.shares = prevShares - sellShares;
+      if (h.shares === 0) h.status = "closed";
+      cashPool = Number((cashPool + netProceeds).toFixed(2));
+      const id = "TRIM-" + (trimSeq++);
+      const reasonObj = TRIM_REASON_TAGS.find((r) => r.id === o.reasonTag) || TRIM_REASON_TAGS[0];
+      const rec = {
+        id,
+        holdingId: h.id,
+        code: h.code,
+        name: h.name,
+        date: currentDate,
+        ratio,
+        sellShares,
+        fillPrice,
+        netProceeds,
+        realizedR,
+        reasonTag: reasonObj.id,
+        reasonLabel: reasonObj.label,
+        inShadowLedger: true,
+        prevShares,
+        prevStatus,
+        undone: false
+      };
+      trimRecords.unshift(rec);
+      return { ok: true, trimId: id, record: rec, data: compute() };
+    }
+
+    function undoTrimHolding(trimId) {
+      const rec = trimRecords.find((r) => r.id === trimId && !r.undone);
+      if (!rec) return { ok: false, reason: "未找到可撤销的减仓记录" };
+      const h = holdings.find((x) => x.id === rec.holdingId);
+      if (h) {
+        h.shares = rec.prevShares;
+        h.status = rec.prevStatus;
+      }
+      cashPool = Math.max(0, Number((cashPool - rec.netProceeds).toFixed(2)));
+      rec.undone = true;
       return { ok: true, data: compute() };
     }
 
@@ -831,6 +1267,8 @@
       SUB_STRATEGIES,
       RISK_GRADES,
       VISUAL_TAGS,
+      ABNORMAL_CANDLE_RULES,
+      TRIM_REASON_TAGS,
       compute,
       setMacroStage,
       setCashPool,
@@ -846,7 +1284,13 @@
       undoSignalDecision,
       executeTicket,
       skipTicket,
-      undoTicket
+      undoTicket,
+      confirmStopOrderUpdate,
+      undoStopOrderUpdate,
+      planManualTrim,
+      cancelManualTrim,
+      trimHolding,
+      undoTrimHolding
     };
   }
 
@@ -857,7 +1301,10 @@
     SUB_STRATEGIES,
     RISK_GRADES,
     VISUAL_TAGS,
+    ABNORMAL_CANDLE_RULES,
+    TRIM_REASON_TAGS,
     calcRiskSizing,
+    detectAbnormalCandles,
     createStore
   };
 })();
