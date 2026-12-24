@@ -541,7 +541,11 @@
     let holdModalId = null; // 持仓复盘大浮窗当前展示的标的 id（null 表示关闭）
     let holdTodoOnly = false;
     let trimRatio = 0.5;
+    let trimNote = "";
     let trimErr = "";
+    let askingSkipAddId = null; // 正在就地选择「暂不加仓」原因的加仓票 id
+    let skipReasonMap = {}; // { [ticketId]: reasonTagId }
+    let skipNoteMap = {}; // { [ticketId]: note }
     let barWindow = 180; // 开仓审图默认 180 根，支持缩放到 90 / 180 / 250 根
     let holdBarWindow = 60; // 持仓复盘图默认聚焦近 60 根（建仓前后+完整持仓期），支持 60 / 120 / 250 根与滚轮缩放
     let chartModalOpen = false;
@@ -700,7 +704,7 @@
         })
         .join("");
 
-      const gradeBtnsHtml = (BE && BE.RISK_GRADES ? BE.RISK_GRADES : [])
+      const gradeBtnsHtml = (d.riskGrades || (BE && BE.RISK_GRADES) || [])
         .map((g) => {
           const yuan = Math.round((d.baseRisk1R * g.mult) / 100) * 100;
           return (
@@ -824,6 +828,7 @@
                 "</div>" +
                 '<div class="brk-vtags">' + tagsHtml + "</div>" +
                 '<div class="brk-tag-desc" data-role="tag-desc-line" data-default-desc="' + escapeHtml(defaultTagDesc) + '">' + escapeHtml(defaultTagDesc) + "</div>" +
+                '<input type="text" class="brk-note-inp" data-role="sig-note" maxlength="80" placeholder="主观备注（选填，记入影子复盘）…" value="' + escapeHtml(sig.note || "") + '" />' +
               "</div>" +
 
               '<div class="brk-panel-foot">' +
@@ -884,6 +889,7 @@
                   '<button type="button" class="brk-pre-btn' + (Math.abs(trimRatio - opt.v) < 0.02 ? " is-active" : "") + '" data-trim-ratio="' + opt.v + '">' + opt.lbl + "</button>"
                 ).join("") +
               "</div>" +
+              '<input type="text" class="brk-note-inp" data-role="trim-note" maxlength="80" placeholder="减仓备注（选填，记入主观复盘）…" value="' + escapeHtml(trimNote) + '" />' +
               '<button type="button" class="brk-btn-primary brk-btn-block" data-role="plan-trim-btn">加入主屏提前减仓待办（' + sellSharesPreview.toLocaleString("zh-CN") + " 股）</button>";
 
       const lotBreakdownHtml = (!h.stopTriggered && h.addCount > 0 && h.lotLockedGrossYuan > 0)
@@ -914,13 +920,13 @@
           "</div>"
         : '<div class="brk-panel-sec brk-panel-sec--risk" data-role="pyramid-card">' +
             '<div class="brk-risk-head">' +
-              '<span class="brk-panel-title">实盈锁利与加仓额度</span>' +
+              '<span class="brk-panel-title">实盈与加仓</span>' +
               '<span class="brk-base-hint">' +
                 (!g.underAddCap
-                  ? ("已达上限 " + (h.addCount || 0) + "/" + (h.maxAddCount || 3) + "次")
+                  ? ("已满 " + (h.addCount || 0) + "/" + (h.maxAddCount || 3) + "次")
                   : (g.allPass
-                      ? ("已加 " + (h.addCount || 0) + "/" + (h.maxAddCount || 3) + "次 · ✦ 可加 " + g.releasedShares + "股")
-                      : ("已加 " + (h.addCount || 0) + "/" + (h.maxAddCount || 3) + "次 · 1R ¥" + fmtMoney(h.riskUnitR)))) +
+                      ? ((h.addCount || 0) + "/" + (h.maxAddCount || 3) + "次 · ✦ 可加 " + g.releasedShares.toLocaleString("zh-CN") + "股")
+                      : ((h.addCount || 0) + "/" + (h.maxAddCount || 3) + "次 · 1R ¥" + fmtMoney(h.riskUnitR)))) +
               "</span>" +
             "</div>" +
             '<div class="brk-lock-row">' +
@@ -949,6 +955,28 @@
               '<span class="brk-gate-pill' + (g.hasReleasedLot ? " is-pass" : "") + '">' + (g.hasReleasedLot ? "✓" : "·") + " 释放≥1手</span>" +
             "</div>" +
           "</div>";
+
+      const addTk = (h.myTickets || []).find((t) => t.kind === "add_pos") || null;
+      const skipReasons = d.addSkipReasons || (BE && BE.ADD_SKIP_REASON_TAGS) || [];
+      const curModalSkipReason = addTk ? (skipReasonMap[addTk.id] || (latestAbn && skipReasons.some((r) => r.id === latestAbn.kind) ? latestAbn.kind : (skipReasons[0] ? skipReasons[0].id : "big_yang_accel"))) : "big_yang_accel";
+      const curModalSkipNote = addTk ? (skipNoteMap[addTk.id] || "") : "";
+      const modalSkipAddHtml = !addTk || h.stopTriggered || addTk.status === "executed"
+        ? ""
+        : addTk.status === "skipped"
+          ? '<div class="brk-skip-add-box" data-role="modal-skip-add-box">' +
+              '<span class="brk-muted">' + (addTk.skipCategory === "subjective" ? "已主观暂不加仓" : "已标未成交") + " · <strong>" + escapeHtml(addTk.skipReasonLabel || "已跳过") + "</strong>" + (addTk.skipNote ? ("（" + escapeHtml(addTk.skipNote) + "）") : "") + "</span>" +
+              '<button type="button" class="brk-btn-ghost brk-btn-xs" data-tk-undo="' + escapeHtml(addTk.id) + '">撤销</button>' +
+            "</div>"
+          : '<div class="brk-skip-add-box" data-role="modal-skip-add-box">' +
+              '<div class="brk-skip-add-top"><span>待加仓 ' + addTk.shares.toLocaleString("zh-CN") + '股 · 异常可暂不加</span></div>' +
+              '<div class="brk-skip-add-row">' +
+                '<select class="brk-sel-mini" data-modal-skip-reason="' + escapeHtml(addTk.id) + '">' +
+                  skipReasons.map((r) => '<option value="' + escapeHtml(r.id) + '"' + (r.id === curModalSkipReason ? " selected" : "") + ">" + escapeHtml(r.label) + (r.category === "subjective" ? "（主观）" : "（客观）") + "</option>").join("") +
+                "</select>" +
+                '<button type="button" class="brk-btn-ghost brk-btn-xs" data-modal-skip-add="' + escapeHtml(addTk.id) + '">暂不加仓</button>' +
+              "</div>" +
+              '<input type="text" class="brk-note-inp" data-modal-skip-note="' + escapeHtml(addTk.id) + '" maxlength="80" placeholder="暂不加仓备注（选填）…" value="' + escapeHtml(curModalSkipNote) + '" />' +
+            "</div>";
 
       return (
         '<div class="brk-modal-mask" data-role="brk-hold-modal">' +
@@ -992,14 +1020,15 @@
 
                 '<div class="brk-panel-sec">' +
                   '<div class="brk-risk-head">' +
-                    '<span class="brk-panel-title">' + (h.stopTriggered ? "平仓处置" : "异常 K 线与主观提前减仓") + "</span>" +
-                    '<span class="brk-base-hint">' + (h.stopTriggered ? "条件单优先" : "回主屏填成交价") + "</span>" +
+                    '<span class="brk-panel-title">' + (h.stopTriggered ? "平仓处置" : "异常 K 线与主观持仓干预") + "</span>" +
+                    '<span class="brk-base-hint">' + (h.stopTriggered ? "条件单优先" : "减仓 / 暂不加仓") + "</span>" +
                   "</div>" +
                   (!h.stopTriggered
                     ? (latestAbn
                         ? '<div class="brk-abn-box brk-abn-box--' + escapeHtml(latestAbn.tone) + '" data-role="abn-alert"><strong>⚡ ' + escapeHtml(latestAbn.label) + "</strong><span>" + escapeHtml(latestAbn.detail) + "</span></div>"
-                        : '<div class="brk-abn-calm">近 3 日无异常 K 线 · 建议继续守条件单</div>')
+                        : '<div class="brk-abn-calm">' + (d.abnormalRadarEnabled === false ? "已关闭角标提醒 · 纯视觉看图判断" : "近 3 日无异常 K 线 · 建议继续守条件单") + "</div>")
                     : "") +
+                  modalSkipAddHtml +
                   planActionHtml +
                   (trimErr ? '<div class="brk-inline-err">' + escapeHtml(trimErr) + "</div>" : "") +
                 "</div>" +
@@ -1010,19 +1039,44 @@
       );
     }
 
-    function renderHoldingActionRow(tk, h) {
+    function renderHoldingActionRow(tk, h, addSkipReasons) {
       const isExec = tk.status === "executed";
       const isSkip = tk.status === "skipped";
+      const isAskingSkip = tk.kind === "add_pos" && tk.status === "pending" && askingSkipAddId === tk.id;
       const locked = isExec || isSkip ? " disabled" : "";
       const priceVal = isExec && tk.execSnapshot ? tk.execSnapshot.fillPrice : tk.refPrice;
       const sharesVal = isExec && tk.execSnapshot ? tk.execSnapshot.shares : tk.shares;
+      const isSellKind = tk.kind === "stop_exit" || tk.kind === "manual_trim";
+      const feeRate = isSellKind ? 0.00115 : 0.00015;
+      const feeVal = isExec && tk.execSnapshot && tk.execSnapshot.fee !== undefined
+        ? Number(tk.execSnapshot.fee)
+        : Number(Math.max(1, Number(priceVal) * Number(sharesVal) * feeRate).toFixed(2));
       const tkErr = ticketErrMap[tk.id] || "";
+      const reasons = addSkipReasons || (BE && BE.ADD_SKIP_REASON_TAGS) || [];
+      const curReason = skipReasonMap[tk.id] || (reasons[0] ? reasons[0].id : "big_yang_accel");
 
       const kindMeta = {
         stop_exit: { tag: "止损平仓", cls: "brk-tk--stop", priceLbl: "卖", showShInp: false, execBtn: "确认平仓", skipBtn: "未触发", doneLbl: "已平仓", skipLbl: "未触发", danger: true },
-        add_pos: { tag: "实盈加仓", cls: "brk-tk--add", priceLbl: "买", showShInp: true, execBtn: "确认加仓", skipBtn: "跳过", doneLbl: "已加仓", skipLbl: "已跳过", danger: false },
+        add_pos: { tag: "实盈加仓", cls: "brk-tk--add", priceLbl: "买", showShInp: true, execBtn: "确认加仓", skipBtn: "暂不加", doneLbl: "已加仓", skipLbl: "已暂跳过", danger: false },
         manual_trim: { tag: "提前减仓", cls: "brk-tk--trim", priceLbl: "卖", showShInp: true, execBtn: "确认减仓", skipBtn: "撤销", doneLbl: "已减仓", skipLbl: "已撤销", danger: false }
       }[tk.kind] || { tag: "待办", cls: "brk-tk--open", priceLbl: "价", showShInp: true, execBtn: "确认", skipBtn: "跳过", doneLbl: "已确认", skipLbl: "已跳过", danger: false };
+
+      let descCellHtml = escapeHtml(tk.triggerText) + (tkErr ? (' <span class="brk-err-mini">⚠ ' + escapeHtml(tkErr) + "</span>") : "");
+      if (isAskingSkip) {
+        const curSkipNote = skipNoteMap[tk.id] || "";
+        descCellHtml =
+          '<span class="brk-skip-inline">' +
+            '<select class="brk-sel-mini brk-sel-inline" data-skip-reason="' + escapeHtml(tk.id) + '">' +
+              reasons.map((r) => '<option value="' + escapeHtml(r.id) + '"' + (r.id === curReason ? " selected" : "") + ">" + escapeHtml(r.label) + (r.category === "subjective" ? "（主观）" : "（客观）") + "</option>").join("") +
+            "</select>" +
+            '<input type="text" class="brk-note-inp brk-note-inline" data-skip-note="' + escapeHtml(tk.id) + '" maxlength="80" placeholder="备注（选填）…" value="' + escapeHtml(curSkipNote) + '" />' +
+          "</span>";
+      } else if (isSkip && tk.kind === "add_pos" && tk.skipReasonLabel) {
+        const badgeCls = tk.skipCategory === "subjective" ? "brk-pill-st--gold" : "brk-chip--muted";
+        const badgePrefix = tk.skipCategory === "subjective" ? "主观暂不加 · " : "客观摩擦 · ";
+        descCellHtml += ' <span class="brk-chip ' + badgeCls + '" data-role="skip-reason-badge">' + badgePrefix + escapeHtml(tk.skipReasonLabel) + "</span>" +
+          (tk.skipNote ? (' <span class="brk-muted" title="' + escapeHtml(tk.skipNote) + '">（' + escapeHtml(tk.skipNote) + "）</span>") : "");
+      }
 
       let actCell = "";
       if (isExec) {
@@ -1038,10 +1092,18 @@
             '<span class="brk-done-txt brk-done-txt--muted">' + kindMeta.skipLbl + "</span>" +
             '<button type="button" class="brk-btn-ghost brk-btn-sm" data-tk-undo="' + escapeHtml(tk.id) + '">撤销</button>' +
           "</span>";
+      } else if (isAskingSkip) {
+        actCell =
+          '<span class="brk-row-acts">' +
+            '<button type="button" class="brk-btn-ghost brk-btn-sm" data-tk-skip-cancel="' + escapeHtml(tk.id) + '">取消</button>' +
+            '<button type="button" class="brk-btn-primary brk-btn-sm brk-btn-act" data-tk-skip-confirm="' + escapeHtml(tk.id) + '">确认跳过</button>' +
+          "</span>";
       } else {
         const skipAttr = tk.kind === "manual_trim"
           ? ('data-cancel-trim="' + escapeHtml(tk.id) + '"')
-          : ('data-tk-skip="' + escapeHtml(tk.id) + '"');
+          : tk.kind === "add_pos"
+            ? ('data-tk-skip-ask="' + escapeHtml(tk.id) + '"')
+            : ('data-tk-skip="' + escapeHtml(tk.id) + '"');
         actCell =
           '<span class="brk-row-acts">' +
             '<button type="button" class="brk-btn-ghost brk-btn-sm" ' + skipAttr + ">" + kindMeta.skipBtn + "</button>" +
@@ -1052,13 +1114,18 @@
       return (
         '<tr class="brk-hold-child" data-tk-row="' + escapeHtml(tk.id) + '" data-tk-kind="' + escapeHtml(tk.kind) + '" data-tk-status="' + escapeHtml(tk.status) + '" data-hold-ref="' + escapeHtml(h.id) + '" data-card-for="' + escapeHtml(h.id) + '">' +
           '<td class="brk-child-tag-cell"><span class="brk-tree-branch" aria-hidden="true">↳</span><span class="brk-tk-pill ' + kindMeta.cls + '">' + kindMeta.tag + "</span></td>" +
-          '<td colspan="3" class="brk-ellipsis brk-child-desc" title="' + escapeHtml(tk.triggerText) + '">' + escapeHtml(tk.triggerText) + (tkErr ? (' <span class="brk-err-mini">⚠ ' + escapeHtml(tkErr) + "</span>") : "") + "</td>" +
+          '<td colspan="3" class="brk-ellipsis brk-child-desc" title="' + escapeHtml(tk.triggerText) + '">' + descCellHtml + "</td>" +
           '<td class="brk-num">' +
             (kindMeta.showShInp
               ? '<input type="number" step="100" min="100" class="brk-inp brk-inp--sh" data-tk-shares="' + escapeHtml(tk.id) + '" value="' + sharesVal + '"' + locked + " />"
               : '<span class="brk-muted">' + sharesVal.toLocaleString("zh-CN") + " 股</span>") +
           "</td>" +
-          '<td class="brk-num"><label class="brk-inp-lbl">' + kindMeta.priceLbl + '<input type="number" step="0.01" min="0.01" class="brk-inp" data-tk-price="' + escapeHtml(tk.id) + '" value="' + Number(priceVal).toFixed(2) + '"' + locked + " /></label></td>" +
+          '<td class="brk-num">' +
+            '<span class="brk-pf-pair">' +
+              '<label class="brk-inp-lbl">' + kindMeta.priceLbl + '<input type="number" step="0.01" min="0.01" class="brk-inp brk-inp--px" data-tk-price="' + escapeHtml(tk.id) + '" data-tk-rate="' + feeRate + '" value="' + Number(priceVal).toFixed(2) + '"' + locked + " /></label>" +
+              '<label class="brk-inp-lbl" title="' + (isSellKind ? "卖出总费用（佣金+印花税，默认 0.115%，可改填交割单实收）" : "买入手续费（默认 0.015%，可改填交割单实收）") + '">费<input type="number" step="0.01" min="0" class="brk-inp brk-inp--fee" data-tk-fee="' + escapeHtml(tk.id) + '" value="' + feeVal.toFixed(2) + '"' + locked + " /></label>" +
+            "</span>" +
+          "</td>" +
           '<td class="brk-num">' + actCell + "</td>" +
         "</tr>"
       );
@@ -1104,10 +1171,10 @@
               : "";
 
             const actionRowsHtml =
-              exitTks.map((tk) => renderHoldingActionRow(tk, h)).join("") +
+              exitTks.map((tk) => renderHoldingActionRow(tk, h, d.addSkipReasons)).join("") +
               stopUpdRowHtml +
-              addTks.map((tk) => renderHoldingActionRow(tk, h)).join("") +
-              trimTks.map((tk) => renderHoldingActionRow(tk, h)).join("");
+              addTks.map((tk) => renderHoldingActionRow(tk, h, d.addSkipReasons)).join("") +
+              trimTks.map((tk) => renderHoldingActionRow(tk, h, d.addSkipReasons)).join("");
 
             const hasActions = Boolean(actionRowsHtml);
 
@@ -1148,7 +1215,7 @@
               '<col style="width:124px;">' +
               '<col style="width:72px;">' +
               '<col style="width:96px;">' +
-              '<col style="width:154px;">' +
+              '<col style="width:176px;">' +
               '<col style="width:184px;">' +
             "</colgroup>" +
             "<thead><tr>" +
@@ -1157,7 +1224,7 @@
               '<th class="brk-num">成本 / 现价</th>' +
               '<th class="brk-num">浮盈</th>' +
               '<th class="brk-num">实盈 / 股数</th>' +
-              '<th class="brk-num">止损 / 实价</th>' +
+              '<th class="brk-num">止损 / 实价·费</th>' +
               '<th class="brk-num">操作</th>' +
             "</tr></thead>" +
             "<tbody>" + holdRowsHtml + "</tbody>" +
@@ -1172,6 +1239,9 @@
         const locked = isExec || isSkip ? " disabled" : "";
         const priceVal = isExec && tk.execSnapshot ? tk.execSnapshot.fillPrice : tk.refPrice;
         const sharesVal = isExec && tk.execSnapshot ? tk.execSnapshot.shares : tk.shares;
+        const feeVal = isExec && tk.execSnapshot && tk.execSnapshot.fee !== undefined
+          ? Number(tk.execSnapshot.fee)
+          : Number(Math.max(1, Number(priceVal) * Number(sharesVal) * 0.00015).toFixed(2));
         const tkErr = ticketErrMap[tk.id] || "";
         const actCell = isExec
           ? '<span class="brk-row-acts"><span class="brk-done-txt">✓ 已入仓</span><button type="button" class="brk-btn-ghost brk-btn-sm" data-tk-undo="' + escapeHtml(tk.id) + '">撤销</button></span>'
@@ -1183,7 +1253,12 @@
             '<td class="brk-ellipsis"><strong>' + escapeHtml(tk.name) + '</strong><span class="brk-code">' + escapeHtml(tk.code.replace(/\.(SH|SZ)$/i, "")) + '</span><span class="brk-sub-mini">' + escapeHtml(subLbl) + "</span></td>" +
             '<td class="brk-ellipsis" title="' + escapeHtml(tk.triggerText) + '">' + escapeHtml(tk.triggerText) + (tkErr ? (' <span class="brk-err-mini">⚠ ' + escapeHtml(tkErr) + "</span>") : "") + "</td>" +
             '<td class="brk-num"><input type="number" step="100" min="100" class="brk-inp brk-inp--sh" data-tk-shares="' + escapeHtml(tk.id) + '" value="' + sharesVal + '"' + locked + " /></td>" +
-            '<td class="brk-num"><label class="brk-inp-lbl">买<input type="number" step="0.01" min="0.01" class="brk-inp" data-tk-price="' + escapeHtml(tk.id) + '" value="' + Number(priceVal).toFixed(2) + '"' + locked + " /></label></td>" +
+            '<td class="brk-num">' +
+              '<span class="brk-pf-pair">' +
+                '<label class="brk-inp-lbl">买<input type="number" step="0.01" min="0.01" class="brk-inp brk-inp--px" data-tk-price="' + escapeHtml(tk.id) + '" data-tk-rate="0.00015" value="' + Number(priceVal).toFixed(2) + '"' + locked + " /></label>" +
+                '<label class="brk-inp-lbl" title="买入手续费（默认 0.015%，可改填交割单实收）">费<input type="number" step="0.01" min="0" class="brk-inp brk-inp--fee" data-tk-fee="' + escapeHtml(tk.id) + '" value="' + feeVal.toFixed(2) + '"' + locked + " /></label>" +
+              "</span>" +
+            "</td>" +
             '<td class="brk-num">' + actCell + "</td>" +
           "</tr>"
         );
@@ -1204,14 +1279,14 @@
                 '<col style="width:236px;">' +
                 "<col>" +
                 '<col style="width:96px;">' +
-                '<col style="width:154px;">' +
+                '<col style="width:176px;">' +
                 '<col style="width:184px;">' +
               "</colgroup>" +
               "<thead><tr>" +
                 "<th>标的</th>" +
                 "<th>开仓口径</th>" +
                 '<th class="brk-num">股数</th>' +
-                '<th class="brk-num">成交价</th>' +
+                '<th class="brk-num">成交价 / 费</th>' +
                 '<th class="brk-num">操作</th>' +
               "</tr></thead>" +
               "<tbody>" + openRowsHtml + "</tbody>" +
@@ -1426,9 +1501,9 @@
         });
       });
 
-      function notifyMutate(msg, action) {
+      function notifyMutate(msg, action, extra) {
         if (opts.onMutate) {
-          opts.onMutate(msg, { action: action || "mutate", data: store.compute() });
+          opts.onMutate(msg, Object.assign({ action: action || "mutate", data: store.compute() }, extra || {}));
         }
       }
 
@@ -1617,10 +1692,18 @@
           });
         });
 
+        const sigNoteInp = container.querySelector('[data-role="sig-note"]');
+        if (sigNoteInp) {
+          sigNoteInp.addEventListener("input", () => {
+            if (store.setSignalNote) store.setSignalNote(sig.code, sigNoteInp.value);
+          });
+        }
+
         const adoptBtn = container.querySelector('[data-role="adopt-sig"]');
         if (adoptBtn) {
           adoptBtn.addEventListener("click", () => {
-            const res = store.adoptSignal(sig.code);
+            const noteVal = sigNoteInp ? sigNoteInp.value : "";
+            const res = store.adoptSignal(sig.code, { note: noteVal });
             if (!res.ok) {
               inlineErr = res.reason || "采纳失败";
               render();
@@ -1635,7 +1718,8 @@
         const skipBtn = container.querySelector('[data-role="skip-sig"]');
         if (skipBtn) {
           skipBtn.addEventListener("click", () => {
-            store.skipSignal(sig.code);
+            const noteVal = sigNoteInp ? sigNoteInp.value : "";
+            store.skipSignal(sig.code, { note: noteVal });
             inlineErr = "";
             notifyMutate("策略 B 已放弃「" + sig.name + "」，后台继续滚动机械影子单供评估对照。", "skip");
             render();
@@ -1711,15 +1795,43 @@
           });
         });
 
+        /* 手续费输入框：改价/改股数时若未手改过手续费，自动按参考费率重算预估值 */
+        container.querySelectorAll("[data-tk-fee]").forEach((inp) => {
+          inp.addEventListener("input", () => {
+            inp.setAttribute("data-fee-edited", "true");
+          });
+        });
+        const recalcTkFee = (id) => {
+          const fEl = container.querySelector('[data-tk-fee="' + id + '"]');
+          if (!fEl || fEl.getAttribute("data-fee-edited") === "true") return;
+          const pEl = container.querySelector('[data-tk-price="' + id + '"]');
+          const sEl = container.querySelector('[data-tk-shares="' + id + '"]');
+          const tkObj = d.tickets.find((x) => x.id === id);
+          const px = pEl ? Number(pEl.value) : (tkObj ? tkObj.refPrice : 0);
+          const sh = sEl ? Number(sEl.value) : (tkObj ? tkObj.shares : 0);
+          const rate = pEl && Number(pEl.getAttribute("data-tk-rate")) > 0 ? Number(pEl.getAttribute("data-tk-rate")) : 0.00015;
+          if (px > 0 && sh > 0) {
+            fEl.value = Math.max(1, px * sh * rate).toFixed(2);
+          }
+        };
+        container.querySelectorAll("[data-tk-price]").forEach((inp) => {
+          inp.addEventListener("input", () => recalcTkFee(inp.getAttribute("data-tk-price")));
+        });
+        container.querySelectorAll("[data-tk-shares]").forEach((inp) => {
+          inp.addEventListener("input", () => recalcTkFee(inp.getAttribute("data-tk-shares")));
+        });
+
         /* 平仓 / 加仓 / 减仓 / 首开 回写与撤销 */
         container.querySelectorAll("[data-tk-exec]").forEach((b) => {
           b.addEventListener("click", () => {
             const id = b.getAttribute("data-tk-exec");
             const pEl = container.querySelector('[data-tk-price="' + id + '"]');
             const sEl = container.querySelector('[data-tk-shares="' + id + '"]');
+            const fEl = container.querySelector('[data-tk-fee="' + id + '"]');
             const res = store.executeTicket(id, {
               fillPrice: pEl ? Number(pEl.value) : undefined,
-              shares: sEl ? Number(sEl.value) : undefined
+              shares: sEl ? Number(sEl.value) : undefined,
+              fee: fEl && fEl.value !== "" ? Number(fEl.value) : undefined
             });
             if (!res.ok) {
               ticketErrMap[id] = res.reason || "执行失败";
@@ -1727,7 +1839,79 @@
               return;
             }
             delete ticketErrMap[id];
-            notifyMutate("策略 B 执行票 " + id + " 已确认成交并更新在途持仓。", "tk-exec");
+            notifyMutate("策略 B 执行票 " + id + " 已确认成交并沉淀至资金台账。", "tk-exec", { ticketId: id, tradeMeta: res.tradeMeta || null });
+            render();
+          });
+        });
+
+        container.querySelectorAll("[data-tk-skip-ask]").forEach((b) => {
+          b.addEventListener("click", () => {
+            askingSkipAddId = b.getAttribute("data-tk-skip-ask");
+            render();
+          });
+        });
+
+        container.querySelectorAll("[data-tk-skip-cancel]").forEach((b) => {
+          b.addEventListener("click", () => {
+            askingSkipAddId = null;
+            render();
+          });
+        });
+
+        container.querySelectorAll("[data-skip-reason]").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            skipReasonMap[sel.getAttribute("data-skip-reason")] = sel.value;
+          });
+        });
+
+        container.querySelectorAll("[data-skip-note]").forEach((inp) => {
+          inp.addEventListener("input", () => {
+            skipNoteMap[inp.getAttribute("data-skip-note")] = inp.value;
+          });
+        });
+
+        container.querySelectorAll("[data-tk-skip-confirm]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const id = b.getAttribute("data-tk-skip-confirm");
+            const sel = container.querySelector('[data-skip-reason="' + id + '"]');
+            const noteInp = container.querySelector('[data-skip-note="' + id + '"]');
+            const reasonTag = sel ? sel.value : (skipReasonMap[id] || "big_yang_accel");
+            const noteVal = noteInp ? noteInp.value : (skipNoteMap[id] || "");
+            skipReasonMap[id] = reasonTag;
+            skipNoteMap[id] = noteVal;
+            askingSkipAddId = null;
+            store.skipTicket(id, { reasonTag, note: noteVal });
+            delete ticketErrMap[id];
+            notifyMutate("已记录本次加仓暂不执行（沉淀至策略评估归因复盘）。", "tk-skip-add");
+            render();
+          });
+        });
+
+        container.querySelectorAll("[data-modal-skip-reason]").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            skipReasonMap[sel.getAttribute("data-modal-skip-reason")] = sel.value;
+          });
+        });
+
+        container.querySelectorAll("[data-modal-skip-note]").forEach((inp) => {
+          inp.addEventListener("input", () => {
+            skipNoteMap[inp.getAttribute("data-modal-skip-note")] = inp.value;
+          });
+        });
+
+        container.querySelectorAll("[data-modal-skip-add]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const id = b.getAttribute("data-modal-skip-add");
+            const sel = container.querySelector('[data-modal-skip-reason="' + id + '"]');
+            const noteInp = container.querySelector('[data-modal-skip-note="' + id + '"]');
+            const reasonTag = sel ? sel.value : (skipReasonMap[id] || "big_yang_accel");
+            const noteVal = noteInp ? noteInp.value : (skipNoteMap[id] || "");
+            skipReasonMap[id] = reasonTag;
+            skipNoteMap[id] = noteVal;
+            askingSkipAddId = null;
+            store.skipTicket(id, { reasonTag, note: noteVal });
+            delete ticketErrMap[id];
+            notifyMutate("已记录该标的本次暂不加仓（沉淀至策略评估第 ④ 层持仓干预复盘）。", "tk-skip-add");
             render();
           });
         });
@@ -1745,9 +1929,10 @@
         container.querySelectorAll("[data-tk-undo]").forEach((b) => {
           b.addEventListener("click", () => {
             const id = b.getAttribute("data-tk-undo");
-            store.undoTicket(id);
+            if (askingSkipAddId === id) askingSkipAddId = null;
+            const res = store.undoTicket(id);
             delete ticketErrMap[id];
-            notifyMutate("已撤销策略 B 执行票 " + id + "。", "tk-undo");
+            notifyMutate("已撤销策略 B 执行票 " + id + " 并同步红冲台账流水。", "tk-undo", { ticketId: id, reversedTradeId: res && res.reversedTradeId ? res.reversedTradeId : null });
             render();
           });
         });
@@ -1793,17 +1978,23 @@
                 render();
               });
             });
+            const trimNoteInp = container.querySelector('[data-role="trim-note"]');
+            if (trimNoteInp) {
+              trimNoteInp.addEventListener("input", () => { trimNote = trimNoteInp.value; });
+            }
             const planTrimBtn = container.querySelector('[data-role="plan-trim-btn"]');
             if (planTrimBtn) {
               planTrimBtn.addEventListener("click", () => {
                 const autoReason = latestAbn ? latestAbn.kind : "manual_lock";
-                const res = store.planManualTrim(h.id, { ratio: trimRatio, reasonTag: autoReason });
+                const noteVal = trimNoteInp ? trimNoteInp.value : trimNote;
+                const res = store.planManualTrim(h.id, { ratio: trimRatio, reasonTag: autoReason, note: noteVal });
                 if (!res.ok) {
                   trimErr = res.reason || "发起计划失败";
                   render();
                   return;
                 }
                 trimErr = "";
+                trimNote = "";
                 notifyMutate("已将「" + h.name + "」提前减仓计划送入主屏待办，成交后在主屏填实际卖出价回写。", "plan-trim");
                 render();
               });

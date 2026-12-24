@@ -1683,6 +1683,7 @@
       let ps = null, co = null, tt = null, rt = null, qa = null;
       let anSb = null, anSpine = null;
       let pfStore = null, pfHoldings = null, pfLedger = null;
+      let isSyncingBreakout = false;
       let lgBackContext = null;
       let dtStore = null, dtRail = null, dtHdr = null, dtChart = null, dtTabs = null;
       let dtCurrentId = "516310"; // 默认展示实盘日频样本：银行 (516310.SH)
@@ -3618,6 +3619,20 @@
         },
         onOpenDividend(tab) {
           showDivFunnel({ tab: tab || "l3" });
+        },
+        onOpenBreakout(holdingId, retScope) {
+          showBreakoutDesk({
+            tab: "holdings",
+            backContext: {
+              labelExample: "← 返回当前持仓",
+              labelAbstract: "← 返回 03 派生持仓",
+              returnRoute: "holdings",
+              returnScope: retScope || "breakout"
+            }
+          });
+          if (holdingId) {
+            ai.logEvent("已从「当前持仓」直达「策略 B · 持仓管理」查看 60 根 K 线与分批明细。");
+          }
         }
       });
 
@@ -3661,6 +3676,29 @@
         },
         onExportCsv(filename, count) {
           ai.logEvent("已导出「" + filename + "」（共 " + count + " 条台账流水）。");
+        },
+        onReverseEntry(info) {
+          if (
+            info &&
+            info.kind === "trades" &&
+            info.origTrade &&
+            info.origTrade.strategyId === "breakout" &&
+            info.origTrade.ticketId &&
+            brkStore
+          ) {
+            isSyncingBreakout = true;
+            try {
+              const undone = brkStore.undoTicket(info.origTrade.ticketId);
+              if (undone && undone.ok) {
+                const snap = undone.data || brkStore.compute();
+                if (pfStore && pfStore.syncBreakoutSnapshot) pfStore.syncBreakoutSnapshot(snap);
+                syncBreakoutWorkbenchTodos(snap, "资金台账已红冲策略 B 成交并同步还原持仓");
+                if (brkView) brkView.refresh();
+              }
+            } finally {
+              isSyncingBreakout = false;
+            }
+          }
         },
         onLedgerMutate(msg) {
           if (rt && msg) {
@@ -3866,6 +3904,19 @@
           pullStrategyACashFromLedger();
           syncDecisionAll(false);
           if (dvView) dvView.refresh();
+          if (!isSyncingBreakout && brkStore && pfStore.getSummary) {
+            const pfCashB = Number(pfStore.getSummary("breakout").liquidCash || 0);
+            const brkCash = Number(brkStore.compute().cashPool || 0);
+            if (Math.abs(pfCashB - brkCash) > 0.005) {
+              isSyncingBreakout = true;
+              try {
+                brkStore.setCashPool(pfCashB);
+                if (brkView) brkView.refresh();
+              } finally {
+                isSyncingBreakout = false;
+              }
+            }
+          }
         });
       }
 
@@ -4110,6 +4161,14 @@
 
       /* ========== 挂载策略 B · 趋势突破（开仓审图 & 持仓管理） ========== */
       brkStore = window.PPBModules.breakoutEngine.createStore();
+      if (pfStore && pfStore.syncBreakoutSnapshot) {
+        isSyncingBreakout = true;
+        try {
+          pfStore.syncBreakoutSnapshot(brkStore.compute());
+        } finally {
+          isSyncingBreakout = false;
+        }
+      }
       function syncBreakoutWorkbenchTodos(snap, msg) {
         if (!tt || !snap) return;
 
@@ -4179,12 +4238,36 @@
         viewMode: currentView,
         mode: sceneToDtMode(),
         onBack() {
+          const retRoute = brkBackContext && brkBackContext.returnRoute;
+          const retScope = brkBackContext && brkBackContext.returnScope;
           brkBackContext = null;
           brkView.setBackContext(null);
-          showWorkbench(true);
+          if (retRoute === "holdings") {
+            showHoldings({ scope: retScope || "breakout" });
+          } else {
+            showWorkbench(true);
+          }
         },
         onMutate(msg, meta) {
           const snap = (meta && meta.data) || (brkStore && brkStore.compute());
+          if (pfStore) {
+            isSyncingBreakout = true;
+            try {
+              if (meta && meta.action === "tk-exec" && meta.tradeMeta && pfStore.recordBreakoutTrade) {
+                const tradeId = pfStore.recordBreakoutTrade(meta.tradeMeta);
+                if (tradeId && meta.ticketId && brkStore && brkStore.setTicketTradeId) {
+                  brkStore.setTicketTradeId(meta.ticketId, tradeId);
+                }
+              } else if (meta && meta.action === "tk-undo" && meta.reversedTradeId && pfStore.reverseBreakoutTrade) {
+                pfStore.reverseBreakoutTrade(meta.reversedTradeId);
+              }
+              if (pfStore.syncBreakoutSnapshot) {
+                pfStore.syncBreakoutSnapshot(snap);
+              }
+            } finally {
+              isSyncingBreakout = false;
+            }
+          }
           syncBreakoutWorkbenchTodos(snap, msg);
           ai.logEvent(msg);
         }
@@ -4296,6 +4379,7 @@
       fmSettings = window.PPBModules.settingsHub.mount(document.getElementById("fm-slot-settings"), {
         portfolioStore: pfStore,
         trendStore: dtStore,
+        breakoutStore: brkStore,
         fixedHeight: true,
         viewMode: currentView,
         mode: sceneToDtMode(),
@@ -4310,10 +4394,12 @@
         },
         onSaved(info) {
           if (typeof pullStrategyACashFromLedger === "function") pullStrategyACashFromLedger();
+          if (pfStore && pfStore.syncBreakoutSnapshot && brkStore) pfStore.syncBreakoutSnapshot(brkStore.compute());
           syncDecisionAll(false);
           syncDetailAll();
           if (pfHoldings) pfHoldings.refresh();
           if (pfLedger) pfLedger.refresh();
+          if (brkView) brkView.refresh();
           if (dvView) dvView.refresh();
           if (rt && rt.syncSchedules && pfStore && pfStore.getRoutineSchedules) {
             rt.syncSchedules(pfStore.getRoutineSchedules());

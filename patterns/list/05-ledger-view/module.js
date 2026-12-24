@@ -52,7 +52,7 @@
     const fmtPrice = (v) => (PS ? PS.fmtPrice(v) : String(v));
     const fmtTradePrice = (v, sid, type) => {
       if (v === null || v === undefined || Number.isNaN(v)) return "—";
-      if (sid === "dividend" && type !== "bond_park" && type !== "bond_redeem") return Number(v).toFixed(2);
+      if ((sid === "dividend" || sid === "breakout") && type !== "bond_park" && type !== "bond_redeem") return Number(v).toFixed(2);
       return fmtPrice(v);
     };
 
@@ -75,9 +75,16 @@
         ? syms.find((x) => x.code === targetCode)
         : syms[0];
       if (pick) {
-        const dps = s === "dividend" ? Number(pick.dps || 0.30) : 0.05;
+        const isStockStrat = s === "dividend" || s === "breakout";
+        const dps = s === "dividend" ? Number(pick.dps || 0.30) : s === "breakout" ? 0.20 : 0.05;
         const gross = Number((pick.shares * dps).toFixed(2));
-        const tax = (s === "dividend" && !pick.taxFree) ? Number((gross * 0.10).toFixed(2)) : 0;
+        const held = Number(pick.heldDays || 0);
+        const taxRate = s === "dividend"
+          ? (pick.taxFree ? 0 : 0.10)
+          : s === "breakout"
+            ? (held >= 365 ? 0 : held < 30 ? 0.20 : 0.10)
+            : 0;
+        const tax = taxRate > 0 ? Number((gross * taxRate).toFixed(2)) : 0;
         const netAmt = Math.max(0, Number((gross - tax).toFixed(2)));
         divDraft = {
           strategyId: s,
@@ -85,12 +92,18 @@
           name: pick.name,
           code: pick.code,
           shares: pick.shares,
-          dps: s === "dividend" ? Number(dps.toFixed(2)) : Number(dps.toFixed(3)),
+          dps: isStockStrat ? Number(dps.toFixed(2)) : Number(dps.toFixed(3)),
           tax,
           netAmt,
           taxHint: s === "dividend"
-            ? (pick.taxFree ? "持股满 1 年免税 (0%)" : ("持股 " + (pick.heldDays || 0) + " 天 · 未满 1 年预估 10% 红利税"))
-            : "ETF 基金分红免红利税"
+            ? (pick.taxFree ? "持股满 1 年免税 (0%)" : ("持股 " + held + " 天 · 未满 1 年预估 10% 红利税"))
+            : s === "breakout"
+              ? (held >= 365
+                  ? "个股持股满 1 年免红利税 (0%)"
+                  : held < 30
+                    ? ("个股持股 " + held + " 天（不足 1 月预估 20% 红利税）")
+                    : ("个股持股 " + held + " 天（1 月~1 年预估 10% 红利税）"))
+              : "ETF 基金分红免红利税"
         };
       } else {
         divDraft = {
@@ -308,6 +321,11 @@
           "</div>" +
         "</div>";
 
+      const sumB = store.getSummary ? store.getSummary("breakout") : null;
+      const b1R = (sumB && sumB.baseRisk1R) || 2000;
+      const b1RPctStr = bB.totalAssets > 0 ? ((b1R / bB.totalAssets) * 100).toFixed(1) + "%" : "—";
+      const bRoleTitle = "持仓 ¥" + fmtMoney(bB.strategyMv) + " · 活期 ¥" + fmtMoney(bB.liquidCash) + " · 停泊债 ¥" + fmtMoney(bB.parkingMv) + " · 基准 1R ¥" + fmtMoney(b1R) + "（占账本 B 总资产 " + b1RPctStr + "，建议安全带 1.0% ~ 2.0%）";
+
       return (
         '<div class="pf-lg-hub">' +
           /* 1. 外部结余注入直出条 */
@@ -344,7 +362,7 @@
             '<div class="pf-lg-book pf-lg-book--b' + (scope === "breakout" ? " is-active" : "") + '" data-book-pick="breakout" title="点击按账本 B 筛选下方流水">' +
               '<div class="pf-lg-book-hd">' +
                 '<span class="pf-lg-book-name">账本 B · 趋势突破</span>' +
-                '<span class="pf-lg-book-role">独立专户 · 上限 ' + bCapStr + "</span>" +
+                '<span class="pf-lg-book-role" title="' + escapeHtml(bRoleTitle) + '">持仓 ¥' + fmtMoney(bB.strategyMv) + " · 1R " + b1RPctStr + "</span>" +
               "</div>" +
               '<div class="pf-lg-book-main">' +
                 '<span class="pf-lg-book-eq">¥' + fmtMoney(bB.totalAssets) + "</span>" +
@@ -633,7 +651,7 @@
             (showStratCol ? "<td>" + escapeHtml(d.strategyLabel) + "</td>" : "") +
             "<td><strong>" + escapeHtml(d.name) + '</strong><span class="pf-lg-code">' + escapeHtml(d.code) + "</span></td>" +
             '<td class="pf-lg-num">' + (d.shares ? d.shares.toLocaleString("zh-CN") : "—") + "</td>" +
-            '<td class="pf-lg-num">' + (d.dps ? (d.strategyId === "dividend" ? Number(d.dps).toFixed(2) : Number(d.dps).toFixed(3)) : "—") + "</td>" +
+            '<td class="pf-lg-num">' + (d.dps ? ((d.strategyId === "dividend" || d.strategyId === "breakout") ? Number(d.dps).toFixed(2) : Number(d.dps).toFixed(3)) : "—") + "</td>" +
             '<td class="pf-lg-num">' + fmtFee(d.tax) + "</td>" +
             '<td class="pf-lg-num pf-lg-pos">¥' + fmtSigned(d.netAmt) + "</td>" +
             "<td>" + escapeHtml(d.dest) + "</td>" +
@@ -1245,7 +1263,11 @@
         b.addEventListener("click", () => {
           const id = b.getAttribute("data-do-rev");
           confirmReverseId = null;
-          store.reverseEntry(activeTab, id);
+          const origTrade = activeTab === "trades"
+            ? store.getTrades("all", {}).find((t) => t.id === id) || null
+            : null;
+          const ok = store.reverseEntry(activeTab, id);
+          if (ok && opts.onReverseEntry) opts.onReverseEntry({ kind: activeTab, id, origTrade });
           if (opts.onLedgerMutate) opts.onLedgerMutate("已撤销/红冲流水 " + id + "（同批资金已同步回退）。");
           render(true);
         });

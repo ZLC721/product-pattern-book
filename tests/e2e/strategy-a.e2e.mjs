@@ -495,7 +495,7 @@ async function main() {
       await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-ltab="trades"]').click();`);
       await sleep(100);
       const tradeTabText = await cdp.evalJs(`return document.querySelector('#pf-slot-ledger [data-ltab="trades"]').textContent.trim();`);
-      assert.equal(tradeTabText, "成交台账 (6)");
+      assert.equal(tradeTabText, "成交台账 (9)");
     });
 
     await step("系统设置 / 趋势划分 / 策略评估四页签切换 + 策略 A 市场环境全池 12 标的与电风扇指标校验", async () => {

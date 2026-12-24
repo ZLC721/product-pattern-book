@@ -405,7 +405,9 @@
       const fillPrice = Number(o.fillPrice) > 0 ? Number(o.fillPrice) : snap.topOrder.limitPrice;
       const shares = Number(o.shares) >= 100 ? Math.floor(Number(o.shares) / 100) * 100 : snap.topOrder.shares;
       const grossAmt = Number((fillPrice * shares).toFixed(2));
-      const fee = o.fee !== undefined ? Math.max(0, Number(o.fee) || 0) : Number(Math.max(1, grossAmt * 0.00025).toFixed(2));
+      const fee = o.fee !== undefined && o.fee !== null && o.fee !== "" && Number.isFinite(Number(o.fee))
+        ? Math.max(0, Number(Number(o.fee).toFixed(2)))
+        : Number(Math.max(1, grossAmt * 0.00025).toFixed(2));
       const prevCooldown = cooldownMap[snap.topOrder.code] ? Object.assign({}, cooldownMap[snap.topOrder.code]) : null;
       const res = portfolioStore
         ? portfolioStore.recordDividendBuy({
@@ -534,12 +536,14 @@
       return { ok: true, data: compute() };
     }
 
-    function executeL4Delist(code, fillPrice) {
+    function executeL4Delist(code, fillPrice, fillFee) {
       if (!portfolioStore) return { ok: false, reason: "未绑定账本存储" };
+      const hasCustomFee = fillFee !== undefined && fillFee !== null && fillFee !== "" && Number.isFinite(Number(fillFee));
       const res = portfolioStore.recordDividendDelist({
         date: currentDate,
         code,
         price: Number(fillPrice) > 0 ? Number(fillPrice) : undefined,
+        fee: hasCustomFee ? Math.max(0, Number(Number(fillFee).toFixed(2))) : undefined,
         note: "策略 C · 年度除名清仓（回流红利待投池）"
       });
       if (!res.ok) return res;
@@ -548,6 +552,7 @@
         name: res.name || code,
         shares: res.shares || 0,
         price: res.price || Number(fillPrice) || 0,
+        fee: res.fee,
         netProceeds: res.netProceeds,
         tradeId: res.tradeId
       });

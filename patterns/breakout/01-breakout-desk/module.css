@@ -1558,6 +1558,24 @@
   width: 66px;
 }
 
+.brk-pf-pair {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.brk-inp--px {
+  width: 56px;
+  padding: 0 5px;
+}
+
+.brk-inp--fee {
+  width: 48px;
+  padding: 0 5px;
+  font-weight: 500;
+}
+
 .brk-inp:disabled {
   background: var(--surface-tint);
   color: var(--text-secondary);
@@ -2063,12 +2081,17 @@
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 268px;
+  grid-template-columns: minmax(0, 1fr) 280px;
   overflow: hidden;
 }
 
 .brk-panel--modal {
   border-left: 1px solid var(--border);
+}
+
+.brk-panel--modal .brk-risk-head .brk-panel-title,
+.brk-panel--modal .brk-risk-head .brk-base-hint {
+  white-space: nowrap;
 }
 
 .brk-modal-switch {
@@ -2107,4 +2130,69 @@
   color: var(--highlight-text);
   font-size: 11px;
   font-weight: 600;
+}
+
+/* 持仓管理行内「暂不加仓」原因速选（原位替换，0px 列漂移） */
+.brk-skip-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.brk-sel-inline {
+  flex: 0 0 132px;
+  height: 22px;
+  font-size: 11px;
+}
+
+.brk-note-inp {
+  width: 100%;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11px;
+  outline: none;
+  transition: border-color 0.12s ease;
+}
+
+.brk-note-inp:focus {
+  border-color: var(--btn-primary-bg);
+}
+
+.brk-note-inline {
+  flex: 1 1 auto;
+  min-width: 80px;
+  height: 22px;
+}
+
+.brk-skip-add-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px dashed rgba(140, 93, 40, 0.34);
+  background: #fdfaf3;
+  font-size: 11px;
+}
+
+.brk-skip-add-top {
+  color: var(--text-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brk-skip-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }

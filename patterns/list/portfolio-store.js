@@ -12,7 +12,7 @@
   const STRATEGIES = [
     { id: "all", labelEx: "全盘汇总", labelAbs: "全业务线汇总", planned: false, supportsLots: false, supportsTrend: false, supportsExit: false },
     { id: "rotation", labelEx: "策略 A · 周期轮动", labelAbs: "业务线 A", planned: false, supportsLots: true, supportsTrend: true, supportsExit: true },
-    { id: "breakout", labelEx: "策略 B · 趋势突破", labelAbs: "业务线 B", planned: true, assetNote: "个股持仓 · 策略规则待后续设计", supportsLots: false, supportsTrend: false, supportsExit: false },
+    { id: "breakout", labelEx: "策略 B · 趋势突破", labelAbs: "业务线 B", planned: false, assetNote: "个股突破 · 固定 1R / 单票最多加 3 次", supportsLots: false, supportsTrend: false, supportsExit: false, supportsBreakoutView: true },
     { id: "dividend", labelEx: "策略 C · 永续红利", labelAbs: "业务线 C", planned: false, assetNote: "个股收租 · L1–L4 股息漏斗", supportsLots: false, supportsTrend: false, supportsExit: false, supportsDividendView: true }
   ];
 
@@ -152,17 +152,26 @@
       },
       /* 各账本历史最高水位线（High-Water Mark，仅突破 HWM 的新增净利润可分流） */
       hwmByStrategy: {
-        rotation: 36500,
+        rotation: 768000,
         breakout: 10200,
         dividend: 18200
       },
+      breakoutMeta: {
+        baseRisk1R: 2000,
+        maxAddCount: 3,
+        totalLockedProfitYuan: 0,
+        totalLockedProfitR: 0,
+        totalOccupiedRiskYuan: 0,
+        totalOccupiedRiskR: 0,
+        totalPnlR: 0
+      },
       lots: [
-        /* 策略 A · 周期轮动（独立批次 ETF + 1 笔现金停泊债券） */
-        { lotId: "2026-11-银行", strategyId: "rotation", etfId: "516310", name: "银行", code: "516310.SH", track: "金融地产", buyDate: "2026-11-02", shares: 5000, buyPrice: 1.450, curPrice: 1.494, peakPrice: 1.520, riskLine: 1.368, isParking: false },
-        { lotId: "2026-10-银行", strategyId: "rotation", etfId: "516310", name: "银行", code: "516310.SH", track: "金融地产", buyDate: "2026-10-09", shares: 3000, buyPrice: 1.412, curPrice: 1.494, peakPrice: 1.520, riskLine: 1.368, isParking: false },
-        { lotId: "2026-10-芯片", strategyId: "rotation", etfId: "516350", name: "芯片", code: "516350.SH", track: "科技", buyDate: "2026-10-09", shares: 3000, buyPrice: 1.290, curPrice: 1.350, peakPrice: 1.410, riskLine: 1.269, isParking: false },
-        { lotId: "2026-10-央企红利", strategyId: "rotation", etfId: "561580", name: "央企红利", code: "561580.SH", track: "红利低波", buyDate: "2026-10-09", shares: 6000, buyPrice: 1.260, curPrice: 1.288, peakPrice: 1.310, riskLine: 1.179, isParking: false },
-        { lotId: "2026-11-医药龙头", strategyId: "rotation", etfId: "512010", name: "医药龙头", code: "512010.SH", track: "医药", buyDate: "2026-11-02", shares: 8000, buyPrice: 0.375, curPrice: 0.387, peakPrice: 0.398, riskLine: 0.358, isParking: false },
+        /* 策略 A · 周期轮动（独立批次 ETF + 1 笔现金停泊债券；量级对齐真实三账本进攻盘占比） */
+        { lotId: "2026-11-银行", strategyId: "rotation", etfId: "516310", name: "银行", code: "516310.SH", track: "金融地产", buyDate: "2026-11-02", shares: 140000, buyPrice: 1.450, curPrice: 1.494, peakPrice: 1.520, riskLine: 1.368, isParking: false },
+        { lotId: "2026-10-银行", strategyId: "rotation", etfId: "516310", name: "银行", code: "516310.SH", track: "金融地产", buyDate: "2026-10-09", shares: 90000, buyPrice: 1.412, curPrice: 1.494, peakPrice: 1.520, riskLine: 1.368, isParking: false },
+        { lotId: "2026-10-芯片", strategyId: "rotation", etfId: "516350", name: "芯片", code: "516350.SH", track: "科技", buyDate: "2026-10-09", shares: 100000, buyPrice: 1.290, curPrice: 1.350, peakPrice: 1.410, riskLine: 1.269, isParking: false },
+        { lotId: "2026-10-央企红利", strategyId: "rotation", etfId: "561580", name: "央企红利", code: "561580.SH", track: "红利低波", buyDate: "2026-10-09", shares: 140000, buyPrice: 1.260, curPrice: 1.288, peakPrice: 1.310, riskLine: 1.179, isParking: false },
+        { lotId: "2026-11-医药龙头", strategyId: "rotation", etfId: "512010", name: "医药龙头", code: "512010.SH", track: "医药", buyDate: "2026-11-02", shares: 290000, buyPrice: 0.375, curPrice: 0.387, peakPrice: 0.398, riskLine: 0.358, isParking: false },
         { lotId: "2026-10-家电", strategyId: "rotation", etfId: "159996", name: "家电", code: "159996.SZ", track: "消费", buyDate: "2026-10-09", shares: 5000, buyPrice: 1.410, curPrice: 1.372, peakPrice: 1.542, riskLine: 1.388, stickyStopSince: "2026-11-27", stickyStopOverdue: 2, isParking: false },
         { lotId: "停泊-低波债券A", strategyId: "rotation", etfId: "511380", name: "低波债券 A", code: "511010.SH", track: "现金停泊", buyDate: "2026-09-15", shares: 300, buyPrice: 9.960, curPrice: 10.000, peakPrice: 10.010, riskLine: null, isParking: true },
         /* 策略 C · 永续红利（脱敏示例收租个股 · 永不止损，按常规 DPS 核算预期年分红与 YoC） */
@@ -173,6 +182,9 @@
         { lotId: "C-600105", strategyId: "dividend", etfId: "600105", name: "北方路桥", code: "600105.SH", track: "基建交运", assetType: "高息个股", buyDate: "2024-11-05", shares: 1200, buyPrice: 7.500, curPrice: 6.800, peakPrice: 7.950, riskLine: null, dps: 0.18, l4Status: "alert", l4Note: "连续 2 年常规 DPS 较峰值下滑超红线，建议年度体检除名清仓", isParking: false }
       ],
       trades: [
+        { id: "TR-1008", date: "2026-11-26", strategyId: "breakout", type: "buy", name: "自动化装备 F", code: "300811.SZ", lotId: "B-300811", price: 26.95, shares: 300, grossAmt: 8085.00, fee: 1.21, netCashflow: -8086.21, realizedPnl: null, note: "中继突破·实盈加仓 (2/3)", reversed: false, reversalOf: null },
+        { id: "TR-1007", date: "2026-11-21", strategyId: "breakout", type: "buy", name: "海洋工程 G", code: "601822.SH", lotId: "B-601822", price: 20.12, shares: 200, grossAmt: 4024.00, fee: 1.00, netCashflow: -4025.00, realizedPnl: null, note: "平台突破·实盈加仓 (3/3 满额)", reversed: false, reversalOf: null },
+        { id: "TR-1006", date: "2026-11-05", strategyId: "breakout", type: "buy", name: "自动化装备 F", code: "300811.SZ", lotId: "B-300811", price: 22.72, shares: 1300, grossAmt: 29536.00, fee: 4.43, netCashflow: -29540.43, realizedPnl: null, note: "中继突破·首次开仓 (1R)", reversed: false, reversalOf: null },
         { id: "TR-1005", date: "2026-11-12", strategyId: "rotation", type: "sell", name: "日经", code: "513880.SH", lotId: "2026-09-日经", price: 1.415, shares: 4000, grossAmt: 5660.00, fee: 0.57, netCashflow: 5659.43, realizedPnl: -320.57, note: "触发风控预警清仓", reversed: false, reversalOf: null },
         { id: "TR-1004", date: "2026-11-02", strategyId: "rotation", type: "buy", name: "银行", code: "516310.SH", lotId: "2026-11-银行", price: 1.450, shares: 5000, grossAmt: 7250.00, fee: 0.73, netCashflow: -7250.73, realizedPnl: null, note: "周期配置买入", reversed: false, reversalOf: null },
         { id: "TR-1003", date: "2026-11-02", strategyId: "rotation", type: "buy", name: "医药龙头", code: "512010.SH", lotId: "2026-11-医药龙头", price: 0.375, shares: 8000, grossAmt: 3000.00, fee: 0.30, netCashflow: -3000.30, realizedPnl: null, note: "周期配置买入", reversed: false, reversalOf: null },
@@ -228,9 +240,11 @@
       const nearRisk = distToRiskPct !== null && distToRiskPct <= 0.04;
       const stickyStop = Boolean(l.stickyStopSince && !l.isParking);
       const stickyRebounded = Boolean(stickyStop && l.riskLine && l.curPrice >= l.riskLine);
-      const breachedRisk = (distToRiskPct !== null && distToRiskPct < 0) || stickyStop;
+      const breachedRisk = Boolean(l.stopTriggered) || (distToRiskPct !== null && distToRiskPct < 0) || stickyStop;
       const meta = getStrategyMeta(l.strategyId);
-      const assetType = l.isParking ? "现金停泊" : (l.assetType || (meta && meta.id === "rotation" ? "ETF 基金" : "个股"));
+      const assetType = l.isParking
+        ? "现金停泊"
+        : (l.assetType || (meta && meta.id === "rotation" ? "ETF 基金" : meta && meta.id === "breakout" ? "突破个股" : "个股"));
       const dps = Number(l.dps || 0);
       const expectedAnnualDiv = dps > 0 ? Number((l.shares * dps).toFixed(2)) : 0;
       const yocPct = costVal > 0 && expectedAnnualDiv > 0 ? expectedAnnualDiv / costVal : 0;
@@ -261,7 +275,23 @@
         heldDays,
         taxFree,
         l4Status: l.l4Status || "ok",
-        l4Note: l.l4Note || ""
+        l4Note: l.l4Note || "",
+        sub: l.sub || "",
+        subShort: l.subShort || "",
+        industry: l.industry || "",
+        firstEntryPrice: l.firstEntryPrice || l.buyPrice,
+        riskUnitR: l.riskUnitR || 0,
+        addCount: l.addCount || 0,
+        maxAddCount: l.maxAddCount || 3,
+        stopTriggered: Boolean(l.stopTriggered),
+        breakeven: Boolean(l.breakeven),
+        lockedProfitYuan: l.lockedProfitYuan || 0,
+        lockedProfitR: l.lockedProfitR || 0,
+        occupiedRiskYuan: l.occupiedRiskYuan || 0,
+        freeRiskYuan: l.freeRiskYuan || 0,
+        canAddNow: Boolean(l.canAddNow),
+        releasedShares: l.releasedShares || 0,
+        pnlR: l.pnlR || 0
       });
     }
 
@@ -298,6 +328,12 @@
       const strategyCostVal = strategyLots.reduce((s, l) => s + l.costVal, 0);
       const expectedAnnualDiv = Number(strategyLots.reduce((s, l) => s + (l.expectedAnnualDiv || 0), 0).toFixed(2));
       const portfolioYocPct = strategyCostVal > 0 ? (expectedAnnualDiv / strategyCostVal) : 0;
+      const bm = state.breakoutMeta || {};
+      const baseRisk1R = Number(bm.baseRisk1R || 2000);
+      const breakoutLots = strategyLots.filter((l) => l.strategyId === "breakout");
+      const totalLockedProfitYuan = Number(breakoutLots.reduce((s, l) => s + Math.max(0, l.lockedProfitYuan || 0), 0).toFixed(2));
+      const totalOccupiedRiskYuan = Number(breakoutLots.reduce((s, l) => s + Math.max(0, l.occupiedRiskYuan || 0), 0).toFixed(2));
+      const totalPnlR = baseRisk1R > 0 ? Number((breakoutLots.reduce((s, l) => s + l.pnlAmt, 0) / baseRisk1R).toFixed(2)) : 0;
 
       return {
         scope: scope || "all",
@@ -311,6 +347,13 @@
         totalDividends: Number(totalDividends.toFixed(2)),
         expectedAnnualDiv,
         portfolioYocPct,
+        baseRisk1R,
+        maxAddCount: Number(bm.maxAddCount || 3),
+        totalLockedProfitYuan,
+        totalLockedProfitR: baseRisk1R > 0 ? Number((totalLockedProfitYuan / baseRisk1R).toFixed(2)) : 0,
+        totalOccupiedRiskYuan,
+        totalOccupiedRiskR: baseRisk1R > 0 ? Number((totalOccupiedRiskYuan / baseRisk1R).toFixed(2)) : 0,
+        totalPnlR,
         totalFees: Number(Math.max(0, totalFees).toFixed(2)),
         realizedPnl: Number(realizedPnl.toFixed(2)),
         netExternal: Number(netExternal.toFixed(2)),
@@ -388,6 +431,7 @@
         const breachedRisk = g.lots.some((l) => l.breachedRisk);
         const l4Alert = g.lots.some((l) => !l.isParking && l.l4Status === "alert");
         const isDividendOnly = g.strategyIds.size === 1 && g.strategyIds.has("dividend");
+        const isBreakoutOnly = g.strategyIds.size === 1 && g.strategyIds.has("breakout");
         const firstLot = g.lots[0] || {};
         const expectedAnnualDiv = Number(g.lots.reduce((s, l) => s + (l.expectedAnnualDiv || 0), 0).toFixed(2));
         const yocPct = g.costVal > 0 ? (expectedAnnualDiv / g.costVal) : 0;
@@ -401,6 +445,7 @@
           assetType: g.assetType,
           isParking: g.isParking,
           isDividendOnly,
+          isBreakoutOnly,
           canOpenTrend,
           strategyLabel: Array.from(g.strategies).join(" / "),
           strategyIds: Array.from(g.strategyIds),
@@ -422,6 +467,17 @@
           buyDate: firstLot.buyDate || "",
           l4Status: l4Alert ? "alert" : (firstLot.l4Status || "ok"),
           l4Note: firstLot.l4Note || "",
+          holdingId: firstLot.lotId || "",
+          subShort: firstLot.subShort || "",
+          addCount: firstLot.addCount || 0,
+          maxAddCount: firstLot.maxAddCount || 3,
+          stopTriggered: Boolean(firstLot.stopTriggered),
+          breakeven: Boolean(firstLot.breakeven),
+          lockedProfitYuan: firstLot.lockedProfitYuan || 0,
+          lockedProfitR: firstLot.lockedProfitR || 0,
+          canAddNow: Boolean(firstLot.canAddNow),
+          releasedShares: firstLot.releasedShares || 0,
+          pnlR: firstLot.pnlR || 0,
           marketVal: Number(g.marketVal.toFixed(2)),
           costVal: Number(g.costVal.toFixed(2)),
           pnlAmt,
@@ -1408,7 +1464,7 @@
         reversalOf: null
       });
       emit();
-      return { ok: true, tradeId: tid, netProceeds, realizedPnl, shares: sellShares, price, name: lot.name, code: lot.code };
+      return { ok: true, tradeId: tid, fee, netProceeds, realizedPnl, shares: sellShares, price, name: lot.name, code: lot.code };
     }
 
     function undoDividendDelist(undoInfo) {
@@ -1794,6 +1850,121 @@
       return reverseEntry("transfers", first.id);
     }
 
+    /* 同步策略 B（趋势突破）实时在途持仓与现金池，确保「当前持仓 / 全盘汇总」与策略 B 作业台单一事实源一致 */
+    function syncBreakoutSnapshot(snap) {
+      if (!snap) return;
+      const kept = state.lots.filter((l) => l.strategyId !== "breakout" || l.isParking);
+      const brkLots = (snap.holdings || [])
+        .filter((h) => h.shares > 0)
+        .map((h) => {
+          const bars = h.bars || [];
+          const startIdx = Math.max(0, h.entryBarIdx || 0);
+          let peakP = Math.max(h.curPrice || 0, h.avgCost || 0);
+          for (let i = startIdx; i < bars.length; i++) {
+            const bh = Number(bars[i].h || bars[i].c || 0);
+            if (bh > peakP) peakP = bh;
+          }
+          return {
+            lotId: h.id,
+            strategyId: "breakout",
+            etfId: h.code,
+            name: h.name,
+            code: h.code,
+            track: h.subLabel || "平台突破",
+            assetType: "突破个股",
+            buyDate: h.entryDate || "2026-11-01",
+            shares: h.shares,
+            buyPrice: h.avgCost,
+            curPrice: h.curPrice,
+            peakPrice: Number(peakP.toFixed(2)),
+            riskLine: h.curStop,
+            isParking: false,
+            sub: h.sub || "platform",
+            subShort: h.subShort || "平台",
+            industry: h.industry || "",
+            firstEntryPrice: h.firstEntryPrice || h.avgCost,
+            riskUnitR: h.riskUnitR || snap.baseRisk1R || 2000,
+            addCount: h.addCount || 0,
+            maxAddCount: h.maxAddCount || snap.maxAddCount || 3,
+            stopTriggered: Boolean(h.stopTriggered),
+            breakeven: Boolean(h.breakeven),
+            lockedProfitYuan: h.lockedProfitYuan || 0,
+            lockedProfitR: h.lockedProfitR || 0,
+            occupiedRiskYuan: h.occupiedRiskYuan || 0,
+            freeRiskYuan: h.freeRiskYuan || 0,
+            canAddNow: Boolean(h.fourGates && h.fourGates.allPass),
+            releasedShares: (h.fourGates && h.fourGates.releasedShares) || 0,
+            pnlR: h.pnlR || 0
+          };
+        });
+      state.lots = kept.concat(brkLots);
+      if (snap.cashPool !== undefined && snap.cashPool !== null) {
+        state.cashByStrategy.breakout = Number(Number(snap.cashPool).toFixed(2));
+      }
+      const totalOcc = brkLots.reduce((s, l) => s + Math.max(0, l.occupiedRiskYuan || 0), 0);
+      const r1 = Number(snap.baseRisk1R || 2000);
+      state.breakoutMeta = {
+        baseRisk1R: r1,
+        maxAddCount: Number(snap.maxAddCount || 3),
+        totalLockedProfitYuan: Number(snap.totalLockedProfitYuan || 0),
+        totalLockedProfitR: Number(snap.totalLockedProfitR || 0),
+        totalOccupiedRiskYuan: Number(totalOcc.toFixed(2)),
+        totalOccupiedRiskR: r1 > 0 ? Number((totalOcc / r1).toFixed(2)) : 0,
+        totalPnlR: Number(snap.totalPnlR || 0)
+      };
+      if (state.hwmByStrategy.breakout <= 12000 && snap.totalAssets > 50000) {
+        state.hwmByStrategy.breakout = Math.round(snap.totalAssets * 0.96);
+      }
+      emit();
+    }
+
+    /* 记录策略 B 作业台确认成交（开仓/加仓/止损平仓/提前减仓），现金与持仓由 syncBreakoutSnapshot 原子同步 */
+    function recordBreakoutTrade(entry) {
+      if (!entry) return null;
+      const id = nextId("TR");
+      state.trades.unshift({
+        id,
+        date: entry.date || "2026-12-01",
+        strategyId: "breakout",
+        type: entry.type || "buy",
+        name: entry.name || "策略 B 标的",
+        code: entry.code || "",
+        lotId: entry.lotId || "",
+        ticketId: entry.ticketId || null,
+        price: Number(Number(entry.price || 0).toFixed(2)),
+        shares: Math.max(0, Math.round(Number(entry.shares || 0))),
+        grossAmt: Number(Number(entry.grossAmt || 0).toFixed(2)),
+        fee: Number(Number(entry.fee || 0).toFixed(2)),
+        netCashflow: Number(Number(entry.netCashflow || 0).toFixed(2)),
+        realizedPnl: entry.realizedPnl === null || entry.realizedPnl === undefined ? null : Number(Number(entry.realizedPnl).toFixed(2)),
+        note: entry.note || "策略 B 作业台执行",
+        reversed: false,
+        reversalOf: null
+      });
+      emit();
+      return id;
+    }
+
+    /* 策略 B 作业台撤销执行票时同步红冲对应成交流水（不重复改动现金，由 syncBreakoutSnapshot 统一对齐） */
+    function reverseBreakoutTrade(tradeId) {
+      if (!tradeId) return false;
+      const orig = state.trades.find((t) => t.id === tradeId);
+      if (!orig || orig.reversed || orig.reversalOf) return false;
+      orig.reversed = true;
+      state.trades.unshift(Object.assign({}, orig, {
+        id: nextId("TR"),
+        shares: -orig.shares,
+        grossAmt: -orig.grossAmt,
+        netCashflow: -orig.netCashflow,
+        realizedPnl: orig.realizedPnl !== null && orig.realizedPnl !== undefined ? -orig.realizedPnl : null,
+        note: "[红冲] 策略 B 撤销原单 " + orig.id,
+        reversed: false,
+        reversalOf: orig.id
+      }));
+      emit();
+      return true;
+    }
+
     return {
       STRATEGIES,
       STRATEGY_SHORT,
@@ -1807,6 +1978,9 @@
           if (i !== -1) listeners.splice(i, 1);
         };
       },
+      syncBreakoutSnapshot,
+      recordBreakoutTrade,
+      reverseBreakoutTrade,
       getSummary,
       getComposition,
       getFundingPolicy,

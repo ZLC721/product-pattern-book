@@ -486,9 +486,36 @@ async function main() {
         assert.ok(Math.abs(x - before.openBuyLefts[i]) <= 1, `首次开仓回写表第 ${i + 1} 列发生位移`);
       });
 
-      // 3) 撤销平仓还原电力电子 E，点击海洋工程 G 展开「持仓复盘大浮窗」验证默认 60 根、暖金保底实盈带与仓位阶梯
+      // 3) 撤销平仓还原电力电子 E；验证 TK-102 实盈加仓原地「暂不加 → 选放量巨阴洗盘 → 确认跳过（记入主观复盘）→ 撤销」0px 列漂移
       await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-undo="TK-101"]').click();`);
       await sleep(70);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-skip-ask="TK-102"]').click();`);
+      await sleep(50);
+      await cdp.evalJs(`
+        const sel = document.querySelector('#brk-slot-desk [data-skip-reason="TK-102"]');
+        if (sel) { sel.value = 'heavy_drop'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+        document.querySelector('#brk-slot-desk [data-tk-skip-confirm="TK-102"]').click();
+      `);
+      await sleep(60);
+      const skipAddCheck = await cdp.evalJs(`
+        const host = document.getElementById('brk-slot-desk');
+        const row = host.querySelector('[data-tk-row="TK-102"]');
+        const ths = Array.from(host.querySelectorAll('[data-role="brk-hold-table"] thead th')).map(el => Math.round(el.getBoundingClientRect().left));
+        return {
+          status: row ? row.getAttribute('data-tk-status') : '',
+          badge: row?.querySelector('[data-role="skip-reason-badge"]')?.textContent || '',
+          ths
+        };
+      `);
+      assert.equal(skipAddCheck.status, "skipped", "确认暂不加仓后加仓票应就地转为 skipped 态");
+      assert.match(skipAddCheck.badge, /主观暂不加 · 放量巨阴洗盘/, "应展示主观暂不加仓原因徽章");
+      skipAddCheck.ths.forEach((x, i) => {
+        assert.ok(Math.abs(x - before.holdLefts[i]) <= 1, `暂不加仓后持仓表第 ${i + 1} 列发生位移`);
+      });
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-undo="TK-102"]').click();`);
+      await sleep(60);
+
+      // 点击海洋工程 G 展开「持仓复盘大浮窗」验证默认 60 根、暖金保底实盈带与仓位阶梯
       await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-open-hold-modal="B-601822"]').click();`);
       await sleep(80);
       const modalCheck = await cdp.evalJs(`
@@ -615,6 +642,385 @@ async function main() {
       await sleep(50);
       await cdp.evalJs(`document.querySelector('[data-role="exec-sheet-modal"] [data-role="es-close-btn"]').click();`);
       await sleep(60);
+    });
+
+    await step("当前持仓接入策略 B（全盘汇总 + 专属 R 口径无抽屉表 + 点击行直达持仓管理与 ← 返回当前持仓）", async () => {
+      await cdp.evalJs(`document.querySelector('[data-nav-key="holdings"]').click();`);
+      await sleep(90);
+
+      const allInfo = await cdp.evalJs(`
+        const root = document.getElementById('pf-slot-holdings');
+        const txt = root ? root.textContent : '';
+        return {
+          hasBrkAsset: txt.includes('突破个股') && txt.includes('策略 B'),
+          hasStopBadge: txt.includes('已触止损'),
+          hasAddBadge: txt.includes('可加仓')
+        };
+      `);
+      assert.equal(allInfo.hasBrkAsset, true, "全盘汇总应包含策略 B 的突破个股持仓");
+      assert.equal(allInfo.hasStopBadge && allInfo.hasAddBadge, true, "全盘汇总应透出策略 B 的已触止损与可加仓状态");
+
+      await cdp.evalJs(`document.querySelector('#pf-slot-holdings [data-scope="breakout"]').click();`);
+      await sleep(90);
+
+      const brkHd = await cdp.evalJs(`
+        const root = document.getElementById('pf-slot-holdings');
+        const txt = root ? root.textContent : '';
+        const thW0 = Array.from(root.querySelectorAll('.pf-hd-table thead th')).map(th => Math.round(th.getBoundingClientRect().width));
+        root.querySelector('[data-status="add_ready"]')?.click();
+        const addRows = root.querySelectorAll('.pf-hd-table tbody tr').length;
+        const thW1 = Array.from(root.querySelectorAll('.pf-hd-table thead th')).map(th => Math.round(th.getBoundingClientRect().width));
+        root.querySelector('[data-status="all"]')?.click();
+        const drift = thW0.length === thW1.length ? Math.max(...thW0.map((w, i) => Math.abs(w - thW1[i]))) : 99;
+        return {
+          hasLockedKpi: txt.includes('已锁实盈 / 在险'),
+          hasCapCue: txt.includes('最多加 3 次'),
+          hasProgress: txt.includes('2/3次') && txt.includes('3/3满'),
+          hasDrawer: Boolean(root.querySelector('.pf-hd-drawer')),
+          addRows,
+          drift,
+          pageH: Math.round(document.getElementById('page-holdings').getBoundingClientRect().height)
+        };
+      `);
+      assert.equal(brkHd.hasLockedKpi && brkHd.hasCapCue && brkHd.hasProgress, true, "策略 B 持仓页应展示 R 口径 KPI 与 2/3次·3/3满 进度");
+      assert.equal(brkHd.hasDrawer, false, "策略 B 持仓页不应渲染冗余右侧抽屉");
+      assert.equal(brkHd.addRows, 1, "筛选可加仓应精准命中自动化装备 F 1 只");
+      assert.ok(brkHd.drift <= 1, `策略 B 持仓表切筛选列宽漂移超限: ${brkHd.drift}px`);
+      assert.ok(brkHd.pageH <= 630, `当前持仓页面高度超限: ${brkHd.pageH}px`);
+
+      // 点击策略 B 行直达持仓管理（无抽屉），并验证「← 返回当前持仓」返航闭环
+      await cdp.evalJs(`document.querySelector('#pf-slot-holdings tr[data-brk-jump]').click();`);
+      await sleep(100);
+      const jumped = await cdp.evalJs(`
+        return {
+          deskVisible: !document.getElementById('page-brk-desk').hidden,
+          holdTabActive: document.querySelector('#brk-slot-desk [data-brk-tab="holdings"]')?.getAttribute('aria-selected'),
+          backTxt: document.querySelector('#brk-slot-desk .ppb-ctx-back')?.textContent.trim() || ''
+        };
+      `);
+      assert.equal(jumped.deskVisible, true, "点击策略 B 持仓行应直达策略 B 作业台");
+      assert.equal(jumped.holdTabActive, "true", "应直接落在持仓管理页签");
+      assert.match(jumped.backTxt, /返回当前持仓/);
+
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk .ppb-ctx-back').click();`);
+      await sleep(90);
+      const returned = await cdp.evalJs(`
+        return {
+          hdVisible: !document.getElementById('page-holdings').hidden,
+          brkSelected: document.querySelector('#pf-slot-holdings [data-scope="breakout"]')?.getAttribute('aria-selected')
+        };
+      `);
+      assert.equal(returned.hdVisible && returned.brkSelected === "true", true, "点 ← 返回当前持仓 应精准回到策略 B 持仓页签");
+    });
+
+    await step("资金台账双向闭环（B 占进攻盘 <30% 正常 60/25/15 切分 + 策略 B 成交沉淀 2 位价与台账红冲反向还原持仓 + 股息税提示）", async () => {
+      await cdp.evalJs(`document.querySelector('[data-nav-key="ledger"]').click();`);
+      await sleep(90);
+
+      const lg0 = await cdp.evalJs(`
+        const root = document.getElementById('pf-slot-ledger');
+        const txt = root ? root.textContent : '';
+        const bCard = root ? root.querySelector('.pf-lg-book--b')?.textContent || '' : '';
+        const prevTxt = root ? root.querySelector('[data-role="ext-preview"]')?.textContent || '' : '';
+        return {
+          bCard,
+          prevTxt,
+          hasRedirect: prevTxt.includes('自动改道'),
+          hasB1R: bCard.includes('1R')
+        };
+      `);
+      assert.equal(lg0.hasRedirect, false, `策略 B 接入后占进攻盘应低于 30%，不应默认触发改道: ${lg0.prevTxt}`);
+      assert.equal(lg0.hasB1R, true, `账本 B 卡片眉线应透出 1R 占比提示: ${lg0.bCard}`);
+
+      // 先读取当前策略 B 顶栏剩余可用资金，再在资金台账外部注入 ¥20,000（按 60/25/15 分给 B ¥5,000），验证精确 +¥5,000 后撤销还原
+      await cdp.evalJs(`document.querySelector('[data-nav-key="brk-desk"]').click();`);
+      await sleep(70);
+      const beforeCash = await cdp.evalJs(`
+        const txt = document.getElementById('brk-slot-desk')?.textContent || '';
+        const m = txt.match(/(?:可用资金|剩余可用)\\s*¥([\\d,]+)/);
+        return m ? Number(m[1].replace(/,/g, '')) : -1;
+      `);
+      assert.ok(beforeCash >= 0, "应读取到策略 B 当前可用资金数值");
+
+      await cdp.evalJs(`document.querySelector('[data-nav-key="ledger"]').click();`);
+      await sleep(70);
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-role="do-inject"]').click();`);
+      await sleep(90);
+      await cdp.evalJs(`document.querySelector('[data-nav-key="brk-desk"]').click();`);
+      await sleep(80);
+      const afterCash = await cdp.evalJs(`
+        const txt = document.getElementById('brk-slot-desk')?.textContent || '';
+        const m = txt.match(/(?:可用资金|剩余可用)\\s*¥([\\d,]+)/);
+        return m ? Number(m[1].replace(/,/g, '')) : -1;
+      `);
+      assert.equal(afterCash, beforeCash + 5000, `资金台账外部切分入账本 B 的 ¥5,000 应实时同步至策略 B 可用现金池: ${beforeCash} -> ${afterCash}`);
+
+      // 切回资金台账撤销本次注入
+      await cdp.evalJs(`document.querySelector('[data-nav-key="ledger"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-role="undo-last"]')?.click();`);
+      await sleep(80);
+
+      // 切至策略 B 持仓管理改填交割单实收手续费 ¥6.66 并确认加仓 TK-102 → 到资金台账「成交台账」校验 2 位价与实填手续费沉淀 → 在台账点「冲正」验证策略 B 持仓同步还原
+      await cdp.evalJs(`document.querySelector('[data-nav-key="brk-desk"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-brk-tab="holdings"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`
+        const fEl = document.querySelector('#brk-slot-desk [data-tk-fee="TK-102"]');
+        if (fEl) { fEl.value = '6.66'; fEl.dispatchEvent(new Event('input', { bubbles: true })); }
+        document.querySelector('#brk-slot-desk [data-tk-exec="TK-102"]').click();
+      `);
+      await sleep(90);
+
+      await cdp.evalJs(`document.querySelector('[data-nav-key="ledger"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-ltab="trades"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-scope="breakout"]').click();`);
+      await sleep(80);
+      const trInfo = await cdp.evalJs(`
+        const firstRow = document.querySelector('#pf-slot-ledger .pf-lg-table tbody tr');
+        const cells = firstRow ? Array.from(firstRow.querySelectorAll('td')).map(td => td.textContent.trim()) : [];
+        return { text: firstRow ? firstRow.textContent : '', priceCell: cells[3] || '', feeCell: cells[6] || '' };
+      `);
+      assert.match(trInfo.text, /自动化装备 F.*实盈加仓 \(3\/3\)/, "策略 B 确认加仓应自动沉淀至成交台账并标明 3/3 进度");
+      assert.match(trInfo.priceCell, /^\d+\.\d{2}$/, `策略 B 成交台账个股价应为 2 位小数: ${trInfo.priceCell}`);
+      assert.equal(trInfo.feeCell, "6.66", `策略 B 实填手续费应 1:1 写入成交台账: ${trInfo.feeCell}`);
+
+      // 在成交台账直接点「冲正」→「确认冲正」，验证策略 B 持仓管理中 TK-102 同步恢复待执行
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger .pf-lg-table tbody tr [data-ask-rev]').click();`);
+      await sleep(60);
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger .pf-lg-table tbody tr [data-do-rev]').click();`);
+      await sleep(90);
+
+      await cdp.evalJs(`document.querySelector('[data-nav-key="brk-desk"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-brk-tab="holdings"]').click();`);
+      await sleep(80);
+      const tkRestored = await cdp.evalJs(`return Boolean(document.querySelector('#brk-slot-desk [data-tk-exec="TK-102"]'));`);
+      assert.equal(tkRestored, true, "在资金台账红冲策略 B 成交后，策略 B 持仓管理对应执行票应同步还原为待执行");
+
+      // 切至股息分红录一笔策略 B 分红，验证不再误标为 ETF 免红利税
+      await cdp.evalJs(`document.querySelector('[data-nav-key="ledger"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-ltab="dividends"]').click();`);
+      await sleep(60);
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-scope="breakout"]').click();`);
+      await sleep(60);
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-role="open-entry"]').click();`);
+      await sleep(70);
+      const divHint = await cdp.evalJs(`return document.querySelector('#pf-slot-ledger .pf-lg-entry-hint')?.textContent || '';`);
+      assert.match(divHint, /个股持股/, `策略 B 分红表单应提示个股差异化红利税而非 ETF 免税: ${divHint}`);
+      await cdp.evalJs(`document.querySelector('#pf-slot-ledger [data-role="close-entry"]')?.click();`);
+      await sleep(50);
+    });
+
+    await step("策略评估 → 策略 B：无规划徽章、无 SQN 5 项 R 指标、双轨 R 曲线 + 子策略切换 + 4 层归因诊断（628px 稳态）", async () => {
+      await cdp.evalJs(`document.querySelector('[data-nav-key="analytics"]').click();`);
+      await sleep(100);
+      await cdp.evalJs(`document.querySelector('#an-slot-eval .ev-tab[data-scope="breakout"]').click();`);
+      await sleep(100);
+
+      const mainState = await cdp.evalJs(`
+        const host = document.getElementById('an-slot-eval');
+        const tab = host.querySelector('.ev-tab[data-scope="breakout"]');
+        const verdictTxt = host.querySelector('.ev-verdict-bar')?.textContent || '';
+        const shell = host.querySelector('.ev-chart-shell[data-chart="brk-dual"]');
+        const distCard = host.querySelector('[data-role="brk-dist-card"]');
+        const pageH = Math.round(document.getElementById('page-analytics').getBoundingClientRect().height);
+        return {
+          hasPlannedTag: Boolean(tab && tab.querySelector('.ev-tab-tag')),
+          verdictTxt,
+          hasShell: Boolean(shell),
+          refMode: shell ? shell.getAttribute('data-brk-ref-mode') : '',
+          distTxt: distCard ? distCard.textContent : '',
+          allCount: Number(shell ? shell.getAttribute('data-brk-count') : 0),
+          pageH
+        };
+      `);
+      assert.equal(mainState.hasPlannedTag, false, "策略 B 评估页签应已移除「规划」标签");
+      assert.equal(mainState.hasShell, true, "策略 B 评估主视图应渲染 brk-dual 阶梯双轨图");
+      assert.equal(mainState.refMode, "addon", "默认对照基准应为纯底仓（展示实盈加仓增厚带）");
+      assert.match(mainState.distTxt, /单笔 R 分布[\s\S]*0 笔 · 守住底线[\s\S]*v1\.1 实盈加仓增厚/);
+      assert.ok(mainState.allCount >= 30, `三合一实盘笔数应充足: ${mainState.allCount}`);
+      assert.match(mainState.verdictTxt, /累计净 R/);
+      assert.match(mainState.verdictTxt, /单笔期望/);
+      assert.match(mainState.verdictTxt, /ex3/);
+      assert.match(mainState.verdictTxt, /胜率 \/ 盈亏比/);
+      assert.match(mainState.verdictTxt, /最大回撤/);
+      assert.match(mainState.verdictTxt, /盈亏因子 PF/);
+      assert.doesNotMatch(mainState.verdictTxt, /SQN/, "策略 B 顶栏应按约定移除 SQN");
+      assert.ok(mainState.pageH <= 630, `策略 B 评估主图不应撑高 628px 基线: ${mainState.pageH}px`);
+
+      // 切换对照线（纯底仓加仓带 <-> 机器影子基准）
+      await cdp.evalJs(`document.querySelector('#an-slot-eval [data-brk-ref]').click();`);
+      await sleep(50);
+      const refSwitched = await cdp.evalJs(`return document.querySelector('#an-slot-eval .ev-chart-shell')?.getAttribute('data-brk-ref-mode');`);
+      assert.equal(refSwitched, "shadow", "点击对照切换按钮应切至机器影子基准");
+      await cdp.evalJs(`document.querySelector('#an-slot-eval [data-brk-ref]').click();`);
+      await sleep(50);
+
+      // 子策略切换（平台 / 中继 / 反转 / 三合一）+ 悬停 tooltip 验证
+      const subCounts = {};
+      for (const key of ["platform", "relay", "reversal", "all"]) {
+        await cdp.evalJs(`document.querySelector('#an-slot-eval [data-brk-sub="${key}"]').click();`);
+        await sleep(50);
+        subCounts[key] = await cdp.evalJs(`return Number(document.querySelector('#an-slot-eval .ev-chart-shell')?.getAttribute('data-brk-count') || 0);`);
+      }
+      assert.ok(subCounts.platform > 0 && subCounts.platform < subCounts.all, `平台笔数异常: ${subCounts.platform}`);
+      assert.ok(subCounts.relay > 0 && subCounts.relay < subCounts.all, `中继笔数异常: ${subCounts.relay}`);
+      assert.ok(subCounts.reversal > 0 && subCounts.reversal < subCounts.all, `反转笔数异常: ${subCounts.reversal}`);
+      assert.equal(subCounts.platform + subCounts.relay + subCounts.reversal, subCounts.all, "三子策略笔数之和应严格等于三合一");
+
+      const hoverTxt = await cdp.evalJs(`
+        const svg = document.querySelector('#an-slot-eval .ev-chart-shell .ev-svg');
+        const hit = document.querySelector('#an-slot-eval [data-role="brk-hit"]');
+        const r = svg.getBoundingClientRect();
+        hit.dispatchEvent(new MouseEvent('mousemove', { clientX: r.left + r.width * 0.6, clientY: r.top + r.height * 0.4, bubbles: true }));
+        const tip = document.querySelector('#an-slot-eval [data-role="brk-tip"]');
+        const shown = tip.classList.contains('is-show');
+        const txt = tip.textContent || '';
+        hit.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+        return { shown, txt };
+      `);
+      assert.equal(hoverTxt.shown, true, "悬停策略 B 阶梯图应弹出浮层详情");
+      assert.match(hoverTxt.txt, /实盘累计 R[\s\S]*当前水下回撤/);
+
+      // 切换至「失效归因诊断」，逐一核验严格因果 4 层（① 市场环境 → ② 规则本身 → ③ 执行摩擦 → ④ 主观判断[开仓把关 + 持仓干预]）
+      await cdp.evalJs(`document.querySelector('#an-slot-eval [data-view="diag"]').click();`);
+      await sleep(70);
+
+      const diagExpect = [
+        { id: "env",   re: /平台突破[\s\S]*强势中继[\s\S]*底部反转[\s\S]*三合一合计/ },
+        { id: "rule",  re: /MAX_ADD=3[\s\S]*底仓（首次开仓）[\s\S]*第 3 次加仓（封顶）/ },
+        { id: "exec",  re: /\+2% 踏空[\s\S]*资金降 R/ },
+        { id: "judge", re: /单调有效[\s\S]*硬雷否决[\s\S]*形态杂乱[\s\S]*拥挤择优/ }
+      ];
+      for (const item of diagExpect) {
+        await cdp.evalJs(`document.querySelector('#an-slot-eval [data-brk-diag="${item.id}"]').click();`);
+        await sleep(55);
+        const st = await cdp.evalJs(`
+          return {
+            txt: document.querySelector('#an-slot-eval .ev-evidence')?.textContent || '',
+            pageH: Math.round(document.getElementById('page-analytics').getBoundingClientRect().height)
+          };
+        `);
+        assert.match(st.txt, item.re, `策略 B 归因层 ${item.id} 缺少关键内容`);
+        assert.ok(st.pageH <= 630, `策略 B 归因层 ${item.id} 不应撑高 628px 基线: ${st.pageH}px`);
+      }
+
+      // ④ 主观判断切签至「持仓干预」：核验对照原策略持仓规则的「提前减仓」与「主观弃加仓」双维度审计
+      await cdp.evalJs(`document.querySelector('#an-slot-eval [data-brk-judge-sub="hold"]').click();`);
+      await sleep(55);
+      const holdJudge = await cdp.evalJs(`
+        return {
+          txt: document.querySelector('#an-slot-eval .ev-evidence')?.textContent || '',
+          pageH: Math.round(document.getElementById('page-analytics').getBoundingClientRect().height)
+        };
+      `);
+      assert.match(holdJudge.txt, /异常 K 线提前减仓[\s\S]*大阳 \/ 大阴次日主观弃加仓[\s\S]*原策略规则[\s\S]*提前减仓[\s\S]*主观弃加仓/);
+      assert.ok(holdJudge.pageH <= 630, `策略 B 持仓干预切签不应撑高 628px 基线: ${holdJudge.pageH}px`);
+    });
+
+    await step("系统设置 → 策略参数 → 策略 B（核心参数 + 异常提醒开关 + 3 类主观情形配置）实时同步前台与备注闭环", async () => {
+      await cdp.evalJs(`document.querySelector('[data-nav-key="form"]').click();`);
+      await sleep(90);
+      await cdp.evalJs(`document.querySelector('#fm-slot-settings [data-sec="strategies"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#fm-slot-settings [data-stab="breakout"]').click();`);
+      await sleep(80);
+
+      const pState = await cdp.evalJs(`
+        const host = document.getElementById('fm-slot-settings');
+        return {
+          hasGrid: Boolean(host.querySelector('[data-role="brk-params-grid"]')),
+          txt: host.textContent || '',
+          pageH: Math.round(document.getElementById('page-form').getBoundingClientRect().height)
+        };
+      `);
+      assert.equal(pState.hasGrid, true, "策略 B 核心参数应渲染 3 阶段语义卡而非占位页");
+      assert.match(pState.txt, /风险与定仓[\s\S]*挂单与宏观门控[\s\S]*看图哨兵提醒/);
+      assert.ok(pState.pageH <= 630, `策略 B 参数设置页高度超限: ${pState.pageH}px`);
+
+      // 修改基准 1R 为 1500 并开启「通道 × 反转」宏观放行，通过统一底部脏栏保存
+      await cdp.evalJs(`
+        const inp = document.querySelector('#fm-slot-settings [data-b="baseRisk1R"]');
+        inp.value = '1500';
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        document.querySelector('#fm-slot-settings [data-bmf="channel:reversal"]').click();
+      `);
+      await sleep(50);
+      await cdp.evalJs(`
+        const r = document.querySelector('#fm-slot-settings [data-role="dirty-reason"]');
+        r.value = 'E2E 校准策略 B 基准 1R 与通道放行';
+        r.dispatchEvent(new Event('input', { bubbles: true }));
+        document.querySelector('#fm-slot-settings [data-role="dirty-save"]').click();
+      `);
+      await sleep(80);
+
+      // 切换至「主观情形与标签」验证开仓把关支持「主观放弃 / 客观限制 / 采纳加分」，再在「暂不加仓」新增「高位缩量背离」
+      await cdp.evalJs(`document.querySelector('#fm-slot-settings [data-bview="tags"]').click();`);
+      await sleep(70);
+      const openTagsTxt = await cdp.evalJs(`return document.querySelector('#fm-slot-settings [data-role="brk-tags-panel"]')?.textContent || '';`);
+      assert.match(openTagsTxt, /主观放弃[\s\S]*客观限制[\s\S]*采纳加分/);
+      await cdp.evalJs(`document.querySelector('#fm-slot-settings [data-btagtab="skip_add"]').click();`);
+      await sleep(60);
+      await cdp.evalJs(`
+        const l = document.querySelector('#fm-slot-settings [data-role="brk-new-label"]');
+        const d = document.querySelector('#fm-slot-settings [data-role="brk-new-desc"]');
+        l.value = '高位缩量背离';
+        l.dispatchEvent(new Event('input', { bubbles: true }));
+        d.value = '股价新高但量能萎缩一半，次日暂不加仓';
+        d.dispatchEvent(new Event('input', { bubbles: true }));
+        document.querySelector('#fm-slot-settings [data-role="brk-add-tag"]').click();
+      `);
+      await sleep(80);
+      const tagAdded = await cdp.evalJs(`return document.querySelector('#fm-slot-settings [data-role="brk-tags-table"]')?.textContent || '';`);
+      assert.match(tagAdded, /高位缩量背离/);
+
+      // 回到「策略 B · 趋势突破」验证：① 开仓审图基准 1R 已同步为 ¥1,500 且主观备注输入框可用；② 持仓管理暂不加仓下拉出现「高位缩量背离」且支持填备注
+      await cdp.evalJs(`document.querySelector('[data-nav-key="brk-desk"]').click();`);
+      await sleep(80);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-brk-tab="open"]').click();`);
+      await sleep(70);
+      const openSync = await cdp.evalJs(`
+        const host = document.getElementById('brk-slot-desk');
+        const noteEl = host.querySelector('[data-role="sig-note"]');
+        if (noteEl) { noteEl.value = '突破放量饱满但板块分化'; noteEl.dispatchEvent(new Event('input', { bubbles: true })); }
+        return {
+          txt: host.textContent || '',
+          sigCnt: host.querySelectorAll('[data-sig-code]').length,
+          hasSigNote: Boolean(noteEl),
+          sigNoteVal: noteEl ? noteEl.value : ''
+        };
+      `);
+      assert.match(openSync.txt, /1,500/, "系统设置修改基准 1R 后应实时同步至策略 B 开仓审图");
+      assert.equal(openSync.sigCnt, 5, "系统设置开启「通道 × 反转」后，通道阶段实时信号应从 3 只变为 5 只");
+      assert.equal(openSync.hasSigNote, true, "开仓审图应提供选填主观备注输入框");
+      assert.equal(openSync.sigNoteVal, "突破放量饱满但板块分化");
+
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-brk-tab="holdings"]').click();`);
+      await sleep(70);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-skip-ask="TK-102"]').click();`);
+      await sleep(50);
+      const skipSync = await cdp.evalJs(`
+        const sel = document.querySelector('#brk-slot-desk [data-skip-reason="TK-102"]');
+        const noteInp = document.querySelector('#brk-slot-desk [data-skip-note="TK-102"]');
+        const opts = sel ? Array.from(sel.options).map(o => o.textContent) : [];
+        const targetOpt = sel ? Array.from(sel.options).find(o => o.textContent.includes('高位缩量背离')) : null;
+        if (targetOpt) { sel.value = targetOpt.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+        if (noteInp) { noteInp.value = '尾盘缩量观察一天'; noteInp.dispatchEvent(new Event('input', { bubbles: true })); }
+        document.querySelector('#brk-slot-desk [data-tk-skip-confirm="TK-102"]').click();
+        return { opts, hasNoteInp: Boolean(noteInp) };
+      `);
+      await sleep(60);
+      assert.ok(skipSync.opts.some((t) => t.includes("高位缩量背离")), "系统设置新增的暂不加仓情形应实时同步到持仓管理下拉框");
+      assert.equal(skipSync.hasNoteInp, true, "暂不加仓行内应提供选填备注输入框");
+      const afterSkipRow = await cdp.evalJs(`return document.querySelector('#brk-slot-desk [data-tk-row="TK-102"]')?.textContent || '';`);
+      assert.match(afterSkipRow, /高位缩量背离[\s\S]*尾盘缩量观察一天/);
+      await cdp.evalJs(`document.querySelector('#brk-slot-desk [data-tk-undo="TK-102"]').click();`);
+      await sleep(50);
     });
 
     await step("全流程零运行时异常、零控制台报错", async () => {

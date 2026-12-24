@@ -20,9 +20,9 @@
     { id: "overheat", label: "过热", hsPos: "突破 150 日布林上轨之上", ma150Dir: "短线情绪偏离上轨", desc: "全部新开仓静默，防范追高回撤", fires: [] }
   ];
 
-  /* 策略 B v1.0 统一次日限价：收盘 × 1.02（仅平台冰点保留开盘成交） */
+  /* 策略 B v1.1 全策略全阶段统一次日限价：收盘 × 1.02（默认关闭冰点开盘买特例） */
   const SUB_STRATEGIES = {
-    platform: { id: "platform", label: "平台突破", short: "平台", defaultRisk: BASE_RISK_1R, limitMult: 1.02, orderRule: "通道限价 收盘×1.02 / 冰点开盘买" },
+    platform: { id: "platform", label: "平台突破", short: "平台", defaultRisk: BASE_RISK_1R, limitMult: 1.02, orderRule: "通道/冰点 · 次日限价 收盘×1.02" },
     relay: { id: "relay", label: "中继突破", short: "中继", defaultRisk: BASE_RISK_1R, limitMult: 1.02, orderRule: "仅通道 · 次日限价 收盘×1.02" },
     reversal: { id: "reversal", label: "反转", short: "反转", defaultRisk: BASE_RISK_1R, limitMult: 1.02, orderRule: "冷市 · 次日限价 收盘×1.02" }
   };
@@ -34,14 +34,14 @@
     { id: "C", label: "C级 0.5R", short: "C级", mult: 0.5 }
   ];
 
-  /* 参考把关清单默认标签（标签增删与释义维护统一在「系统设置 → 策略 B」，全量机器信号默认入影子账本） */
+  /* 参考把关清单默认标签（在「系统设置 → 策略 B → 主观情形与标签」统一维护，按采纳加分 / 主观放弃④ / 客观限制③ 分流） */
   const VISUAL_TAGS = [
-    { id: "clean_shape", label: "形态干净", tone: "pos", desc: "整理收敛干净利落，无明显杂乱上下影线，突破阳线饱满" },
-    { id: "sector_sync", label: "板块共振", tone: "pos", desc: "所属行业当日同步走强，非孤立个股偷袭" },
-    { id: "hard_mine", label: "硬雷否决", tone: "warn", desc: "ST/立案/业绩暴雷/巨额减持/近期一字重组，或日均成交额 < 3000 万" },
-    { id: "bg_pressure", label: "背景/压力", tone: "warn", desc: "左侧高位巨量派发、腰斩刚喘气，或突破位紧贴历史天量密集成交顶" },
-    { id: "messy_shape", label: "形态杂乱", tone: "warn", desc: "钻越轨容差漏洞的乱影线、庄股画心电图或整理期天量滞涨" },
-    { id: "crowd_pick", label: "拥挤择优", tone: "warn", desc: "单日信号扎堆或触发 0.5R 资金底线，主动淘汰相对较弱标的" }
+    { id: "clean_shape", label: "形态干净", tone: "pos", category: "adopt", desc: "整理收敛干净利落，无明显杂乱上下影线，突破阳线饱满" },
+    { id: "sector_sync", label: "板块共振", tone: "pos", category: "adopt", desc: "所属行业当日同步走强，非孤立个股偷袭" },
+    { id: "hard_mine", label: "硬雷否决", tone: "warn", category: "subjective", desc: "ST/立案/业绩暴雷/巨额减持/近期一字重组，或日均成交额 < 3000 万" },
+    { id: "bg_pressure", label: "背景/压力", tone: "warn", category: "subjective", desc: "左侧高位巨量派发、腰斩刚喘气，或突破位紧贴历史天量密集成交顶" },
+    { id: "messy_shape", label: "形态杂乱", tone: "warn", category: "subjective", desc: "钻越轨容差漏洞的乱影线、庄股画心电图或整理期天量滞涨" },
+    { id: "crowd_pick", label: "拥挤择优", tone: "muted", category: "objective", desc: "单日信号扎堆或触发 0.5R 资金底线，受资金约束被迫舍弃较弱标的（计入 ③ 执行摩擦）" }
   ];
 
   function unpackRealBars(code) {
@@ -208,11 +208,19 @@
   ];
 
   const TRIM_REASON_TAGS = [
-    { id: "long_upper_shadow", label: "放量长上影" },
-    { id: "heavy_drop", label: "放量巨阴" },
-    { id: "accel_above_upper", label: "大阳离轨高潮" },
-    { id: "huge_vol_stall", label: "天量滞涨" },
-    { id: "manual_lock", label: "主动兑现落袋" }
+    { id: "long_upper_shadow", label: "放量长上影", desc: "高位放量长上影冲高回落，兑现部分筹码" },
+    { id: "heavy_drop", label: "放量巨阴", desc: "突发放量巨阴破坏短期上升斜率" },
+    { id: "accel_above_upper", label: "大阳离轨高潮", desc: "连续加速远离上轨，防范短线高潮回吐" },
+    { id: "huge_vol_stall", label: "天量滞涨", desc: "天量换手但价格滞涨，先落袋锁定利润" },
+    { id: "manual_lock", label: "主动兑现落袋", desc: "结合盘面与情绪主动锁定已有盈利" }
+  ];
+
+  /* 持仓端触发加仓时「暂不加仓 / 跳过」原因分类（可在系统设置增删改，区分主观 K 线干预 vs 客观超限价未成交） */
+  const ADD_SKIP_REASON_TAGS = [
+    { id: "big_yang_accel", label: "大阳加速乖离", category: "subjective", desc: "前日加速大阳乖离过大，次日暂不追高加仓" },
+    { id: "heavy_drop", label: "放量巨阴洗盘", category: "subjective", desc: "前日放量巨阴震荡剧烈，次日先观望不加仓" },
+    { id: "long_upper_shadow", label: "放量长上影", category: "subjective", desc: "前日长上影抛压明显，次日暂缓加仓" },
+    { id: "limit_miss", label: "次日超+2%未成交", category: "objective", desc: "次日高开超 +2% 限价未能成交（客观摩擦）" }
   ];
 
   /* 纯函数：扫描持仓近 3 根 K 线，识别 4 类客观异常 K 线（零 DOM 依赖，可供单测直接验证） */
@@ -405,16 +413,34 @@
     let macroStageId = "channel";
     let baseRisk1R = BASE_RISK_1R;
     let minRiskMult = MIN_RISK_MULT;
+    let maxAddCount = MAX_ADD_COUNT;
+    let gradeMults = { A: 1.0, B: 0.7, C: 0.5 };
+    let limitMultPct = 2.0; // 次日统一限价涨幅 +2.0%（即 ×1.02，全策略全阶段统一）
+    let iceOpenBuy = false; // 冰点阶段开盘买开关（默认关闭，全阶段统一 ×1.02 限价）
+    let abnormalRadarEnabled = true; // 异常 K 线视觉角标提醒总开关（纯提示，不自动卖）
+    let macroFires = {};
+    MACRO_STAGES.forEach((m) => { macroFires[m.id] = (m.fires || []).slice(); });
     let cashPool = 72000;
     const signals = createInitialSignals();
     let holdings = createInitialHoldings();
-    const visualTags = VISUAL_TAGS.map((t) => Object.assign({}, t));
+    let visualTags = VISUAL_TAGS.map((t) => Object.assign({}, t));
+    let trimReasons = TRIM_REASON_TAGS.map((r) => Object.assign({}, r));
+    let addSkipReasons = ADD_SKIP_REASON_TAGS.map((r) => Object.assign({}, r));
     let ticketSeq = 200;
     let trimSeq = 1;
     const trimRecords = []; // 主观异常 K 线提前减仓留痕（原仓继续进影子对照，支持原位撤销）
 
+    function getRiskGrades() {
+      return [
+        { id: "A", label: "A级 " + Number(gradeMults.A).toFixed(1) + "R", short: "A级", mult: Number(gradeMults.A) },
+        { id: "B", label: "B级 " + Number(gradeMults.B).toFixed(1) + "R", short: "B级", mult: Number(gradeMults.B) },
+        { id: "C", label: "C级 " + Number(gradeMults.C).toFixed(1) + "R", short: "C级", mult: Number(gradeMults.C) }
+      ];
+    }
+
     function gradeRiskYuan(gradeId) {
-      const g = RISK_GRADES.find((x) => x.id === gradeId) || RISK_GRADES[0];
+      const grades = getRiskGrades();
+      const g = grades.find((x) => x.id === gradeId) || grades[0];
       return Math.round((baseRisk1R * g.mult) / 100) * 100;
     }
 
@@ -440,8 +466,9 @@
 
     function getLimitMult(sig, macro) {
       const subMeta = SUB_STRATEGIES[sig.sub] || SUB_STRATEGIES.platform;
-      const isIceOpen = sig.sub === "platform" && macro.id === "freezing";
-      return { subMeta, isIceOpen, limitMult: isIceOpen ? 1.0 : subMeta.limitMult };
+      const isIceOpen = Boolean(iceOpenBuy && macro.id === "freezing");
+      const effMult = Number((1 + Math.max(0, limitMultPct) / 100).toFixed(4));
+      return { subMeta, isIceOpen, limitMult: isIceOpen ? 1.0 : effMult };
     }
 
     function syncPendingOpenTicket(code) {
@@ -499,8 +526,16 @@
       }
     ];
 
+    function describeFires(fires) {
+      if (!fires || !fires.length) return "全部新开仓静默，仅维护在途持仓";
+      const lbls = fires.map((k) => (SUB_STRATEGIES[k] ? SUB_STRATEGIES[k].label : k));
+      return lbls.join("、") + "开火";
+    }
+
     function getMacro() {
-      return MACRO_STAGES.find((m) => m.id === macroStageId) || MACRO_STAGES[0];
+      const base = MACRO_STAGES.find((m) => m.id === macroStageId) || MACRO_STAGES[0];
+      const fires = (macroFires[base.id] || []).slice();
+      return Object.assign({}, base, { fires, desc: describeFires(fires) });
     }
 
     function compute() {
@@ -519,7 +554,7 @@
         return Object.assign({}, s, {
           subLabel: lm.subMeta.label,
           subShort: lm.subMeta.short,
-          orderRule: lm.isIceOpen ? "冰点 · 次日开盘无条件成交" : "次日限价 收盘×1.02（¥" + sizing.limitPrice.toFixed(2) + "）",
+          orderRule: lm.isIceOpen ? "冰点 · 次日开盘无条件成交" : "次日限价 收盘×" + lm.limitMult.toFixed(2) + "（¥" + sizing.limitPrice.toFixed(2) + "）",
           isIceOpen: lm.isIceOpen,
           limitMult: lm.limitMult,
           fired: firedSet.has(s.sub),
@@ -531,6 +566,7 @@
           riskRatioR: Number((effRisk / baseRisk1R).toFixed(2)),
           sizing,
           tags: st.tags.slice(),
+          note: st.note || "",
           decision: st.decision ? Object.assign({}, st.decision) : null,
           ticketStatus: linkedTicket ? linkedTicket.status : null,
           ticketSnapshot: linkedTicket && linkedTicket.execSnapshot ? Object.assign({}, linkedTicket.execSnapshot) : null
@@ -615,9 +651,9 @@
           up20: lastBar && lastBar.up20 ? lastBar.up20 : null,
           freeRiskYuan,
           addCount: h.addCount || 0,
-          maxAddCount: MAX_ADD_COUNT
+          maxAddCount
         });
-        const abnormalCandles = detectAbnormalCandles(h.bars || [], h.entryBarIdx || 0);
+        const abnormalCandles = abnormalRadarEnabled ? detectAbnormalCandles(h.bars || [], h.entryBarIdx || 0) : [];
         const prevStop = Number(h.prevBrokerStopPrice !== undefined ? h.prevBrokerStopPrice : h.curStop);
         const stopUpdateDelta = Number((h.curStop - prevStop).toFixed(2));
         const needStopUpdate = h.shares > 0 && stopUpdateDelta > 0.005;
@@ -725,7 +761,12 @@
         baseRisk1R,
         minRiskMult,
         minRiskYuan,
-        maxAddCount: MAX_ADD_COUNT,
+        maxAddCount,
+        limitMultPct,
+        iceOpenBuy,
+        abnormalRadarEnabled,
+        riskGrades: getRiskGrades(),
+        params: getBreakoutParams(),
         macro,
         subStrategies: Object.keys(SUB_STRATEGIES).map((k) => {
           const m = SUB_STRATEGIES[k];
@@ -733,7 +774,9 @@
         }),
         visualTags: visualTags.map((t) => Object.assign({}, t)),
         abnormalRules: ABNORMAL_CANDLE_RULES.map((r) => Object.assign({}, r)),
-        trimReasons: TRIM_REASON_TAGS.map((r) => Object.assign({}, r)),
+        trimReasons: trimReasons.map((r) => Object.assign({}, r)),
+        addSkipReasons: addSkipReasons.map((r) => Object.assign({}, r)),
+        subjectiveSkipAddCount: tickets.filter((t) => t.kind === "add_pos" && t.status === "skipped" && t.skipCategory === "subjective").length,
         cashPool: Number(cashPool.toFixed(2)),
         remainingCash,
         cashShortfall,
@@ -777,17 +820,64 @@
       return { ok: true, data: compute() };
     }
 
-    function setBaseRisk1R(val) {
-      const next = Math.max(500, Math.round(Number(val) || BASE_RISK_1R));
-      baseRisk1R = next;
+    function cloneMacroFires() {
+      const out = {};
+      MACRO_STAGES.forEach((m) => { out[m.id] = (macroFires[m.id] || []).slice(); });
+      return out;
+    }
+
+    function getBreakoutParams() {
+      return {
+        baseRisk1R,
+        minRiskMult,
+        maxAddCount,
+        gradeMultA: Number(gradeMults.A),
+        gradeMultB: Number(gradeMults.B),
+        gradeMultC: Number(gradeMults.C),
+        limitMultPct: Number(limitMultPct),
+        iceOpenBuy: Boolean(iceOpenBuy),
+        abnormalRadarEnabled: Boolean(abnormalRadarEnabled),
+        macroFires: cloneMacroFires()
+      };
+    }
+
+    function updateBreakoutParams(patch) {
+      const p = patch || {};
+      if (p.baseRisk1R !== undefined) baseRisk1R = Math.max(500, Math.round(Number(p.baseRisk1R) || BASE_RISK_1R));
+      if (p.minRiskMult !== undefined) minRiskMult = Math.max(0.2, Math.min(1.0, Number(p.minRiskMult) || MIN_RISK_MULT));
+      if (p.maxAddCount !== undefined) maxAddCount = Math.max(0, Math.min(6, Math.round(Number(p.maxAddCount))));
+      if (p.gradeMultA !== undefined) gradeMults.A = Math.max(0.5, Math.min(2.0, Number(p.gradeMultA) || 1.0));
+      if (p.gradeMultB !== undefined) gradeMults.B = Math.max(0.3, Math.min(1.5, Number(p.gradeMultB) || 0.7));
+      if (p.gradeMultC !== undefined) gradeMults.C = Math.max(0.2, Math.min(1.0, Number(p.gradeMultC) || 0.5));
+      if (p.limitMultPct !== undefined) limitMultPct = Math.max(0, Math.min(10, Number(p.limitMultPct)));
+      if (p.iceOpenBuy !== undefined) iceOpenBuy = Boolean(p.iceOpenBuy);
+      else if (p.icePlatformOpenBuy !== undefined) iceOpenBuy = Boolean(p.icePlatformOpenBuy);
+      if (p.abnormalRadarEnabled !== undefined) abnormalRadarEnabled = Boolean(p.abnormalRadarEnabled);
+      if (p.macroFires && typeof p.macroFires === "object") {
+        const validSubs = ["platform", "relay", "reversal"];
+        MACRO_STAGES.forEach((m) => {
+          if (Array.isArray(p.macroFires[m.id])) {
+            macroFires[m.id] = validSubs.filter((k) => p.macroFires[m.id].includes(k));
+          }
+        });
+      }
+
+      const grades = getRiskGrades();
       Object.keys(signalState).forEach((code) => {
         const st = signalState[code];
-        if (st.decision) return;
-        const g = RISK_GRADES.find((x) => x.id === st.grade);
-        if (g) st.riskYuan = Math.round((baseRisk1R * g.mult) / 100) * 100;
-        st.scaledRiskYuan = null;
+        if (!st.decision) {
+          const g = grades.find((x) => x.id === st.grade);
+          if (g) st.riskYuan = Math.round((baseRisk1R * g.mult) / 100) * 100;
+          st.scaledRiskYuan = null;
+        } else if (st.decision.kind === "adopted") {
+          syncPendingOpenTicket(code);
+        }
       });
       return { ok: true, data: compute() };
+    }
+
+    function setBaseRisk1R(val) {
+      return updateBreakoutParams({ baseRisk1R: val });
     }
 
     /* 一键按可用资金等比降 R（严格守住 0.5R 单票底线，并实时同步持仓管理中的待开仓票据股数） */
@@ -886,7 +976,7 @@
     function setSignalGrade(code, gradeId) {
       if (!signalState[code]) return { ok: false, reason: "未找到该信号标的" };
       if (signalState[code].decision) return { ok: false, reason: "该信号已拍板，请先撤销后再调整评级" };
-      const g = RISK_GRADES.find((x) => x.id === gradeId);
+      const g = getRiskGrades().find((x) => x.id === gradeId);
       if (!g) return { ok: false, reason: "未知评级档位" };
       signalState[code].grade = g.id;
       signalState[code].riskYuan = Math.round((baseRisk1R * g.mult) / 100) * 100;
@@ -898,8 +988,17 @@
       if (signalState[code].decision) return { ok: false, reason: "该信号已拍板，请先撤销后再调整 1R 风险" };
       const val = Math.max(0, Math.round(Number(riskYuan) || 0));
       signalState[code].riskYuan = val;
-      const matched = RISK_GRADES.find((g) => Math.round((baseRisk1R * g.mult) / 100) * 100 === val);
+      const matched = getRiskGrades().find((g) => Math.round((baseRisk1R * g.mult) / 100) * 100 === val);
       signalState[code].grade = matched ? matched.id : "custom";
+      return { ok: true, data: compute() };
+    }
+
+    function setSignalNote(code, note) {
+      if (!signalState[code]) return { ok: false };
+      signalState[code].note = String(note || "").trim().slice(0, 80);
+      if (signalState[code].decision) {
+        signalState[code].decision.note = signalState[code].note;
+      }
       return { ok: true, data: compute() };
     }
 
@@ -912,32 +1011,127 @@
       return { ok: true, data: compute() };
     }
 
-    function addCustomTag(label, tone, desc) {
-      const text = String(label || "").trim().slice(0, 10);
+    function addCustomTag(label, toneOrCat, desc) {
+      const text = String(label || "").trim().slice(0, 12);
       if (!text) return { ok: false, reason: "标签不能为空" };
       const exists = visualTags.find((t) => t.label === text);
       if (exists) return { ok: true, tag: exists, data: compute() };
+      const cat = toneOrCat === "pos" || toneOrCat === "adopt"
+        ? "adopt"
+        : toneOrCat === "objective" || toneOrCat === "muted"
+          ? "objective"
+          : "subjective";
+      const tone = cat === "adopt" ? "pos" : cat === "objective" ? "muted" : "warn";
       const tag = {
         id: "custom_" + Date.now() + "_" + visualTags.length,
         label: text,
-        tone: tone === "pos" ? "pos" : "warn",
-        desc: String(desc || "自定义把关标准（在系统设置中可编辑释义）").trim()
+        tone,
+        category: cat,
+        desc: String(desc || "自定义开仓把关标准（系统设置维护）").trim()
       };
       visualTags.push(tag);
       return { ok: true, tag, data: compute() };
     }
 
-    function adoptSignal(code) {
+    function removeVisualTag(id) {
+      const idx = visualTags.findIndex((t) => t.id === id);
+      if (idx === -1) return { ok: false, reason: "未找到该把关标签" };
+      visualTags.splice(idx, 1);
+      return { ok: true, data: compute() };
+    }
+
+    function setVisualTags(list) {
+      if (!Array.isArray(list)) return { ok: false, reason: "标签列表格式无效" };
+      visualTags = list
+        .filter((t) => t && String(t.label || "").trim())
+        .map((t, i) => ({
+          id: String(t.id || ("vtag_" + i)),
+          label: String(t.label).trim().slice(0, 12),
+          tone: t.tone === "pos" ? "pos" : "warn",
+          desc: String(t.desc || "").trim()
+        }));
+      return { ok: true, data: compute() };
+    }
+
+    function addTrimReason(label, desc) {
+      const text = String(label || "").trim().slice(0, 12);
+      if (!text) return { ok: false, reason: "减仓情形名称不能为空" };
+      const exists = trimReasons.find((r) => r.label === text);
+      if (exists) return { ok: true, reasonObj: exists, data: compute() };
+      const item = {
+        id: "trim_" + Date.now() + "_" + trimReasons.length,
+        label: text,
+        desc: String(desc || "自定义主观提前减仓情形（系统设置维护）").trim()
+      };
+      trimReasons.push(item);
+      return { ok: true, reasonObj: item, data: compute() };
+    }
+
+    function removeTrimReason(id) {
+      const idx = trimReasons.findIndex((r) => r.id === id);
+      if (idx === -1) return { ok: false, reason: "未找到该减仓情形" };
+      trimReasons.splice(idx, 1);
+      return { ok: true, data: compute() };
+    }
+
+    function setTrimReasons(list) {
+      if (!Array.isArray(list)) return { ok: false, reason: "减仓情形格式无效" };
+      trimReasons = list
+        .filter((r) => r && String(r.label || "").trim())
+        .map((r, i) => ({
+          id: String(r.id || ("trim_" + i)),
+          label: String(r.label).trim().slice(0, 12),
+          desc: String(r.desc || "").trim()
+        }));
+      return { ok: true, data: compute() };
+    }
+
+    function addAddSkipReason(label, category, desc) {
+      const text = String(label || "").trim().slice(0, 14);
+      if (!text) return { ok: false, reason: "暂不加仓情形名称不能为空" };
+      const exists = addSkipReasons.find((r) => r.label === text);
+      if (exists) return { ok: true, reasonObj: exists, data: compute() };
+      const item = {
+        id: "skipadd_" + Date.now() + "_" + addSkipReasons.length,
+        label: text,
+        category: category === "objective" ? "objective" : "subjective",
+        desc: String(desc || "自定义暂不加仓情形（系统设置维护）").trim()
+      };
+      addSkipReasons.push(item);
+      return { ok: true, reasonObj: item, data: compute() };
+    }
+
+    function removeAddSkipReason(id) {
+      const idx = addSkipReasons.findIndex((r) => r.id === id);
+      if (idx === -1) return { ok: false, reason: "未找到该暂不加仓情形" };
+      addSkipReasons.splice(idx, 1);
+      return { ok: true, data: compute() };
+    }
+
+    function setAddSkipReasons(list) {
+      if (!Array.isArray(list)) return { ok: false, reason: "暂不加仓情形格式无效" };
+      addSkipReasons = list
+        .filter((r) => r && String(r.label || "").trim())
+        .map((r, i) => ({
+          id: String(r.id || ("skipadd_" + i)),
+          label: String(r.label).trim().slice(0, 14),
+          category: r.category === "objective" ? "objective" : "subjective",
+          desc: String(r.desc || "").trim()
+        }));
+      return { ok: true, data: compute() };
+    }
+
+    function adoptSignal(code, opts) {
       const sig = signals.find((s) => s.code === code);
       const st = signalState[code];
       if (!sig || !st) return { ok: false, reason: "未找到该信号" };
       if (st.decision) return { ok: false, reason: "该信号已有结论，请先撤销" };
       if (st.riskYuan <= 0) return { ok: false, reason: "单笔风险 1R 须大于 0" };
+      if (opts && opts.note !== undefined) st.note = String(opts.note || "").trim().slice(0, 80);
       const macro = getMacro();
-      const subMeta = SUB_STRATEGIES[sig.sub] || SUB_STRATEGIES.platform;
-      const isIceOpen = sig.sub === "platform" && macro.id === "freezing";
-      const limitMult = isIceOpen ? 1.0 : subMeta.limitMult;
-      const sizing = calcRiskSizing(sig.entryPrice, sig.initStop, st.riskYuan, limitMult);
+      const lm = getLimitMult(sig, macro);
+      const isIceOpen = lm.isIceOpen;
+      const sizing = calcRiskSizing(sig.entryPrice, sig.initStop, st.riskYuan, lm.limitMult);
       if (sizing.shares < 100) return { ok: false, reason: "向下取整后不足 1 手（100 股），请调高单笔风险" };
 
       ticketSeq += 1;
@@ -959,18 +1153,20 @@
         refPrice: isIceOpen ? sig.entryPrice : sizing.limitPrice,
         shares: sizing.shares,
         riskYuan: sizing.riskYuan,
+        note: st.note || "",
         status: "pending",
         execSnapshot: null
       });
-      st.decision = { kind: "adopted", ticketId: tid, sizing, grade: st.grade, tags: st.tags.slice() };
+      st.decision = { kind: "adopted", ticketId: tid, sizing, grade: st.grade, tags: st.tags.slice(), note: st.note || "" };
       return { ok: true, ticketId: tid, data: compute() };
     }
 
-    function skipSignal(code) {
+    function skipSignal(code, opts) {
       const st = signalState[code];
       if (!st) return { ok: false };
       if (st.decision) return { ok: false, reason: "该信号已有结论，请先撤销" };
-      st.decision = { kind: "skipped", tags: st.tags.slice() };
+      if (opts && opts.note !== undefined) st.note = String(opts.note || "").trim().slice(0, 80);
+      st.decision = { kind: "skipped", tags: st.tags.slice(), note: st.note || "" };
       return { ok: true, data: compute() };
     }
 
@@ -998,10 +1194,14 @@
       const o = opts || {};
       const fillPrice = Number(o.fillPrice) > 0 ? Number(o.fillPrice) : tk.refPrice;
       const shares = Number(o.shares) >= 100 ? Math.floor(Number(o.shares) / 100) * 100 : tk.shares;
+      const hasCustomFee = o.fee !== undefined && o.fee !== null && o.fee !== "" && Number.isFinite(Number(o.fee));
+      const calcFee = (grossAmt, rate) => hasCustomFee
+        ? Math.max(0, Number(Number(o.fee).toFixed(2)))
+        : Number(Math.max(1, grossAmt * rate).toFixed(2));
 
       if (tk.kind === "open_buy") {
         const gross = Number((fillPrice * shares).toFixed(2));
-        const fee = Number(Math.max(1, gross * 0.00015).toFixed(2));
+        const fee = calcFee(gross, 0.00015);
         const outlay = Number((gross + fee).toFixed(2));
         if (outlay > cashPool + 0.01) {
           return { ok: false, reason: "账本 B 可用资金 ¥" + Math.round(cashPool).toLocaleString("zh-CN") + " 不足本次开仓 ¥" + Math.round(outlay).toLocaleString("zh-CN") };
@@ -1043,8 +1243,27 @@
         };
         holdings.unshift(newHolding);
         tk.status = "executed";
-        tk.execSnapshot = { fillPrice, shares, outlay, createdHoldingId: hid };
-        return { ok: true, data: compute() };
+        tk.execSnapshot = { fillPrice, shares, fee, outlay, createdHoldingId: hid, ledgerTradeId: null };
+        const subLbl = (SUB_STRATEGIES[tk.sub] && SUB_STRATEGIES[tk.sub].label) || "趋势突破";
+        return {
+          ok: true,
+          data: compute(),
+          tradeMeta: {
+            date: currentDate,
+            type: "buy",
+            name: tk.name,
+            code: tk.code,
+            lotId: hid,
+            ticketId: tk.id,
+            price: fillPrice,
+            shares,
+            grossAmt: gross,
+            fee,
+            netCashflow: -outlay,
+            realizedPnl: null,
+            note: subLbl + "·首次开仓 (" + (tk.grade || "A") + "级)"
+          }
+        };
       }
 
       if (tk.kind === "add_pos") {
@@ -1054,7 +1273,7 @@
           return { ok: false, reason: "已达单票最大加仓上限（" + MAX_ADD_COUNT + " 次）" };
         }
         const gross = Number((fillPrice * shares).toFixed(2));
-        const fee = Number(Math.max(1, gross * 0.00015).toFixed(2));
+        const fee = calcFee(gross, 0.00015);
         const outlay = Number((gross + fee).toFixed(2));
         if (outlay > cashPool + 0.01) {
           return { ok: false, reason: "账本 B 可用资金 ¥" + Math.round(cashPool).toLocaleString("zh-CN") + " 不足本次加仓 ¥" + Math.round(outlay).toLocaleString("zh-CN") };
@@ -1070,8 +1289,27 @@
         h.status = "holding";
         cashPool = Number((cashPool - outlay).toFixed(2));
         tk.status = "executed";
-        tk.execSnapshot = { fillPrice, shares, outlay, prevHolding: prev };
-        return { ok: true, data: compute() };
+        tk.execSnapshot = { fillPrice, shares, fee, outlay, prevHolding: prev, ledgerTradeId: null };
+        const subLbl = (SUB_STRATEGIES[h.sub] && SUB_STRATEGIES[h.sub].label) || "趋势突破";
+        return {
+          ok: true,
+          data: compute(),
+          tradeMeta: {
+            date: currentDate,
+            type: "buy",
+            name: h.name,
+            code: h.code,
+            lotId: h.id,
+            ticketId: tk.id,
+            price: fillPrice,
+            shares,
+            grossAmt: gross,
+            fee,
+            netCashflow: -outlay,
+            realizedPnl: null,
+            note: subLbl + "·实盈加仓 (" + h.addCount + "/" + MAX_ADD_COUNT + ")"
+          }
+        };
       }
 
       if (tk.kind === "stop_exit") {
@@ -1079,16 +1317,37 @@
         if (!h || h.shares <= 0) return { ok: false, reason: "未找到对应在途持仓" };
         const sellShares = h.shares;
         const gross = Number((fillPrice * sellShares).toFixed(2));
-        const fee = Number(Math.max(1, gross * 0.00115).toFixed(2));
+        const fee = calcFee(gross, 0.00115);
         const netProceeds = Math.max(0, Number((gross - fee).toFixed(2)));
-        const realizedR = h.riskUnitR > 0 ? Number(((netProceeds - sellShares * h.avgCost) / h.riskUnitR).toFixed(2)) : 0;
+        const realizedPnl = Number((netProceeds - sellShares * h.avgCost).toFixed(2));
+        const realizedR = h.riskUnitR > 0 ? Number((realizedPnl / h.riskUnitR).toFixed(2)) : 0;
         const prev = { shares: h.shares, status: h.status };
         h.shares = 0;
         h.status = "closed";
         cashPool = Number((cashPool + netProceeds).toFixed(2));
         tk.status = "executed";
-        tk.execSnapshot = { fillPrice, shares: sellShares, netProceeds, realizedR, prevHolding: prev };
-        return { ok: true, data: compute() };
+        tk.execSnapshot = { fillPrice, shares: sellShares, fee, netProceeds, realizedR, prevHolding: prev, ledgerTradeId: null };
+        const subLbl = (SUB_STRATEGIES[h.sub] && SUB_STRATEGIES[h.sub].label) || "趋势突破";
+        const rTag = (realizedR >= 0 ? "+" : "−") + Math.abs(realizedR).toFixed(1) + "R";
+        return {
+          ok: true,
+          data: compute(),
+          tradeMeta: {
+            date: currentDate,
+            type: "sell",
+            name: h.name,
+            code: h.code,
+            lotId: h.id,
+            ticketId: tk.id,
+            price: fillPrice,
+            shares: sellShares,
+            grossAmt: gross,
+            fee,
+            netCashflow: netProceeds,
+            realizedPnl,
+            note: subLbl + "·条件单平仓 (" + rTag + ")"
+          }
+        };
       }
 
       if (tk.kind === "manual_trim") {
@@ -1099,25 +1358,56 @@
           return { ok: false, reason: "减仓股数须为整百股且不超过当前持仓" };
         }
         const gross = Number((fillPrice * sellShares).toFixed(2));
-        const fee = Number(Math.max(1, gross * 0.00115).toFixed(2));
+        const fee = calcFee(gross, 0.00115);
         const netProceeds = Math.max(0, Number((gross - fee).toFixed(2)));
-        const realizedR = h.riskUnitR > 0 ? Number(((netProceeds - sellShares * h.avgCost) / h.riskUnitR).toFixed(2)) : 0;
+        const realizedPnl = Number((netProceeds - sellShares * h.avgCost).toFixed(2));
+        const realizedR = h.riskUnitR > 0 ? Number((realizedPnl / h.riskUnitR).toFixed(2)) : 0;
         const prev = { shares: h.shares, status: h.status };
         h.shares = prev.shares - sellShares;
         if (h.shares === 0) h.status = "closed";
         cashPool = Number((cashPool + netProceeds).toFixed(2));
         tk.status = "executed";
-        tk.execSnapshot = { fillPrice, shares: sellShares, netProceeds, realizedR, inShadowLedger: true, prevHolding: prev };
-        return { ok: true, data: compute() };
+        tk.execSnapshot = { fillPrice, shares: sellShares, fee, netProceeds, realizedR, inShadowLedger: true, prevHolding: prev, ledgerTradeId: null };
+        const subLbl = (SUB_STRATEGIES[h.sub] && SUB_STRATEGIES[h.sub].label) || "趋势突破";
+        const rTag = (realizedR >= 0 ? "+" : "−") + Math.abs(realizedR).toFixed(1) + "R";
+        return {
+          ok: true,
+          data: compute(),
+          tradeMeta: {
+            date: currentDate,
+            type: "sell",
+            name: h.name,
+            code: h.code,
+            lotId: h.id,
+            ticketId: tk.id,
+            price: fillPrice,
+            shares: sellShares,
+            grossAmt: gross,
+            fee,
+            netCashflow: netProceeds,
+            realizedPnl,
+            note: subLbl + "·提前减仓 (" + rTag + " · 记入影子)"
+          }
+        };
       }
 
       return { ok: false, reason: "未知票据类型" };
     }
 
-    function skipTicket(ticketId) {
+    function skipTicket(ticketId, opts) {
       const tk = tickets.find((t) => t.id === ticketId);
       if (!tk || tk.status !== "pending") return { ok: false };
       tk.status = "skipped";
+      if (tk.kind === "add_pos") {
+        const o = opts || {};
+        const fallback = addSkipReasons[0] || ADD_SKIP_REASON_TAGS[0];
+        const reasonObj = addSkipReasons.find((r) => r.id === o.reasonTag) || fallback;
+        tk.skipReasonTag = reasonObj.id;
+        tk.skipReasonLabel = reasonObj.label;
+        tk.skipCategory = reasonObj.category; // subjective | objective
+        tk.skipNote = String(o.note || "").trim().slice(0, 80);
+        tk.inShadowLedger = true;
+      }
       return { ok: true, data: compute() };
     }
 
@@ -1126,9 +1416,14 @@
       if (!tk || tk.status === "pending") return { ok: false };
       if (tk.status === "skipped") {
         tk.status = "pending";
+        tk.skipReasonTag = null;
+        tk.skipReasonLabel = null;
+        tk.skipCategory = null;
+        tk.skipNote = "";
         return { ok: true, data: compute() };
       }
       const snap = tk.execSnapshot;
+      const reversedTradeId = snap && snap.ledgerTradeId ? snap.ledgerTradeId : null;
       if (snap) {
         if (tk.kind === "open_buy") {
           const idx = holdings.findIndex((h) => h.id === snap.createdHoldingId);
@@ -1156,7 +1451,14 @@
       }
       tk.status = "pending";
       tk.execSnapshot = null;
-      return { ok: true, data: compute() };
+      return { ok: true, data: compute(), reversedTradeId };
+    }
+
+    function setTicketTradeId(ticketId, tradeId) {
+      const tk = tickets.find((t) => t.id === ticketId);
+      if (tk && tk.execSnapshot) {
+        tk.execSnapshot.ledgerTradeId = tradeId || null;
+      }
     }
 
     function confirmStopOrderUpdate(holdingId) {
@@ -1185,7 +1487,10 @@
         ? h.shares
         : Math.max(100, Math.min(h.shares, Math.floor((h.shares * ratio) / 100) * 100));
       const ratioLabel = ratio >= 0.99 ? "提前全平" : ratio <= 0.36 ? "减 1/3" : "减 1/2";
-      const reasonObj = TRIM_REASON_TAGS.find((r) => r.id === o.reasonTag) || TRIM_REASON_TAGS[TRIM_REASON_TAGS.length - 1];
+      const reasonFallback = trimReasons[trimReasons.length - 1] || TRIM_REASON_TAGS[TRIM_REASON_TAGS.length - 1];
+      const reasonObj = trimReasons.find((r) => r.id === o.reasonTag) || reasonFallback;
+      const noteText = String(o.note || "").trim().slice(0, 80);
+      const triggerTxt = ratioLabel + " · " + reasonObj.label + (noteText ? (" · " + noteText) : "");
       const existing = tickets.find((t) => t.kind === "manual_trim" && t.holdingId === h.id && t.status === "pending");
       if (existing) {
         existing.ratio = ratio;
@@ -1193,8 +1498,9 @@
         existing.refPrice = h.curPrice;
         existing.reasonTag = reasonObj.id;
         existing.reasonLabel = reasonObj.label;
+        existing.note = noteText;
         existing.inShadowLedger = true;
-        existing.triggerText = ratioLabel + " · " + reasonObj.label;
+        existing.triggerText = triggerTxt;
         return { ok: true, ticketId: existing.id, data: compute() };
       }
       ticketSeq += 1;
@@ -1209,8 +1515,9 @@
         ratio,
         reasonTag: reasonObj.id,
         reasonLabel: reasonObj.label,
+        note: noteText,
         inShadowLedger: true,
-        triggerText: ratioLabel + " · " + reasonObj.label,
+        triggerText: triggerTxt,
         refPrice: h.curPrice,
         shares: sellShares,
         riskYuan: h.riskUnitR || BASE_RISK_1R,
@@ -1252,7 +1559,7 @@
       if (h.shares === 0) h.status = "closed";
       cashPool = Number((cashPool + netProceeds).toFixed(2));
       const id = "TRIM-" + (trimSeq++);
-      const reasonObj = TRIM_REASON_TAGS.find((r) => r.id === o.reasonTag) || TRIM_REASON_TAGS[0];
+      const reasonObj = trimReasons.find((r) => r.id === o.reasonTag) || trimReasons[0] || TRIM_REASON_TAGS[0];
       const rec = {
         id,
         holdingId: h.id,
@@ -1305,22 +1612,35 @@
       VISUAL_TAGS,
       ABNORMAL_CANDLE_RULES,
       TRIM_REASON_TAGS,
+      ADD_SKIP_REASON_TAGS,
       compute,
       setMacroStage,
       setCashPool,
+      getBreakoutParams,
+      updateBreakoutParams,
       setBaseRisk1R,
       setSignalGrade,
       setSignalRisk,
+      setSignalNote,
       scaleAdoptedToCash,
       resetAdoptedScale,
       toggleVisualTag,
       addCustomTag,
+      removeVisualTag,
+      setVisualTags,
+      addTrimReason,
+      removeTrimReason,
+      setTrimReasons,
+      addAddSkipReason,
+      removeAddSkipReason,
+      setAddSkipReasons,
       adoptSignal,
       skipSignal,
       undoSignalDecision,
       executeTicket,
       skipTicket,
       undoTicket,
+      setTicketTradeId,
       confirmStopOrderUpdate,
       undoStopOrderUpdate,
       planManualTrim,
@@ -1340,6 +1660,7 @@
     VISUAL_TAGS,
     ABNORMAL_CANDLE_RULES,
     TRIM_REASON_TAGS,
+    ADD_SKIP_REASON_TAGS,
     evalAddGates,
     calcRiskSizing,
     detectAbnormalCandles,

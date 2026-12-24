@@ -117,8 +117,10 @@
     const opts = options || {};
     const PS = window.PPBModules.portfolioStore;
     const TE = window.PPBModules.detailTrendEngine;
+    const BE = window.PPBModules.breakoutEngine;
     const pStore = opts.portfolioStore || (PS ? PS.createStore() : null);
     const tStore = opts.trendStore || (TE ? TE.createStore() : null);
+    const bStore = opts.breakoutStore || (BE ? BE.createStore() : null);
 
     function normalizeSection(s) {
       if (s === "strategy-a" || s === "strategy" || s === "strategies") return "strategies";
@@ -147,6 +149,14 @@
     let divReason = "";
     let divAdvOpen = true;
     let divSubView = "params"; // params | tracks
+    let brkDraft = null;
+    let brkReason = "";
+    let brkSubView = "params"; // params | tags
+    let brkTagTab = "open"; // open (开仓把关) | trim (提前减仓) | skip_add (暂不加仓)
+    let brkNewTagLabel = "";
+    let brkNewTagAttr = "subjective";
+    let brkNewTagDesc = "";
+    let brkTagErr = "";
     let poolQuery = "";
     let poolTrackFilter = "all";
     let addEtfOpen = false;
@@ -230,6 +240,14 @@
       }
       if (pStore && pStore.getDividendParams && (force || !divDraft)) {
         divDraft = Object.assign({}, pStore.getDividendParams());
+      }
+      if (bStore && bStore.getBreakoutParams && (force || !brkDraft)) {
+        const bp = bStore.getBreakoutParams();
+        const mfCopy = {};
+        if (bp.macroFires) {
+          Object.keys(bp.macroFires).forEach((k) => { mfCopy[k] = (bp.macroFires[k] || []).slice(); });
+        }
+        brkDraft = Object.assign({}, bp, { macroFires: mfCopy });
       }
       if (pStore && (force || !alertDraft)) {
         const sp = pStore.getSystemPrefs();
@@ -344,6 +362,44 @@
       if (cur.l4ConsecYears !== divDraft.l4ConsecYears) diffs.push("除名观察 " + cur.l4ConsecYears + " → " + divDraft.l4ConsecYears + " 年");
       if (cur.l4DpsDropPct !== divDraft.l4DpsDropPct) diffs.push("除名降幅 " + cur.l4DpsDropPct + "% → " + divDraft.l4DpsDropPct + "%");
       return diffs.concat(getDivAdvDiffs());
+    }
+
+    function getBrkDiffs() {
+      if (!bStore || !bStore.getBreakoutParams || !brkDraft) return [];
+      const cur = bStore.getBreakoutParams();
+      const diffs = [];
+      if (cur.baseRisk1R !== brkDraft.baseRisk1R) diffs.push("基准 1R ¥" + fmtMoney(cur.baseRisk1R) + " → ¥" + fmtMoney(brkDraft.baseRisk1R));
+      if (Number(cur.minRiskMult).toFixed(1) !== Number(brkDraft.minRiskMult).toFixed(1)) diffs.push("单票底线 " + cur.minRiskMult + "R → " + brkDraft.minRiskMult + "R");
+      if (cur.maxAddCount !== brkDraft.maxAddCount) diffs.push("最大加仓 " + cur.maxAddCount + " → " + brkDraft.maxAddCount + " 次");
+      if (
+        Number(cur.gradeMultA).toFixed(1) !== Number(brkDraft.gradeMultA).toFixed(1) ||
+        Number(cur.gradeMultB).toFixed(1) !== Number(brkDraft.gradeMultB).toFixed(1) ||
+        Number(cur.gradeMultC).toFixed(1) !== Number(brkDraft.gradeMultC).toFixed(1)
+      ) {
+        diffs.push("A/B/C 系数 " + brkDraft.gradeMultA + "/" + brkDraft.gradeMultB + "/" + brkDraft.gradeMultC + "R");
+      }
+      if (Number(cur.limitMultPct).toFixed(1) !== Number(brkDraft.limitMultPct).toFixed(1)) diffs.push("次日限价 +" + cur.limitMultPct + "% → +" + brkDraft.limitMultPct + "%");
+      if (Boolean(cur.iceOpenBuy) !== Boolean(brkDraft.iceOpenBuy)) diffs.push("冰点开盘买 " + (brkDraft.iceOpenBuy ? "开" : "关"));
+      if (Boolean(cur.abnormalRadarEnabled) !== Boolean(brkDraft.abnormalRadarEnabled)) diffs.push("异常 K 线提醒 " + (brkDraft.abnormalRadarEnabled ? "开" : "关"));
+      const stageMeta = [
+        { id: "channel", lbl: "通道" },
+        { id: "freezing", lbl: "冰点" },
+        { id: "downtrend", lbl: "阴跌" },
+        { id: "ebbing", lbl: "退潮" },
+        { id: "overheat", lbl: "过热" }
+      ];
+      const subShort = { platform: "平台", relay: "中继", reversal: "反转" };
+      const curMf = cur.macroFires || {};
+      const nextMf = brkDraft.macroFires || {};
+      stageMeta.forEach((st) => {
+        const a = (curMf[st.id] || []).slice().sort().join(",");
+        const b = (nextMf[st.id] || []).slice().sort().join(",");
+        if (a !== b) {
+          const toLbl = (nextMf[st.id] || []).length ? (nextMf[st.id] || []).map((k) => subShort[k] || k).join("+") : "全静默";
+          diffs.push(st.lbl + "放行→" + toLbl);
+        }
+      });
+      return diffs;
     }
 
     function getRoutineAndAlertDiffs() {
@@ -618,20 +674,173 @@
                 '<button type="button" class="fm-st-seg-btn" data-sview="params" aria-pressed="' + (strategySubView === "params") + '">核心参数</button>' +
                 '<button type="button" class="fm-st-seg-btn" data-sview="pool" aria-pressed="' + (strategySubView === "pool") + '">标的池与口径 (' + activeCnt + "/" + catalog.length + ")</button>" +
               "</div>"
-            : strategyTab === "dividend"
-              ? '<div class="fm-st-seg" role="group" aria-label="策略 C 子视图" style="margin-bottom:5px;">' +
-                  '<button type="button" class="fm-st-seg-btn" data-cview="params" aria-pressed="' + (divSubView === "params") + '">核心参数</button>' +
-                  '<button type="button" class="fm-st-seg-btn" data-cview="tracks" aria-pressed="' + (divSubView === "tracks") + '">特许赛道口径 (4)</button>' +
-                "</div>"
-              : "") +
+            : strategyTab === "breakout"
+              ? (function () {
+                  const snap = bStore ? bStore.compute() : null;
+                  const totalTags = snap ? ((snap.visualTags || []).length + (snap.trimReasons || []).length + (snap.addSkipReasons || []).length) : 0;
+                  return (
+                    '<div class="fm-st-seg" role="group" aria-label="策略 B 子视图" style="margin-bottom:5px;">' +
+                      '<button type="button" class="fm-st-seg-btn" data-bview="params" aria-pressed="' + (brkSubView === "params") + '">核心参数</button>' +
+                      '<button type="button" class="fm-st-seg-btn" data-bview="tags" aria-pressed="' + (brkSubView === "tags") + '">主观情形与标签 (' + totalTags + ")</button>" +
+                    "</div>"
+                  );
+                })()
+              : strategyTab === "dividend"
+                ? '<div class="fm-st-seg" role="group" aria-label="策略 C 子视图" style="margin-bottom:5px;">' +
+                    '<button type="button" class="fm-st-seg-btn" data-cview="params" aria-pressed="' + (divSubView === "params") + '">核心参数</button>' +
+                    '<button type="button" class="fm-st-seg-btn" data-cview="tracks" aria-pressed="' + (divSubView === "tracks") + '">特许赛道口径 (4)</button>' +
+                  "</div>"
+                : "") +
         "</div>";
 
       if (strategyTab === "breakout") {
+        const bp = brkDraft || (bStore && bStore.getBreakoutParams ? bStore.getBreakoutParams() : {
+          baseRisk1R: 2000, minRiskMult: 0.5, maxAddCount: 3,
+          gradeMultA: 1.0, gradeMultB: 0.7, gradeMultC: 0.5,
+          limitMultPct: 2.0, iceOpenBuy: false, abnormalRadarEnabled: true
+        });
+        const bSnap = bStore ? bStore.compute() : { visualTags: [], trimReasons: [], addSkipReasons: [] };
+
+        if (brkSubView === "tags") {
+          const openTags = bSnap.visualTags || [];
+          const trimTags = bSnap.trimReasons || [];
+          const skipAddTags = bSnap.addSkipReasons || [];
+          const activeList = brkTagTab === "open" ? openTags : brkTagTab === "trim" ? trimTags : skipAddTags;
+          const attrOptsHtml = brkTagTab === "open"
+            ? '<select data-role="brk-new-attr" aria-label="归因属性">' +
+                '<option value="subjective"' + (brkNewTagAttr === "subjective" ? " selected" : "") + '>主观放弃（计入 ④ 主观）</option>' +
+                '<option value="objective"' + (brkNewTagAttr === "objective" ? " selected" : "") + '>客观限制（计入 ③ 摩擦）</option>' +
+                '<option value="adopt"' + (brkNewTagAttr === "adopt" ? " selected" : "") + ">采纳加分（开仓参考）</option>" +
+              "</select>"
+            : brkTagTab === "skip_add"
+              ? '<select data-role="brk-new-attr" aria-label="归因属性">' +
+                  '<option value="subjective"' + (brkNewTagAttr !== "objective" ? " selected" : "") + '>主观暂不加（计入 ④ 主观）</option>' +
+                  '<option value="objective"' + (brkNewTagAttr === "objective" ? " selected" : "") + ">客观未成交（计入 ③ 摩擦）</option>" +
+                "</select>"
+              : "";
+          const tabHint = brkTagTab === "open"
+            ? "同步至「开仓审图」把关清单；区分「主观放弃 ④」与「客观限制 ③」，不让资金不足冤枉看图水平"
+            : brkTagTab === "trim"
+              ? "同步至「持仓管理」异常 K 线提前减仓（未触止损主动卖，全部计入「策略评估 ④ 持仓干预」）"
+              : "同步至「持仓管理」暂不加仓下拉；区分「主观暂不加 ④」与「客观未成交 ③」";
+
+          return (
+            subTabsBarHtml +
+            '<div class="fm-st-group fm-st-group--full" data-role="brk-tags-panel">' +
+              '<div class="fm-st-pool-head">' +
+                '<div class="fm-st-pool-left">' +
+                  '<div class="fm-st-seg" role="group" aria-label="主观情形分组">' +
+                    '<button type="button" class="fm-st-seg-btn" data-btagtab="open" aria-pressed="' + (brkTagTab === "open") + '">开仓把关 (' + openTags.length + ")</button>" +
+                    '<button type="button" class="fm-st-seg-btn" data-btagtab="trim" aria-pressed="' + (brkTagTab === "trim") + '">提前减仓 (' + trimTags.length + ")</button>" +
+                    '<button type="button" class="fm-st-seg-btn" data-btagtab="skip_add" aria-pressed="' + (brkTagTab === "skip_add") + '">暂不加仓 (' + skipAddTags.length + ")</button>" +
+                  "</div>" +
+                  '<span class="fm-st-inline-note">' + tabHint + "</span>" +
+                "</div>" +
+              "</div>" +
+              '<div class="fm-st-brk-addbar">' +
+                '<input type="text" style="width:150px;" data-role="brk-new-label" maxlength="14" placeholder="新增情形名称…" value="' + escapeHtml(brkNewTagLabel) + '" />' +
+                attrOptsHtml +
+                '<input type="text" style="flex:1 1 auto;min-width:160px;" data-role="brk-new-desc" maxlength="60" placeholder="填写判断标准 / 触发特征说明（前台悬停可见）…" value="' + escapeHtml(brkNewTagDesc) + '" />' +
+                '<button type="button" class="fm-st-btn fm-st-btn--primary" data-role="brk-add-tag">+ 新增情形</button>' +
+                (brkTagErr ? '<span style="font-size:11px;color:var(--danger);font-weight:600;">' + escapeHtml(brkTagErr) + "</span>" : "") +
+              "</div>" +
+              '<div class="fm-st-table-wrap">' +
+                '<table class="fm-st-table" style="table-layout:fixed;" data-role="brk-tags-table">' +
+                  '<colgroup><col style="width:18%;"><col style="width:16%;"><col style="width:54%;"><col style="width:12%;"></colgroup>' +
+                  '<thead><tr><th>情形 / 标签名</th><th>归因属性</th><th>判断标准与复盘释义</th><th style="text-align:right;">操作</th></tr></thead><tbody>' +
+                  activeList.map((item) => {
+                    const openCat = item.category || (item.tone === "pos" ? "adopt" : item.tone === "muted" ? "objective" : "subjective");
+                    const attrBadge = brkTagTab === "open"
+                      ? (openCat === "adopt"
+                          ? '<span class="fm-st-brk-tag-pill fm-st-brk-tag-pill--pos">采纳加分</span>'
+                          : openCat === "objective"
+                            ? '<span class="fm-st-brk-tag-pill fm-st-brk-tag-pill--muted">客观限制 · ③层</span>'
+                            : '<span class="fm-st-brk-tag-pill fm-st-brk-tag-pill--warn">主观放弃 · ④层</span>')
+                      : brkTagTab === "trim"
+                        ? '<span class="fm-st-brk-tag-pill fm-st-brk-tag-pill--warn">主观减仓 · ④层</span>'
+                        : (item.category === "objective"
+                            ? '<span class="fm-st-brk-tag-pill fm-st-brk-tag-pill--muted">客观未成交 · ③层</span>'
+                            : '<span class="fm-st-brk-tag-pill fm-st-brk-tag-pill--warn">主观暂不加 · ④层</span>');
+                    return (
+                      "<tr>" +
+                        "<td><strong>" + escapeHtml(item.label) + "</strong></td>" +
+                        "<td>" + attrBadge + "</td>" +
+                        '<td style="color:var(--text-secondary);">' + escapeHtml(item.desc || "—") + "</td>" +
+                        '<td style="text-align:right;"><button type="button" class="fm-st-track-act fm-st-track-act--danger" data-brk-del-tag="' + escapeHtml(item.id) + '">删除</button></td>' +
+                      "</tr>"
+                    );
+                  }).join("") +
+                "</tbody></table>" +
+              "</div>" +
+            "</div>"
+          );
+        }
+
         return (
           subTabsBarHtml +
-          '<div class="fm-st-empty">' +
-            "<strong>策略 B · 趋势突破 参数待设计</strong>" +
-            "<span>策略规则定稿后在此独立维护；资金池与分流比例已在「资金规则」就绪。</span>" +
+          '<div class="fm-st-phase-grid" data-role="brk-params-grid">' +
+            '<div class="fm-st-phase-card fm-st-phase-card--entry">' +
+              '<div class="fm-st-phase-head"><h4>① 风险与定仓</h4><span>v1.1 阶梯固定 1R</span></div>' +
+              '<div class="fm-st-phase-body">' +
+                '<label class="fm-st-phase-row"><span class="fm-st-kv-label">基准单笔风险 1R</span><div class="fm-st-input-box" style="width:112px;"><span class="fm-st-affix fm-st-affix--pre">¥</span><input type="number" min="500" max="50000" step="100" data-b="baseRisk1R" value="' + bp.baseRisk1R + '" /></div></label>' +
+                '<label class="fm-st-phase-row"><span class="fm-st-kv-label">单票最小风险底线</span><div class="fm-st-input-box" style="width:94px;"><input type="number" min="0.2" max="1.0" step="0.1" data-b="minRiskMult" value="' + bp.minRiskMult + '" /><span class="fm-st-affix">R</span></div></label>' +
+                '<label class="fm-st-phase-row"><span class="fm-st-kv-label">单票最大加仓次数</span><div class="fm-st-input-box" style="width:94px;"><input type="number" min="0" max="6" step="1" data-b="maxAddCount" value="' + bp.maxAddCount + '" /><span class="fm-st-affix">次</span></div></label>' +
+                '<div style="display:flex;flex-direction:column;gap:4px;margin-top:2px;">' +
+                  '<span class="fm-st-kv-label">A / B / C 分级开仓系数</span>' +
+                  '<div class="fm-st-brk-grades">' +
+                    '<label class="fm-st-brk-gcell"><span>A级</span><input type="number" min="0.5" max="2.0" step="0.1" data-b="gradeMultA" value="' + bp.gradeMultA + '" /><span>R</span></label>' +
+                    '<label class="fm-st-brk-gcell"><span>B级</span><input type="number" min="0.3" max="1.5" step="0.1" data-b="gradeMultB" value="' + bp.gradeMultB + '" /><span>R</span></label>' +
+                    '<label class="fm-st-brk-gcell"><span>C级</span><input type="number" min="0.2" max="1.0" step="0.1" data-b="gradeMultC" value="' + bp.gradeMultC + '" /><span>R</span></label>' +
+                  "</div>" +
+                "</div>" +
+              "</div>" +
+            "</div>" +
+
+            '<div class="fm-st-phase-card fm-st-phase-card--sizing">' +
+              '<div class="fm-st-phase-head"><h4>② 挂单与宏观门控</h4><span>点击胶囊实时配放行策略</span></div>' +
+              '<div class="fm-st-phase-body">' +
+                '<label class="fm-st-phase-row"><span class="fm-st-kv-label">次日统一限价上限</span><div class="fm-st-input-box" style="width:94px;"><span class="fm-st-affix fm-st-affix--pre">+</span><input type="number" min="0" max="10" step="0.5" data-b="limitMultPct" value="' + bp.limitMultPct + '" /><span class="fm-st-affix">%</span></div></label>' +
+                '<div class="fm-st-phase-row"><span class="fm-st-kv-label">冰点阶段开盘买</span><button type="button" class="fm-st-switch ' + (bp.iceOpenBuy ? "fm-st-switch--lock" : "") + '" data-btoggle="iceOpenBuy" aria-pressed="' + Boolean(bp.iceOpenBuy) + '">' + (bp.iceOpenBuy ? "已开启" : "已关闭") + "</button></div>" +
+                '<div class="fm-st-brk-matrix" role="group" aria-label="宏观阶段放行策略配置">' +
+                  [
+                    { id: "channel", lbl: "通道" },
+                    { id: "freezing", lbl: "冰点" },
+                    { id: "downtrend", lbl: "阴跌" },
+                    { id: "ebbing", lbl: "退潮" },
+                    { id: "overheat", lbl: "过热" }
+                  ].map((st) => {
+                    const fires = (bp.macroFires && bp.macroFires[st.id]) || [];
+                    return (
+                      '<div class="fm-st-brk-mrow">' +
+                        '<span class="fm-st-brk-mstage">' + st.lbl + "</span>" +
+                        '<span class="fm-st-brk-mpills">' +
+                          [
+                            { id: "platform", lbl: "平台" },
+                            { id: "relay", lbl: "中继" },
+                            { id: "reversal", lbl: "反转" }
+                          ].map((sub) =>
+                            '<button type="button" class="fm-st-brk-mpill" data-bmf="' + st.id + ":" + sub.id + '" aria-pressed="' + fires.includes(sub.id) + '">' + sub.lbl + "</button>"
+                          ).join("") +
+                        "</span>" +
+                      "</div>"
+                    );
+                  }).join("") +
+                "</div>" +
+              "</div>" +
+            "</div>" +
+
+            '<div class="fm-st-phase-card fm-st-phase-card--risk">' +
+              '<div class="fm-st-phase-head"><h4>③ 看图哨兵提醒</h4><span>视觉判断为主 · 不自动卖</span></div>' +
+              '<div class="fm-st-phase-body">' +
+                '<div class="fm-st-phase-row"><span class="fm-st-kv-label">异常 K 线角标提醒</span><button type="button" class="fm-st-switch ' + (bp.abnormalRadarEnabled ? "fm-st-switch--lock" : "") + '" data-btoggle="abnormalRadarEnabled" aria-pressed="' + bp.abnormalRadarEnabled + '">' + (bp.abnormalRadarEnabled ? "已开启" : "已关闭") + "</button></div>" +
+                '<div class="fm-st-inline-note" style="padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-tint);border:1px solid var(--border);line-height:1.55;">' +
+                  "开启后仅在持仓列表旁亮 <code>⚡巨阴 / ⚡长上影</code> 哨兵角标，提示优先点开看图；具体是否提前减仓或暂不加仓由盘后视觉拍板，不搞细碎阈值调参。" +
+                "</div>" +
+                '<div class="fm-st-inline-note" style="margin-top:auto;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-tint);border:1px solid var(--border);line-height:1.5;">' +
+                  "主观把关、提前减仓与暂不加仓的情形清单，请切至右上角 <strong>「主观情形与标签」</strong> 统一增删维护。" +
+                "</div>" +
+              "</div>" +
+            "</div>" +
           "</div>"
         );
       }
@@ -1271,6 +1480,16 @@
         };
       }
       if (section === "strategies") {
+        if (strategyTab === "breakout") {
+          return {
+            diffs: brkSubView === "params" ? getBrkDiffs() : [],
+            valid: true,
+            invalidHint: "",
+            reason: brkReason,
+            requireReason: true,
+            saveLabel: "保存参数并留痕"
+          };
+        }
         if (strategyTab === "dividend") {
           return {
             diffs: getDivDiffs(),
@@ -1340,6 +1559,7 @@
       if (reasonInp) {
         reasonInp.addEventListener("input", () => {
           if (section === "funding") fundingReason = reasonInp.value;
+          else if (section === "strategies" && strategyTab === "breakout") brkReason = reasonInp.value;
           else if (section === "strategies" && strategyTab === "dividend") divReason = reasonInp.value;
           else if (section === "strategies") stratReason = reasonInp.value;
           else if (section === "routines") routineReason = reasonInp.value;
@@ -1354,6 +1574,7 @@
       if (discardBtn) {
         discardBtn.addEventListener("click", () => {
           if (section === "funding") { fundingReason = ""; pendingValveConfirm = null; syncDraftsFromStores(true); }
+          else if (section === "strategies" && strategyTab === "breakout") { brkReason = ""; syncDraftsFromStores(true); }
           else if (section === "strategies" && strategyTab === "dividend") { divReason = ""; syncDraftsFromStores(true); }
           else if (section === "strategies") { stratReason = ""; syncDraftsFromStores(true); }
           else if (section === "routines") { routineReason = ""; addRoutineOpen = false; syncDraftsFromStores(true); }
@@ -1384,6 +1605,22 @@
             markBackContextDone("资金规则已保存为 " + ver + " 并同步至资金台账");
             showToast("资金规则已保存为 " + ver + "，仅对后续资金流生效");
             if (opts.onSaved) opts.onSaved({ section: "funding", version: ver });
+          } else if (section === "strategies" && strategyTab === "breakout" && bStore && bStore.updateBreakoutParams) {
+            const changes = getBrkDiffs();
+            bStore.updateBreakoutParams(Object.assign({}, brkDraft));
+            if (pStore && pStore.recordRuleRevision) {
+              pStore.recordRuleRevision({
+                domain: "策略 B · 策略参数",
+                summary: "更新策略 B 参数（" + changes.slice(0, 2).join("；") + (changes.length > 2 ? " 等" : "") + "）",
+                reason: brkReason,
+                changes
+              });
+            }
+            brkReason = "";
+            syncDraftsFromStores(true);
+            markBackContextDone("策略 B 参数已更新并同步至开仓审图与持仓管理");
+            showToast("策略 B 参数已保存并记入版本日志");
+            if (opts.onSaved) opts.onSaved({ section: "strategy", type: "breakout-params" });
           } else if (section === "strategies" && strategyTab === "dividend" && pStore && pStore.setDividendParams) {
             pStore.setDividendParams(Object.assign({}, divDraft), { reason: divReason });
             divReason = "";
@@ -1664,6 +1901,127 @@
           if (ref) { ref.focus(); if (pos !== null) ref.setSelectionRange(pos, pos); }
         });
       }
+
+      container.querySelectorAll("[data-bview]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          brkSubView = btn.getAttribute("data-bview") || "params";
+          brkTagErr = "";
+          render(true);
+        });
+      });
+
+      container.querySelectorAll("[data-btagtab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          brkTagTab = btn.getAttribute("data-btagtab") || "open";
+          brkNewTagAttr = "subjective";
+          brkTagErr = "";
+          render(true);
+        });
+      });
+
+      container.querySelectorAll("[data-bmf]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const parts = String(btn.getAttribute("data-bmf") || "").split(":");
+          const stId = parts[0];
+          const subId = parts[1];
+          if (!stId || !subId || !brkDraft) return;
+          if (!brkDraft.macroFires) brkDraft.macroFires = {};
+          const cur = (brkDraft.macroFires[stId] || []).slice();
+          const idx = cur.indexOf(subId);
+          if (idx === -1) cur.push(subId);
+          else cur.splice(idx, 1);
+          brkDraft.macroFires[stId] = cur;
+          render(true);
+        });
+      });
+
+      container.querySelectorAll("[data-b]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const k = inp.getAttribute("data-b");
+          const v = Number(inp.value);
+          if (k && brkDraft && Number.isFinite(v)) {
+            brkDraft[k] = v;
+            syncDirtyBarInPlace();
+          }
+        });
+      });
+
+      container.querySelectorAll("[data-btoggle]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const k = btn.getAttribute("data-btoggle");
+          if (k && brkDraft) {
+            brkDraft[k] = !brkDraft[k];
+            render(true);
+          }
+        });
+      });
+
+      const brkNewLbl = container.querySelector('[data-role="brk-new-label"]');
+      if (brkNewLbl) brkNewLbl.addEventListener("input", () => { brkNewTagLabel = brkNewLbl.value; });
+      const brkNewAttr = container.querySelector('[data-role="brk-new-attr"]');
+      if (brkNewAttr) brkNewAttr.addEventListener("change", () => { brkNewTagAttr = brkNewAttr.value; });
+      const brkNewDesc = container.querySelector('[data-role="brk-new-desc"]');
+      if (brkNewDesc) brkNewDesc.addEventListener("input", () => { brkNewTagDesc = brkNewDesc.value; });
+
+      const brkAddTagBtn = container.querySelector('[data-role="brk-add-tag"]');
+      if (brkAddTagBtn) {
+        brkAddTagBtn.addEventListener("click", () => {
+          if (!bStore) return;
+          const lbl = String(brkNewTagLabel || "").trim();
+          const desc = String(brkNewTagDesc || "").trim();
+          if (!lbl) {
+            brkTagErr = "请填写情形名称";
+            render(true);
+            return;
+          }
+          let res;
+          let grpName = "开仓把关";
+          if (brkTagTab === "open") {
+            res = bStore.addCustomTag(lbl, brkNewTagAttr || "subjective", desc);
+          } else if (brkTagTab === "trim") {
+            grpName = "提前减仓";
+            res = bStore.addTrimReason(lbl, desc);
+          } else {
+            grpName = "暂不加仓";
+            res = bStore.addAddSkipReason(lbl, brkNewTagAttr === "objective" ? "objective" : "subjective", desc);
+          }
+          if (!res || !res.ok) {
+            brkTagErr = (res && res.reason) || "新增失败";
+            render(true);
+            return;
+          }
+          if (pStore && pStore.recordRuleRevision) {
+            pStore.recordRuleRevision({
+              domain: "策略 B · 主观情形",
+              summary: "新增策略 B " + grpName + "情形「" + lbl + "」",
+              reason: "在系统设置维护主观判断情形清单",
+              changes: [grpName + " +「" + lbl + "」"]
+            });
+          }
+          brkNewTagLabel = "";
+          brkNewTagDesc = "";
+          brkTagErr = "";
+          showToast("已新增「" + lbl + "」并同步至策略 B 作业台");
+          if (opts.onSaved) opts.onSaved({ section: "strategy", type: "breakout-tags" });
+          render(true);
+        });
+      }
+
+      container.querySelectorAll("[data-brk-del-tag]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!bStore) return;
+          const id = btn.getAttribute("data-brk-del-tag");
+          let res;
+          if (brkTagTab === "open") res = bStore.removeVisualTag(id);
+          else if (brkTagTab === "trim") res = bStore.removeTrimReason(id);
+          else res = bStore.removeAddSkipReason(id);
+          if (res && res.ok) {
+            showToast("已移除该主观情形并同步至策略 B 作业台");
+            if (opts.onSaved) opts.onSaved({ section: "strategy", type: "breakout-tags" });
+            render(true);
+          }
+        });
+      });
 
       container.querySelectorAll("[data-cview]").forEach((btn) => {
         btn.addEventListener("click", () => {

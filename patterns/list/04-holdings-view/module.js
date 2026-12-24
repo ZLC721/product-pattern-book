@@ -217,9 +217,15 @@
           if (statusFilter === "alert") return !item.isParking && item.l4Status === "alert";
           return true;
         }
+        if (scope === "breakout") {
+          if (statusFilter === "add_ready") return !item.isParking && Boolean(item.canAddNow);
+          if (statusFilter === "breakeven") return !item.isParking && Boolean(item.breakeven) && !item.stopTriggered;
+          if (statusFilter === "stop_hit") return !item.isParking && Boolean(item.stopTriggered || item.breachedRisk);
+          return true;
+        }
         if (statusFilter === "profit") return !item.isParking && item.pnlAmt > 0;
         if (statusFilter === "loss") return !item.isParking && item.pnlAmt < 0;
-        if (statusFilter === "risk") return !item.isParking && (item.nearRisk || item.breachedRisk || item.l4Alert || item.l4Status === "alert");
+        if (statusFilter === "risk") return !item.isParking && (item.nearRisk || item.breachedRisk || item.stopTriggered || item.l4Alert || item.l4Status === "alert");
         return true;
       });
     }
@@ -376,14 +382,14 @@
     }
 
     function renderDrawer(lotsList, symList, activeGroupBy) {
-      if (!selectedKey || mode === "empty") return "";
+      if (!selectedKey || mode === "empty" || activeGroupBy === "breakout") return "";
       let item = null;
       if (activeGroupBy === "lots" || activeGroupBy === "dividend") {
         item = lotsList.find((x) => x.lotId === selectedKey) || null;
       } else {
         item = symList.find((x) => x.key === selectedKey) || null;
       }
-      if (!item) return "";
+      if (!item || item.isBreakoutOnly) return "";
 
       /* 策略 C · 瘦身去重抽屉：仅展示表格看不到的体检全文、均价参考与历次实收分红 + 跨页直达 */
       if (activeGroupBy === "dividend") {
@@ -634,15 +640,22 @@
           const catCells = isAllScope
             ? "<td>" + escapeHtml(x.assetType) + "</td><td>" + escapeHtml(x.strategyLabel) + "</td>"
             : "<td>" + escapeHtml(x.track) + "</td>";
-          const alertTag = !x.isParking && x.breachedRisk
-            ? '<span class="pf-hd-badge pf-hd-badge--risk">⚠ 止损挂起</span>'
-            : !x.isParking && x.l4Alert
-              ? '<span class="pf-hd-badge pf-hd-badge--risk">⚠ 待除名</span>'
-              : "";
-          const rowBreached = Boolean(x.breachedRisk || x.l4Alert);
+          const alertTag = !x.isParking && x.isBreakoutOnly && x.stopTriggered
+            ? '<span class="pf-hd-badge pf-hd-badge--risk">⚠ 已触止损</span>'
+            : !x.isParking && x.isBreakoutOnly && x.canAddNow
+              ? '<span class="pf-hd-badge pf-hd-badge--park" style="background:var(--highlight-soft);color:var(--highlight-text);border-color:var(--highlight-light);">✦ 可加仓</span>'
+              : !x.isParking && x.breachedRisk
+                ? '<span class="pf-hd-badge pf-hd-badge--risk">⚠ 止损挂起</span>'
+                : !x.isParking && x.l4Alert
+                  ? '<span class="pf-hd-badge pf-hd-badge--risk">⚠ 待除名</span>'
+                  : "";
+          const rowBreached = Boolean(x.breachedRisk || x.stopTriggered || x.l4Alert);
+          const brkNavAttr = (!x.isParking && x.isBreakoutOnly)
+            ? (' data-brk-jump="' + escapeHtml(x.holdingId || x.code) + '" title="点击直达策略 B 持仓管理查看 60 根 K 线与分批明细"')
+            : "";
 
           return (
-            '<tr data-row-key="' + escapeHtml(x.key) + '" data-selected="' + (selectedKey === x.key ? "true" : "false") + '" data-parking="' + (x.isParking ? "true" : "false") + '"' + (rowBreached ? ' data-risk="breached"' : "") + ">" +
+            '<tr data-row-key="' + escapeHtml(x.key) + '"' + brkNavAttr + ' data-selected="' + (selectedKey === x.key ? "true" : "false") + '" data-parking="' + (x.isParking ? "true" : "false") + '"' + (rowBreached ? ' data-risk="breached"' : "") + ">" +
               '<td>' +
                 '<span class="pf-hd-name">' + escapeHtml(x.name) + "</span>" +
                 '<span class="pf-hd-code">' + escapeHtml(x.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
@@ -802,6 +815,118 @@
       );
     }
 
+    /* 策略 B · 趋势突破专属只读持仓视角（固定 1R / 最多加 3 次；无重复抽屉，点击行直达策略 B 持仓管理） */
+    function renderBreakoutHoldingsTable(list, hasFilter) {
+      if (!list.length) {
+        return '<div class="pf-hd-empty"><strong>当前筛选下暂无策略 B 在途持仓</strong><span>可清空顶部色块筛选、状态快筛或搜索条件</span></div>';
+      }
+      const stratList = list.filter((l) => !l.isParking);
+      const parkCount = list.length - stratList.length;
+      const totMv = list.reduce((s, l) => s + l.marketVal, 0);
+      const totPnl = list.reduce((s, l) => s + l.pnlAmt, 0);
+      const totLocked = stratList.reduce((s, l) => s + Math.max(0, l.lockedProfitYuan || 0), 0);
+      const ref1R = (stratList[0] && stratList[0].riskUnitR) || 2000;
+      const totPnlR = ref1R > 0 ? totPnl / ref1R : 0;
+      const totLockedR = ref1R > 0 ? totLocked / ref1R : 0;
+
+      const rowsHtml = list
+        .map((l) => {
+          if (l.isParking) {
+            return (
+              '<tr data-row-key="' + escapeHtml(l.lotId) + '" data-parking="true">' +
+                '<td><span class="pf-hd-name">' + escapeHtml(l.name) + '</span><span class="pf-hd-code">' + escapeHtml(l.code.replace(/\.(SH|SZ)$/i, "")) + '</span><span class="pf-hd-badge pf-hd-badge--park">停泊</span></td>' +
+                "<td>现金停泊</td>" +
+                '<td class="pf-hd-num pf-hd-muted">—</td>' +
+                '<td class="pf-hd-num">' + l.shares.toLocaleString("zh-CN") + "</td>" +
+                '<td class="pf-hd-num">' + fmtPrice(l.buyPrice) + " / " + fmtPrice(l.curPrice) + "</td>" +
+                '<td class="pf-hd-num"><span class="pf-hd-badge pf-hd-badge--park">停泊债</span></td>' +
+                '<td class="pf-hd-num pf-hd-muted">—</td>' +
+                '<td class="pf-hd-num ' + (l.pnlAmt >= 0 ? "pf-hd-pos" : "pf-hd-neg") + '">' + fmtSigned(l.pnlAmt) + "</td>" +
+                '<td class="pf-hd-num"><strong>¥' + fmtMoney(l.marketVal) + "</strong></td>" +
+              "</tr>"
+            );
+          }
+          const pnlCls = l.pnlAmt >= 0 ? "pf-hd-pos" : "pf-hd-neg";
+          const maxAdd = l.maxAddCount || 3;
+          const addCnt = l.addCount || 0;
+          const isCapped = addCnt >= maxAdd;
+          const addBadge = isCapped
+            ? '<span class="pf-hd-badge pf-hd-badge--park" title="已达单票最大加仓上限（1 底仓 + 3 次加仓）">' + addCnt + "/" + maxAdd + "满</span>"
+            : '<span style="font-variant-numeric:tabular-nums;">' + addCnt + "/" + maxAdd + "次</span>";
+          const statusBadge = l.stopTriggered
+            ? '<span class="pf-hd-badge pf-hd-badge--risk">⚠ 已触止损</span>'
+            : l.canAddNow
+              ? '<span class="pf-hd-badge pf-hd-badge--park" style="background:var(--highlight-soft);color:var(--highlight-text);border-color:var(--highlight-light);" title="五闸全过 · 释放可加 ' + (l.releasedShares || 0) + ' 股">✦ 可加仓</span>'
+              : "";
+          let stopCell = '<span class="pf-hd-muted">—</span>';
+          if (l.riskLine) {
+            if (l.stopTriggered || (l.distToRiskPct !== null && l.distToRiskPct <= 0)) {
+              stopCell = '<span class="pf-hd-badge pf-hd-badge--risk" title="收盘价已跌破移动止损价 ¥' + Number(l.riskLine).toFixed(2) + '">已触 ¥' + Number(l.riskLine).toFixed(2) + "</span>";
+            } else {
+              const distPct = l.distToRiskPct || 0;
+              const usedPct = Math.max(0, Math.min(100, (1 - distPct / 0.12) * 100));
+              const fillCls = l.nearRisk ? "pf-hd-fill--warn" : "";
+              stopCell =
+                '<span class="pf-hd-bar-cell" title="移动止损价 ¥' + Number(l.riskLine).toFixed(2) + '（距现价余 ' + (distPct * 100).toFixed(1) + '%）">' +
+                  '<span class="pf-hd-track"><span class="pf-hd-fill ' + fillCls + '" style="width:' + usedPct.toFixed(0) + '%;"></span></span>' +
+                  '<span class="' + (l.nearRisk ? "pf-hd-warn" : "") + '">¥' + Number(l.riskLine).toFixed(2) + "</span>" +
+                "</span>";
+            }
+          }
+          const lockedCell = l.lockedProfitYuan > 0.5
+            ? '<span style="color:#94632c;font-weight:600;">+¥' + fmtMoney(l.lockedProfitYuan) + " (+" + Number(l.lockedProfitR || 0).toFixed(1) + "R)</span>"
+            : '<span class="pf-hd-warn">在险 ¥' + fmtMoney(l.occupiedRiskYuan || 0) + "</span>";
+          const pnlRStr = (l.pnlR >= 0 ? "+" : "−") + Math.abs(l.pnlR || 0).toFixed(1) + "R";
+          return (
+            '<tr data-row-key="' + escapeHtml(l.lotId) + '" data-brk-jump="' + escapeHtml(l.lotId) + '"' + (l.stopTriggered ? ' data-risk="breached"' : "") + ' title="点击直达策略 B 持仓管理查看 60 根 K 线与分批明细">' +
+              '<td>' +
+                '<span class="pf-hd-name">' + escapeHtml(l.name) + "</span>" +
+                '<span class="pf-hd-code">' + escapeHtml(l.code.replace(/\.(SH|SZ)$/i, "")) + "</span>" +
+                statusBadge +
+              "</td>" +
+              "<td>" + escapeHtml(l.subShort || l.track) + "</td>" +
+              '<td class="pf-hd-num">' + addBadge + "</td>" +
+              '<td class="pf-hd-num">' + l.shares.toLocaleString("zh-CN") + "</td>" +
+              '<td class="pf-hd-num">' + Number(l.buyPrice).toFixed(2) + " / " + Number(l.curPrice).toFixed(2) + "</td>" +
+              '<td class="pf-hd-num">' + stopCell + "</td>" +
+              '<td class="pf-hd-num">' + lockedCell + "</td>" +
+              '<td class="pf-hd-num ' + pnlCls + '">' + fmtSigned(l.pnlAmt) + " (" + pnlRStr + ")</td>" +
+              '<td class="pf-hd-num"><strong>¥' + fmtMoney(l.marketVal) + "</strong></td>" +
+            "</tr>"
+          );
+        })
+        .join("");
+
+      const footText = (hasFilter ? "当前筛选合计" : "合计") + "（突破持仓 " + stratList.length + " 只" + (parkCount > 0 ? (" · 现金停泊 " + parkCount + " 只") : "") + " · 点击任意行直达持仓管理 ↗）";
+      return (
+        '<table class="pf-hd-table">' +
+          "<colgroup>" +
+            '<col style="width:20%;"><col style="width:7.5%;"><col style="width:8%;">' +
+            '<col style="width:7.5%;"><col style="width:11.5%;"><col style="width:13%;">' +
+            '<col style="width:11.5%;"><col style="width:11.5%;"><col style="width:9.5%;">' +
+          "</colgroup>" +
+          "<thead><tr>" +
+            "<th>标的</th>" +
+            "<th>子策略</th>" +
+            thSort("addCount", "加仓进度", true) +
+            '<th class="pf-hd-num">持股数</th>' +
+            '<th class="pf-hd-num">均价 / 现价</th>' +
+            thSort("distToRiskPct", "移动止损", true) +
+            thSort("lockedProfitYuan", "已锁实盈", true) +
+            thSort("pnlAmt", "浮动盈亏 (R)", true) +
+            thSort("marketVal", "当前市值", true) +
+          "</tr></thead>" +
+          "<tbody>" + rowsHtml + "</tbody>" +
+          "<tfoot><tr>" +
+            '<td colspan="6">' + footText + "</td>" +
+            '<td class="pf-hd-num" style="color:#94632c;">+¥' + fmtMoney(totLocked) + " (+" + totLockedR.toFixed(1) + "R)</td>" +
+            '<td class="pf-hd-num ' + (totPnl >= 0 ? "pf-hd-pos" : "pf-hd-neg") + '">¥' + fmtSigned(totPnl) + " (" + (totPnlR >= 0 ? "+" : "−") + Math.abs(totPnlR).toFixed(1) + "R)</td>" +
+            '<td class="pf-hd-num">¥' + fmtMoney(totMv) + "</td>" +
+          "</tr></tfoot>" +
+        "</table>"
+      );
+    }
+
     function render(preserveScroll) {
       if (!store) {
         container.innerHTML = "";
@@ -816,17 +941,23 @@
       const isPlanned = Boolean(scopeMeta.planned);
       const canToggleLots = Boolean(scopeMeta.supportsLots);
       const isDividendScope = scope === "dividend";
-      const effectiveGroupBy = isDividendScope ? "dividend" : (canToggleLots ? groupBy : "symbol");
+      const isBreakoutScope = scope === "breakout";
+      const effectiveGroupBy = isDividendScope ? "dividend" : isBreakoutScope ? "breakout" : (canToggleLots ? groupBy : "symbol");
 
       const sum = store.getSummary(scope);
       const comp = store.getComposition ? store.getComposition(scope, scope === "all" ? compMode : "track") : { segments: [] };
       const rawLots = (isEmpty || isPlanned) ? [] : store.getHoldingsByLot(scope, { query, showParking });
       const rawSyms = (isEmpty || isPlanned) ? [] : store.getHoldingsBySymbol(scope, { query, showParking });
 
-      const baseActive = (effectiveGroupBy === "lots" || effectiveGroupBy === "dividend") ? rawLots : rawSyms;
+      const baseActive = (effectiveGroupBy === "lots" || effectiveGroupBy === "dividend" || effectiveGroupBy === "breakout") ? rawLots : rawSyms;
       const riskCount = isDividendScope
         ? baseActive.filter((x) => !x.isParking && x.l4Status === "alert").length
-        : baseActive.filter((x) => !x.isParking && (x.nearRisk || x.breachedRisk || x.l4Alert || x.l4Status === "alert")).length;
+        : isBreakoutScope
+          ? baseActive.filter((x) => !x.isParking && (x.stopTriggered || x.breachedRisk)).length
+          : baseActive.filter((x) => !x.isParking && (x.nearRisk || x.breachedRisk || x.stopTriggered || x.l4Alert || x.l4Status === "alert")).length;
+      const addReadyCount = isBreakoutScope
+        ? baseActive.filter((x) => !x.isParking && x.canAddNow).length
+        : 0;
 
       const lotsList = sortItems(applyCompAndStatusFilter(rawLots));
       const symList = sortItems(applyCompAndStatusFilter(rawSyms));
@@ -861,9 +992,11 @@
           ? '<div class="pf-hd-empty"><strong>尚无在途持仓数据</strong><span>在「05 决策工作」确认首笔买入或于「资金台账」补录历史成交后，此处自动派生实时持仓</span></div>'
           : isDividendScope
             ? renderDividendHoldingsTable(lotsList, hasFilter)
-            : effectiveGroupBy === "lots"
-              ? renderLotsTable(lotsList, isAbs, hasFilter)
-              : renderSymbolTable(symList, isAbs, hasFilter);
+            : isBreakoutScope
+              ? renderBreakoutHoldingsTable(lotsList, hasFilter)
+              : effectiveGroupBy === "lots"
+                ? renderLotsTable(lotsList, isAbs, hasFilter)
+                : renderSymbolTable(symList, isAbs, hasFilter);
 
       const statusFiltersHtml = (!isPlanned && !isEmpty)
         ? (isDividendScope
@@ -873,25 +1006,34 @@
                 '<button type="button" class="pf-hd-seg-btn" data-status="taxed" aria-pressed="' + (statusFilter === "taxed") + '">未满1年</button>' +
                 '<button type="button" class="pf-hd-seg-btn' + (riskCount > 0 ? " pf-hd-seg-btn--risk" : "") + '" data-status="alert" aria-pressed="' + (statusFilter === "alert") + '">待除名' + (riskCount > 0 ? " " + riskCount : "") + "</button>" +
               "</div>"
-            : '<div class="pf-hd-seg" role="group" aria-label="盈亏与风控快筛">' +
-                '<button type="button" class="pf-hd-seg-btn" data-status="all" aria-pressed="' + (statusFilter === "all") + '">全部</button>' +
-                '<button type="button" class="pf-hd-seg-btn" data-status="profit" aria-pressed="' + (statusFilter === "profit") + '">盈利</button>' +
-                '<button type="button" class="pf-hd-seg-btn" data-status="loss" aria-pressed="' + (statusFilter === "loss") + '">亏损</button>' +
-                '<button type="button" class="pf-hd-seg-btn' + (riskCount > 0 ? " pf-hd-seg-btn--risk" : "") + '" data-status="risk" aria-pressed="' + (statusFilter === "risk") + '">预警' + (riskCount > 0 ? " " + riskCount : "") + "</button>" +
-              "</div>")
+            : isBreakoutScope
+              ? '<div class="pf-hd-seg" role="group" aria-label="趋势突破持仓快筛">' +
+                  '<button type="button" class="pf-hd-seg-btn" data-status="all" aria-pressed="' + (statusFilter === "all") + '">全部</button>' +
+                  '<button type="button" class="pf-hd-seg-btn" data-status="add_ready" aria-pressed="' + (statusFilter === "add_ready") + '">可加仓' + (addReadyCount > 0 ? " " + addReadyCount : "") + "</button>" +
+                  '<button type="button" class="pf-hd-seg-btn" data-status="breakeven" aria-pressed="' + (statusFilter === "breakeven") + '">已保本</button>' +
+                  '<button type="button" class="pf-hd-seg-btn' + (riskCount > 0 ? " pf-hd-seg-btn--risk" : "") + '" data-status="stop_hit" aria-pressed="' + (statusFilter === "stop_hit") + '">已触止损' + (riskCount > 0 ? " " + riskCount : "") + "</button>" +
+                "</div>"
+              : '<div class="pf-hd-seg" role="group" aria-label="盈亏与风控快筛">' +
+                  '<button type="button" class="pf-hd-seg-btn" data-status="all" aria-pressed="' + (statusFilter === "all") + '">全部</button>' +
+                  '<button type="button" class="pf-hd-seg-btn" data-status="profit" aria-pressed="' + (statusFilter === "profit") + '">盈利</button>' +
+                  '<button type="button" class="pf-hd-seg-btn" data-status="loss" aria-pressed="' + (statusFilter === "loss") + '">亏损</button>' +
+                  '<button type="button" class="pf-hd-seg-btn' + (riskCount > 0 ? " pf-hd-seg-btn--risk" : "") + '" data-status="risk" aria-pressed="' + (statusFilter === "risk") + '">预警' + (riskCount > 0 ? " " + riskCount : "") + "</button>" +
+                "</div>")
         : "";
 
       const leftBarHtml = isPlanned
         ? '<div class="pf-hd-view-cue">策略规划留白态 <span>待设计完成后挂载专属口径与出口</span></div>'
         : isDividendScope
           ? '<div class="pf-hd-view-cue">永续红利 · 永不止损</div>' + statusFiltersHtml
-          : (canToggleLots
-              ? '<div class="pf-hd-seg" role="group" aria-label="持仓聚合粒度">' +
-                  '<button type="button" class="pf-hd-seg-btn" data-group="lots" aria-pressed="' + (effectiveGroupBy === "lots") + '">按独立批次</button>' +
-                  '<button type="button" class="pf-hd-seg-btn" data-group="symbol" aria-pressed="' + (effectiveGroupBy === "symbol") + '">按标的汇总</button>' +
-                "</div>"
-              : '<div class="pf-hd-view-cue">按标的汇总</div>') +
-            statusFiltersHtml;
+          : isBreakoutScope
+            ? '<div class="pf-hd-view-cue">固定 1R · 最多加 ' + (sum.maxAddCount || 3) + " 次</div>" + statusFiltersHtml
+            : (canToggleLots
+                ? '<div class="pf-hd-seg" role="group" aria-label="持仓聚合粒度">' +
+                    '<button type="button" class="pf-hd-seg-btn" data-group="lots" aria-pressed="' + (effectiveGroupBy === "lots") + '">按独立批次</button>' +
+                    '<button type="button" class="pf-hd-seg-btn" data-group="symbol" aria-pressed="' + (effectiveGroupBy === "symbol") + '">按标的汇总</button>' +
+                  "</div>"
+                : '<div class="pf-hd-view-cue">按标的汇总</div>') +
+              statusFiltersHtml;
 
       const kpisHtml = isDividendScope
         ? '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">总资产</span><span class="pf-hd-kpi-v pf-hd-kpi-v--strong">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalAssets))) + "</span></div>" +
@@ -899,7 +1041,13 @@
           '<div class="pf-hd-kpi" title="活期现金 ¥' + fmtMoney(sum.liquidCash) + ' + 停泊债券 ¥' + fmtMoney(sum.parkingMv) + '"><span class="pf-hd-kpi-k">待投池(活+债)</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.idlePoolTotal))) + "</span></div>" +
           '<div class="pf-hd-kpi" title="按常规 DPS 核算，策略 C 唯一考核指标"><span class="pf-hd-kpi-k">预期年分红</span><span class="pf-hd-kpi-v" style="color:#94632c;">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.expectedAnnualDiv || 0) + " (YoC " + ((sum.portfolioYocPct || 0) * 100).toFixed(1) + "%)")) + "</span></div>" +
           '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">累计实收分红</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalDividends))) + "</span></div>"
-        : '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">总资产</span><span class="pf-hd-kpi-v pf-hd-kpi-v--strong">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalAssets))) + "</span></div>" +
+        : isBreakoutScope
+          ? '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">总资产</span><span class="pf-hd-kpi-v pf-hd-kpi-v--strong">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalAssets))) + "</span></div>" +
+            '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">策略持仓</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.strategyMv) + " (" + (sum.totalAssets > 0 ? Math.round((sum.strategyMv / sum.totalAssets) * 100) : 0) + "%)")) + "</span></div>" +
+            '<div class="pf-hd-kpi" title="活期现金 ¥' + fmtMoney(sum.liquidCash) + ' + 停泊债券 ¥' + fmtMoney(sum.parkingMv) + '"><span class="pf-hd-kpi-k">可用现金池</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.idlePoolTotal))) + "</span></div>" +
+            '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">浮动盈亏</span><span class="pf-hd-kpi-v ' + (hideNums ? "" : pnlCls) + '">' + (hideNums ? "—" : ("¥" + fmtSigned(sum.unrealizedPnl) + " (" + (sum.totalPnlR >= 0 ? "+" : "−") + Math.abs(sum.totalPnlR || 0).toFixed(1) + "R)")) + "</span></div>" +
+            '<div class="pf-hd-kpi" title="移动止损保底已锁实盈 +¥' + fmtMoney(sum.totalLockedProfitYuan || 0) + ' (+' + Number(sum.totalLockedProfitR || 0).toFixed(1) + 'R) · 当前在险 ¥' + fmtMoney(sum.totalOccupiedRiskYuan || 0) + ' (' + Number(sum.totalOccupiedRiskR || 0).toFixed(1) + 'R) · 基准 1R ¥' + fmtMoney(sum.baseRisk1R || 2000) + '"><span class="pf-hd-kpi-k">已锁实盈 / 在险</span><span class="pf-hd-kpi-v" style="color:#94632c;">' + (hideNums ? "—" : ("+" + Number(sum.totalLockedProfitR || 0).toFixed(1) + "R / " + Number(sum.totalOccupiedRiskR || 0).toFixed(1) + "R")) + "</span></div>"
+          : '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">总资产</span><span class="pf-hd-kpi-v pf-hd-kpi-v--strong">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.totalAssets))) + "</span></div>" +
           '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">策略持仓</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.strategyMv) + " (" + (sum.totalAssets > 0 ? Math.round((sum.strategyMv / sum.totalAssets) * 100) : 0) + "%)")) + "</span></div>" +
           '<div class="pf-hd-kpi" title="活期现金 ¥' + fmtMoney(sum.liquidCash) + ' + 停泊债券 ¥' + fmtMoney(sum.parkingMv) + '"><span class="pf-hd-kpi-k">现金池(活+债)</span><span class="pf-hd-kpi-v">' + (hideNums ? "—" : ("¥" + fmtMoney(sum.idlePoolTotal))) + "</span></div>" +
           '<div class="pf-hd-kpi"><span class="pf-hd-kpi-k">浮动盈亏</span><span class="pf-hd-kpi-v ' + (hideNums ? "" : pnlCls) + '">' + (hideNums ? "—" : ("¥" + fmtSigned(sum.unrealizedPnl) + " (" + fmtPct(sum.unrealizedPct, 1) + ")")) + "</span></div>" +
@@ -921,9 +1069,11 @@
               '<div class="pf-hd-bar-right">' +
                 (!isPlanned
                   ? '<input type="search" class="pf-hd-search" data-role="search" placeholder="搜标的 / 代码…" value="' + escapeHtml(query) + '" />' +
-                    '<button type="button" class="pf-hd-btn pf-hd-btn--park" data-role="toggle-parking" aria-pressed="' + (showParking ? "true" : "false") + '" title="显示或隐藏现金停泊类债券">' +
-                      (showParking ? "✓ 含停泊(" + sum.parkingCount + ")" : "不含停泊") +
-                    "</button>"
+                    (isBreakoutScope
+                      ? '<button type="button" class="pf-hd-btn" data-role="goto-breakout-desk">持仓管理 ↗</button>'
+                      : '<button type="button" class="pf-hd-btn pf-hd-btn--park" data-role="toggle-parking" aria-pressed="' + (showParking ? "true" : "false") + '" title="显示或隐藏现金停泊类债券">' +
+                          (showParking ? "✓ 含停泊(" + sum.parkingCount + ")" : "不含停泊") +
+                        "</button>")
                   : "") +
               "</div>" +
             "</div>" +
@@ -1053,8 +1203,20 @@
         });
       }
 
+      const toBrkDesk = container.querySelector('[data-role="goto-breakout-desk"]');
+      if (toBrkDesk) {
+        toBrkDesk.addEventListener("click", () => {
+          if (opts.onOpenBreakout) opts.onOpenBreakout(null, scope);
+        });
+      }
+
       container.querySelectorAll("tr[data-row-key]").forEach((tr) => {
         tr.addEventListener("click", () => {
+          const brkId = tr.getAttribute("data-brk-jump");
+          if (brkId) {
+            if (opts.onOpenBreakout) opts.onOpenBreakout(brkId, scope);
+            return;
+          }
           const k = tr.getAttribute("data-row-key");
           selectedKey = selectedKey === k ? null : k;
           render(true);

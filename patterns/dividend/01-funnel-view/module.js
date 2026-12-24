@@ -100,8 +100,9 @@
             "</div>" +
             '<div class="dv-exec-row">' +
               '<div class="dv-exec-inputs">' +
-                '<label class="dv-inp-lbl">次日限价<input type="number" step="0.01" min="0.01" class="dv-inp" data-role="ord-price" value="' + o.limitPrice.toFixed(2) + '"' + lockedAttr + " /></label>" +
-                '<label class="dv-inp-lbl">买入股数<input type="number" step="100" min="100" class="dv-inp dv-inp--shares" data-role="ord-shares" value="' + o.shares + '"' + lockedAttr + " /></label>" +
+                '<label class="dv-inp-lbl">限价<input type="number" step="0.01" min="0.01" class="dv-inp dv-inp--px" data-role="ord-price" value="' + o.limitPrice.toFixed(2) + '"' + lockedAttr + " /></label>" +
+                '<label class="dv-inp-lbl">股数<input type="number" step="100" min="100" class="dv-inp dv-inp--shares" data-role="ord-shares" value="' + o.shares + '"' + lockedAttr + " /></label>" +
+                '<label class="dv-inp-lbl" title="买入手续费（默认按 0.025% 预估，可改填交割单实收费用）">费<input type="number" step="0.01" min="0" class="dv-inp dv-inp--fee" data-role="ord-fee" value="' + Number(o.estFee !== undefined ? o.estFee : Math.max(1, o.limitPrice * o.shares * 0.00025)).toFixed(2) + '"' + lockedAttr + " /></label>" +
               "</div>" +
               '<div class="dv-exec-btns">' + actionBtnsHtml + "</div>" +
             "</div>" +
@@ -251,10 +252,13 @@
 
           let actionCell = '<span class="dv-muted">—</span>';
           if (isPendingDelist) {
+            const delistPx = Number(lot.curPrice || r.price || 0);
+            const estDelistFee = Number(Math.max(1, delistPx * (lot.shares || 0) * 0.00115).toFixed(2));
             actionCell =
               '<span class="dv-verify-acts" data-role="delist-row-actions" data-code="' + escapeHtml(r.code) + '">' +
                 '<button type="button" class="dv-btn-ghost dv-btn-sm" data-undo-flag-delist="' + escapeHtml(r.code) + '" title="撤销除名标记，暂缓清仓并保留在途持仓">撤销除名</button>' +
-                '<label class="dv-inp-lbl">卖出价<input type="number" step="0.01" min="0.01" class="dv-inp dv-inp--sm" data-delist-price="' + escapeHtml(r.code) + '" value="' + Number(lot.curPrice || r.price || 0).toFixed(2) + '" /></label>' +
+                '<label class="dv-inp-lbl">卖<input type="number" step="0.01" min="0.01" class="dv-inp dv-inp--sm" data-delist-price="' + escapeHtml(r.code) + '" data-delist-shares="' + (lot.shares || 0) + '" value="' + delistPx.toFixed(2) + '" /></label>' +
+                '<label class="dv-inp-lbl" title="卖出总费用（含印花税与佣金，默认按 0.115% 预估，可改填交割单实收）">费<input type="number" step="0.01" min="0" class="dv-inp dv-inp--fee-sm" data-delist-fee="' + escapeHtml(r.code) + '" value="' + estDelistFee.toFixed(2) + '" /></label>' +
                 '<button type="button" class="dv-btn-danger dv-btn-sm" data-delist-code="' + escapeHtml(r.code) + '">确认清仓</button>' +
               "</span>";
           } else if (doneRec) {
@@ -298,7 +302,7 @@
               '<col style="width:92px;">' +
               '<col style="width:136px;">' +
               "<col>" +
-              '<col style="width:292px;">' +
+              '<col style="width:348px;">' +
             "</colgroup>" +
             "<thead><tr>" +
               "<th>标的</th>" +
@@ -418,14 +422,31 @@
       if (priceInp) priceInp.addEventListener("input", syncLiveAddDiv);
       if (sharesInp) sharesInp.addEventListener("input", syncLiveAddDiv);
 
+      const ordPriceInp = container.querySelector('[data-role="ord-price"]');
+      const ordSharesInp = container.querySelector('[data-role="ord-shares"]');
+      const ordFeeInp = container.querySelector('[data-role="ord-fee"]');
+      if (ordFeeInp) {
+        ordFeeInp.addEventListener("input", () => ordFeeInp.setAttribute("data-fee-edited", "true"));
+      }
+      const syncOrdFee = () => {
+        if (!ordFeeInp || ordFeeInp.getAttribute("data-fee-edited") === "true") return;
+        const px = ordPriceInp ? Number(ordPriceInp.value) : 0;
+        const sh = ordSharesInp ? Number(ordSharesInp.value) : 0;
+        if (px > 0 && sh > 0) ordFeeInp.value = Math.max(1, px * sh * 0.00025).toFixed(2);
+      };
+      if (ordPriceInp) ordPriceInp.addEventListener("input", syncOrdFee);
+      if (ordSharesInp) ordSharesInp.addEventListener("input", syncOrdFee);
+
       const execBtn = container.querySelector('[data-role="exec-order"]');
       if (execBtn) {
         execBtn.addEventListener("click", () => {
           const pEl = container.querySelector('[data-role="ord-price"]');
           const sEl = container.querySelector('[data-role="ord-shares"]');
+          const fEl = container.querySelector('[data-role="ord-fee"]');
           const res = store.executeTopOrder({
             fillPrice: pEl ? Number(pEl.value) : undefined,
-            shares: sEl ? Number(sEl.value) : undefined
+            shares: sEl ? Number(sEl.value) : undefined,
+            fee: fEl && fEl.value !== "" ? Number(fEl.value) : undefined
           });
           if (res && !res.ok) {
             const msg = res.reason || "买入失败";
@@ -506,12 +527,28 @@
         });
       });
 
+      container.querySelectorAll("[data-delist-fee]").forEach((inp) => {
+        inp.addEventListener("input", () => inp.setAttribute("data-fee-edited", "true"));
+      });
+      container.querySelectorAll("[data-delist-price]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const code = inp.getAttribute("data-delist-price");
+          const fEl = container.querySelector('[data-delist-fee="' + code + '"]');
+          if (!fEl || fEl.getAttribute("data-fee-edited") === "true") return;
+          const px = Number(inp.value) || 0;
+          const sh = Number(inp.getAttribute("data-delist-shares")) || 0;
+          if (px > 0 && sh > 0) fEl.value = Math.max(1, px * sh * 0.00115).toFixed(2);
+        });
+      });
+
       container.querySelectorAll("[data-delist-code]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const code = btn.getAttribute("data-delist-code");
           const pInp = container.querySelector('[data-delist-price="' + code + '"]');
+          const fInp = container.querySelector('[data-delist-fee="' + code + '"]');
           const fillPrice = pInp ? Number(pInp.value) : undefined;
-          const res = store.executeL4Delist(code, fillPrice);
+          const fillFee = fInp && fInp.value !== "" ? Number(fInp.value) : undefined;
+          const res = store.executeL4Delist(code, fillPrice, fillFee);
           if (res && res.ok && opts.onMutate) opts.onMutate(res.data.lastExecLog ? res.data.lastExecLog.text : "已完成除名清仓", { action: "delist", code, data: res.data });
           render();
         });

@@ -366,10 +366,12 @@ test("portfolioStore + dividendEngine: [P0-2/P0-3] 成交台账红冲还原现�
   assert.equal(afterRevBuy.todayDecision, null);
   assert.equal(afterRevBuy.monthlyBuysUsed, 0);
 
-  // [P0-2] 除名清仓后在资金台账红冲该笔卖出：持仓 1,200 股与现金精确还原
-  const delistRes = dv.executeL4Delist("600105.SH", 6.80);
-  assert.equal(delistRes.ok, true);
-  assert.equal(pf.reverseEntry("trades", delistRes.tradeId), true);
+  // [P0-2] 除名清仓后在资金台账红冲该笔卖出：支持自定义交割单实收手续费并精确回滚持仓与现金
+  const delistCustomRes = dv.executeL4Delist("600105.SH", 6.80, 12.50);
+  assert.equal(delistCustomRes.ok, true);
+  assert.equal(delistCustomRes.fee, 12.50, "策略 C 除名清仓应严格采用手填交割单手续费");
+  assert.equal(pf.getTrades("dividend").find((t) => t.id === delistCustomRes.tradeId).fee, 12.50);
+  assert.equal(pf.reverseEntry("trades", delistCustomRes.tradeId), true);
   assert.equal(pf.getSummary("dividend").liquidCash, cash0);
   const restoredLot = pf.getHoldingsByLot("dividend", { showParking: false }).find((l) => l.code === "600105.SH");
   assert.ok(restoredLot && restoredLot.shares === 1200);
@@ -421,10 +423,11 @@ test("breakoutEngine: 策略 B v1.0 宏观门控、统一×1.02限价、评级�
   assert.equal(s0.signals.length, 3, "通道阶段应为平台(2)+中继(1)=3只，反转静默");
   assert.ok(!s0.signals.some((x) => x.sub === "reversal"));
 
-  // 切换至冰点：平台(2)+反转(2)=4只，中继突破必须静默（v1.0 已剔除冰点中继）
+  // 切换至冰点：平台(2)+反转(2)=4只，中继突破必须静默，且全策略默认统一 ×1.02 限价（无平台冰点特例）
   const freeze = brk.setMacroStage("freezing");
   assert.equal(freeze.signals.length, 4);
   assert.ok(!freeze.signals.some((x) => x.sub === "relay"), "v1.0 冰点阶段中继必须静默");
+  assert.ok(freeze.signals.every((x) => x.isIceOpen === false && x.limitMult === 1.02), "全策略冰点默认应统一使用 ×1.02 限价");
   assert.equal(brk.setMacroStage("downtrend").signals.length, 2, "阴跌仅反转开火");
   assert.equal(brk.setMacroStage("ebbing").signals.length, 0);
   brk.setMacroStage("channel");
@@ -569,6 +572,52 @@ test("breakoutEngine: 策略 B v1.0 宏观门控、统一×1.02限价、评级�
   assert.equal(brk.undoTicket("TK-102").ok, true);
   assert.equal(brk.compute().holdings.find((h) => h.id === "B-300811").shares, hAddInit.shares);
 
+  // 验证持仓端「该加仓暂不加仓」主观原因沉淀（区分主观 K 线干预 vs 客观超限价）并支持撤销清空
+  const skipAddRes = brk.skipTicket("TK-102", { reasonTag: "heavy_drop" });
+  assert.equal(skipAddRes.ok, true);
+  assert.equal(skipAddRes.data.subjectiveSkipAddCount, 1);
+  const skippedAddTk = skipAddRes.data.tickets.find((t) => t.id === "TK-102");
+  assert.equal(skippedAddTk.skipCategory, "subjective");
+  assert.equal(skippedAddTk.skipReasonLabel, "放量巨阴洗盘");
+  assert.equal(skippedAddTk.inShadowLedger, true);
+  const undoSkipAdd = brk.undoTicket("TK-102");
+  assert.equal(undoSkipAdd.ok, true);
+  assert.equal(undoSkipAdd.data.subjectiveSkipAddCount, 0);
+  assert.equal(undoSkipAdd.data.tickets.find((t) => t.id === "TK-102").skipCategory, null);
+
+  // 验证 3 类主观情形（开仓把关 / 提前减仓 / 暂不加仓）均支持配置化增删（供系统设置统一维护，非后台写死）
+  const addSkipCust = brk.addAddSkipReason("盘中脉冲诱多", "subjective", "日内冲高回落次日暂不加");
+  assert.equal(addSkipCust.ok, true);
+  assert.ok(addSkipCust.data.addSkipReasons.some((r) => r.id === addSkipCust.reasonObj.id));
+  assert.equal(brk.removeAddSkipReason(addSkipCust.reasonObj.id).ok, true);
+  const addTrimCust = brk.addTrimReason("板块集体退潮", "主线龙头见顶先减半");
+  assert.equal(addTrimCust.ok, true);
+  assert.ok(addTrimCust.data.trimReasons.some((r) => r.id === addTrimCust.reasonObj.id));
+  assert.equal(brk.removeTrimReason(addTrimCust.reasonObj.id).ok, true);
+  assert.equal(brk.removeVisualTag(tagRes.tag.id).ok, true);
+
+  // 验证统一参数更新（含异常 K 线角标提醒总开关）+ 三处主观备注写入
+  const pRes = brk.updateBreakoutParams({ baseRisk1R: 1500, limitMultPct: 2.5, abnormalRadarEnabled: false });
+  assert.equal(pRes.ok, true);
+  assert.equal(pRes.data.baseRisk1R, 1500);
+  assert.equal(pRes.data.abnormalRadarEnabled, false);
+  assert.equal(pRes.data.holdings.find((h) => h.id === "B-601822").abnormalCandles.length, 0, "关闭异常 K 线角标总开关后不应输出角标提醒");
+  // 验证宏观阶段放行矩阵可动态配置并实时生效，且开仓把关支持客观限制(③层)归类
+  const origMf = brk.getBreakoutParams().macroFires;
+  brk.updateBreakoutParams({ macroFires: Object.assign({}, origMf, { downtrend: [] }) });
+  assert.equal(brk.setMacroStage("downtrend").signals.length, 0, "宏观门控配置关闭阴跌反转后，阴跌阶段应全静默");
+  brk.updateBreakoutParams({ baseRisk1R: 2000, limitMultPct: 2.0, abnormalRadarEnabled: true, macroFires: origMf });
+  brk.setMacroStage("channel");
+  const objTag = brk.addCustomTag("单日超额弃选", "objective", "资金吃紧被动弃选");
+  assert.equal(objTag.ok, true);
+  assert.equal(objTag.tag.category, "objective");
+  brk.removeVisualTag(objTag.tag.id);
+  brk.setSignalNote("300902.SZ", "板块高潮分歧再观察");
+  assert.equal(brk.compute().signals.find((s) => s.code === "300902.SZ").note, "板块高潮分歧再观察");
+  const skNoteRes = brk.skipTicket("TK-102", { reasonTag: "big_yang_accel", note: "乖离率偏大先观望" });
+  assert.equal(skNoteRes.data.tickets.find((t) => t.id === "TK-102").skipNote, "乖离率偏大先观望");
+  brk.undoTicket("TK-102");
+
   // 验证改条件单核对/撤销 + 真实异常 K 线雷达 + 持仓四闸体检 + 两步式主观提前减仓（浮窗建计划 -> 主屏填实价回写 -> 撤销/撤计划）
   const hSnap = brk.compute();
   assert.equal(hSnap.pendingStopUpdatesCount, 2, "自动化装备 F 与海洋工程 G 均有条件单止损价抬升待核对");
@@ -615,4 +664,32 @@ test("breakoutEngine: 策略 B v1.0 宏观门控、统一×1.02限价、评级�
   assert.equal(gCapped.underAddCap, false, "已加满 3 次后必须触发次数封顶闸");
   assert.equal(gCapped.allPass, false);
   assert.equal(gCapped.releasedShares, 0);
+
+  // 单一事实源桥接：portfolioStore.syncBreakoutSnapshot 实时投影策略 B 持仓、现金池与已触止损预警
+  const pf = MODS.portfolioStore.createStore();
+  pf.syncBreakoutSnapshot(brk.compute());
+  const sumB = pf.getSummary("breakout");
+  assert.equal(sumB.lotCount, 3, "策略 B 持仓应同步投影 3 只脱敏突破个股");
+  assert.ok(sumB.totalLockedProfitYuan > 0 && sumB.totalLockedProfitR > 0);
+  const lotsB = pf.getHoldingsByLot("breakout");
+  assert.ok(lotsB.some((l) => l.lotId === "B-603205" && l.stopTriggered && l.breachedRisk), "电力电子 E 触止损应同步点亮跨策略预警");
+  assert.ok(lotsB.some((l) => l.lotId === "B-300811" && l.canAddNow && l.addCount === 2), "自动化装备 F 应显示 2/3 次可加仓态");
+  assert.ok(pf.getHoldingsBySymbol("all").some((x) => x.isBreakoutOnly && x.assetType === "突破个股"));
+
+  // 方案 A 三账本进攻盘占比校验 + 策略 B 成交台账自动沉淀（含手填交割单实收手续费）与红冲闭环
+  const ovAfterSync = pf.getFundingOverview();
+  assert.equal(ovAfterSync.bCapTriggered, false, "接入策略 B 持仓后 B 占进攻盘应健康低于 30% 上限");
+  assert.ok(pf.getTrades("breakout").length >= 3, "资金台账应预置策略 B 历史成交记录");
+  const execForLedger = brk.executeTicket("TK-102", { fillPrice: 25.40, shares: 400, fee: 8.88 });
+  assert.equal(execForLedger.ok, true);
+  assert.ok(execForLedger.tradeMeta && execForLedger.tradeMeta.type === "buy");
+  assert.equal(execForLedger.tradeMeta.fee, 8.88, "策略 B 确认成交应严格采用手填交割单实收手续费");
+  const trId = pf.recordBreakoutTrade(execForLedger.tradeMeta);
+  brk.setTicketTradeId("TK-102", trId);
+  pf.syncBreakoutSnapshot(execForLedger.data);
+  assert.ok(pf.getTrades("breakout").some((t) => t.id === trId && t.ticketId === "TK-102" && t.fee === 8.88));
+  const undoForLedger = brk.undoTicket("TK-102");
+  assert.equal(undoForLedger.reversedTradeId, trId);
+  assert.equal(pf.reverseBreakoutTrade(trId), true);
+  assert.ok(pf.getTrades("breakout").some((t) => t.reversalOf === trId));
 });

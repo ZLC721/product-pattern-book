@@ -1446,3 +1446,180 @@
 .ev-div-hit {
   cursor: crosshair;
 }
+
+/* ===== 策略 B · 右侧 26% 单笔 R 非对称右尾分布卡 ===== */
+.ev-brk-dist-card {
+  position: relative;
+  min-height: 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #fcfcfd 0%, #ffffff 100%);
+  padding: 10px 12px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.ev-brk-dist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ev-brk-dist-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ev-brk-dist-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--btn-primary-bg);
+  background: var(--danger-soft);
+  border: 1px solid rgba(140, 45, 56, 0.22);
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ev-brk-asym-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ev-brk-asym-box {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-tint);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ev-brk-asym-box span {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.ev-brk-asym-box strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ev-brk-asym-box strong.ev-pos { color: var(--mkt-up); }
+.ev-brk-asym-box strong.ev-neg { color: var(--mkt-down); }
+
+.ev-brk-bins {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 5px;
+}
+
+.ev-brk-bin-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ev-brk-bin-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.ev-brk-bin-lbl {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.ev-brk-bin-lbl.is-hot {
+  color: var(--btn-primary-bg);
+  font-weight: 600;
+}
+
+.ev-brk-bin-val {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.ev-brk-bin-val strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.ev-brk-bin-val strong.ev-pos { color: var(--mkt-up); }
+.ev-brk-bin-val strong.ev-neg { color: var(--mkt-down); }
+
+.ev-brk-bin-track {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.ev-brk-bin-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.2s ease;
+}
+
+.ev-brk-dist-foot {
+  flex-shrink: 0;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(140, 93, 40, 0.22);
+  background: linear-gradient(180deg, #fdfaf3 0%, #faf4e8 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ev-brk-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.ev-brk-foot-row strong {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.ev-brk-stack-bar {
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(140, 93, 40, 0.14);
+  gap: 1px;
+}
+
+.ev-brk-stack-seg--base { background: #64748b; }
+.ev-brk-stack-seg--add1 { background: #c28e48; }
+.ev-brk-stack-seg--add2 { background: #a3523b; }
+.ev-brk-stack-seg--add3 { background: #8c2d38; }
+
+.ev-brk-foot-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-muted);
+}

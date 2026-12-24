@@ -194,6 +194,160 @@
   const OV_DIV_MONTHLY = buildDividendMonthly();
   const DIV_ANNUAL_GOAL = 6.0; /* 年度预期被动收入目标（万元，与工作台 ¥60,000 一致） */
 
+  /* ===== 2B. 策略 B · 趋势突破 v1.1（MAX_ADD=3）评估数据集（完全脱敏 · 单一事实源） ===== */
+  const BRK_MACRO_BY_YM = {
+    "2022-01": "freezing", "2022-02": "freezing", "2022-03": "ebbing",   "2022-04": "freezing",
+    "2022-05": "channel",  "2022-06": "channel",  "2022-07": "ebbing",   "2022-08": "ebbing",
+    "2022-09": "freezing", "2022-10": "freezing", "2022-11": "channel",  "2022-12": "channel",
+    "2023-01": "channel",  "2023-02": "channel",  "2023-03": "channel",  "2023-04": "ebbing",
+    "2023-05": "freezing", "2023-06": "channel",  "2023-07": "channel",  "2023-08": "ebbing",
+    "2023-09": "freezing", "2023-10": "freezing", "2023-11": "channel",  "2023-12": "freezing",
+    "2024-01": "freezing", "2024-02": "channel",  "2024-03": "channel",  "2024-04": "channel",
+    "2024-05": "ebbing",   "2024-06": "freezing", "2024-07": "freezing", "2024-08": "freezing",
+    "2024-09": "channel",  "2024-10": "ebbing",   "2024-11": "channel",  "2024-12": "channel",
+    "2025-01": "channel",  "2025-02": "ebbing",   "2025-03": "channel",  "2025-04": "channel",
+    "2025-05": "ebbing",   "2025-06": "channel",  "2025-07": "channel",  "2025-08": "ebbing",
+    "2025-09": "channel",  "2025-10": "channel",  "2025-11": "channel",  "2025-12": "channel",
+    "2026-01": "channel",  "2026-02": "channel",  "2026-03": "channel",  "2026-04": "ebbing",
+    "2026-05": "channel",  "2026-06": "channel",  "2026-07": "ebbing",   "2026-08": "channel",
+    "2026-09": "channel",  "2026-10": "channel",  "2026-11": "ebbing",   "2026-12": "channel"
+  };
+
+  const BRK_MACRO_LABEL = {
+    channel:  "通道 · 三策略全开",
+    freezing: "冰点 · 平台+反转",
+    ebbing:   "退潮 · 休战静默"
+  };
+
+  const BRK_SUB_META = {
+    all:      { id: "all",      label: "三合一",   short: "三合一" },
+    platform: { id: "platform", label: "平台突破", short: "平台" },
+    relay:    { id: "relay",    label: "强势中继", short: "中继" },
+    reversal: { id: "reversal", label: "底部反转", short: "反转" }
+  };
+
+  const BRK_SKIP_TAG_META = {
+    hard_mine:    { label: "硬雷否决", desc: "解禁/大额减持/退市或业绩爆雷风险" },
+    messy_chart:  { label: "形态杂乱", desc: "长上影密集、箱体松散或无量虚破" },
+    bg_pressure:  { label: "背景/压力", desc: "上方强套牢区或板块逆风孤军突破" },
+    crowded_pick: { label: "拥挤择优", desc: "单日多信号资金吃紧，主观舍弃排序靠后者" }
+  };
+
+  /* 策略 B v1.1（MAX_ADD_COUNT = 3）脱敏平仓与影子样本（2022–2026，实盘 / 主观放弃 / 次日高开踏空三态同源） */
+  const BRK_TRADES = (function buildBreakoutTrades() {
+    // [date, name, sub, status, grade, r, mechR, baseR, a1, a2, a3, skipTag, holdAct, slipR, cashScaleR, note]
+    // holdAct: null | "early_trim" (异常K线主观提前减仓) | "skip_add" (大阳/大阴次日主观不加仓)
+    const raw = [
+      /* 2022（熊市磨底 + 6 月/11 月主线脉冲） */
+      ["2022-01-18", "通用机电 A", "reversal", "live",    "B", -1.00, -1.00, -1.00, 0,    0,    0,    null,          null,         -0.02,  0,     ""],
+      ["2022-02-15", "工业软件 B", "platform", "skipped", null, 0,    -0.98, -0.98, 0,    0,    0,    "hard_mine",   null,          0,     0,     "公告大股东减持"],
+      ["2022-02-24", "精密轴承 C", "reversal", "live",    "C", -0.96, -0.96, -0.96, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2022-04-28", "光伏辅材 D", "reversal", "live",    "A",  4.20,  4.20,  1.85, 1.10, 0.75, 0.50, null,          null,         -0.04,  0,     ""],
+      ["2022-05-19", "汽车热管 E", "platform", "live",    "A",  5.60,  5.60,  2.30, 1.40, 1.10, 0.80, null,          null,         -0.05,  0,     ""],
+      ["2022-05-26", "储能逆变 F", "relay",    "live",    "B",  2.40,  1.95,  1.25, 0.70, 0.45, 0,    null,          "skip_add",   -0.02,  0,     "第 3 次触发前日放量巨阴，次日主观不加仓，避开高位回撤 +0.45R"],
+      ["2022-06-08", "智能电表 G", "platform", "skipped", null, 0,    -0.88, -0.88, 0,    0,    0,    "messy_chart", null,          0,     0,     "连续长上影冲高回落"],
+      ["2022-06-16", "风电铸件 H", "platform", "live",    "B", -0.95, -0.95, -0.95, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2022-06-27", "高压连接 I", "relay",    "missed",  null, 0,     2.85,  2.85, 0,    0,    0,    null,          null,          0,     0,     "次日高开 +3.6% 超限价"],
+      ["2022-09-14", "专用设备 J", "reversal", "live",    "C", -1.04, -1.04, -1.04, 0,    0,    0,    null,          null,         -0.04,  0,     ""],
+      ["2022-10-18", "医疗影像 K", "reversal", "live",    "B", -0.92, -0.92, -0.92, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2022-11-09", "信创基础 L", "platform", "live",    "A",  3.85,  4.45,  1.75, 1.05, 0.65, 0.40, null,          "early_trim", -0.03,  0,     "放量巨阴主观减仓 50%，对照原规则持有少赚 0.60R"],
+      ["2022-11-22", "数字能源 M", "relay",    "live",    "B", -0.98, -0.98, -0.98, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2022-12-12", "工业母机 N", "platform", "skipped", null, 0,     0.45,  0.45, 0,    0,    0,    "bg_pressure", null,          0,     0,     "临近年线强套牢密区"],
+
+      /* 2023（结构震荡年：AI 算力/光模块脉冲 + 下半年连亏磨底） */
+      ["2023-01-17", "算力光联 A", "platform", "live",    "A",  6.80,  6.80,  2.60, 1.65, 1.40, 1.15, null,          null,         -0.06,  0,     ""],
+      ["2023-02-07", "液冷温控 B", "relay",    "live",    "A",  4.10,  4.10,  1.80, 1.10, 0.75, 0.45, null,          null,         -0.03,  0,     ""],
+      ["2023-02-21", "服务器板 C", "platform", "skipped", null, 0,     2.30,  2.30, 0,    0,    0,    "crowded_pick",null,          0,     0,     "同日 4 信号资金拥挤弃选"],
+      ["2023-03-09", "边缘计算 D", "platform", "live",    "B", -0.98, -0.98, -0.98, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2023-03-23", "数据中心 E", "relay",    "live",    "B", -0.94, -0.94, -0.94, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2023-05-16", "电子元件 F", "reversal", "live",    "C", -1.02, -1.02, -1.02, 0,    0,    0,    null,          null,         -0.02,  0,     ""],
+      ["2023-06-14", "光刻胶材 G", "platform", "live",    "B",  1.65,  1.15,  1.05, 0.60, 0,    0,    null,          "skip_add",   -0.02,  0,     "前日加速大阳乖离过大，次日主观不加第 2 仓，多保 +0.50R"],
+      ["2023-06-26", "人形传感 H", "platform", "missed",  null, 0,     3.40,  3.40, 0,    0,    0,    null,          null,          0,     0,     "次日高开 +4.2% 超限价"],
+      ["2023-07-11", "汽车电子 I", "relay",    "live",    "A",  3.35,  3.35,  1.55, 0.90, 0.55, 0.35, null,          null,         -0.03,  0,     ""],
+      ["2023-07-24", "轨交装备 J", "platform", "skipped", null, 0,    -0.96, -0.96, 0,    0,    0,    "messy_chart", null,          0,     0,     "箱体毛刺多且量能断层"],
+      ["2023-09-12", "消费电声 K", "reversal", "live",    "B", -0.95, -0.95, -0.95, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2023-10-16", "检测仪器 L", "reversal", "live",    "B", -0.99, -0.99, -0.99, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2023-10-27", "消费光学 M", "reversal", "skipped", null, 0,    -0.75, -0.75, 0,    0,    0,    "hard_mine",   null,          0,     0,     "三季报预亏触发硬雷否决"],
+      ["2023-11-08", "卫星通信 N", "platform", "live",    "B",  2.15,  1.70,  1.30, 0.85, 0,    0,    null,          "early_trim", -0.02,  0,     "长上影冲高主观减仓 50%，对照原规则持有保住 +0.45R"],
+      ["2023-11-24", "智能座舱 O", "platform", "live",    "C", -0.93, -0.93, -0.93, 0,    0,    0,    null,          null,          0,     0,     ""],
+
+      /* 2024（年初冰点深坑 + 2 月反弹 + 9 月政策主升大脉冲） */
+      ["2024-01-19", "锂电隔膜 A", "reversal", "live",    "C", -1.03, -1.03, -1.03, 0,    0,    0,    null,          null,         -0.03,  0,     ""],
+      ["2024-02-08", "算力互联 B", "reversal", "live",    "A",  4.85,  4.85,  2.10, 1.25, 0.90, 0.60, null,          null,         -0.05,  0,     ""],
+      ["2024-02-23", "低空航电 C", "platform", "live",    "A",  5.10,  5.10,  2.20, 1.35, 0.95, 0.60, null,          null,         -0.04, -0.85, "同日 4 信号触发资金等比降 R (0.83R)"],
+      ["2024-03-14", "工业视觉 D", "relay",    "live",    "B", -0.96, -0.96, -0.96, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2024-03-27", "矿山机械 E", "platform", "skipped", null, 0,    -0.30, -0.30, 0,    0,    0,    "bg_pressure", null,          0,     0,     "大盘缩量孤军突破"],
+      ["2024-04-12", "电网一次 F", "platform", "live",    "B",  1.85,  2.55,  1.15, 0.70, 0,    0,    null,          "skip_add",   -0.02,  0,     "前日大阳放量主观跳过第 2 次加仓，后段续涨少赚 0.70R"],
+      ["2024-06-18", "半导封测 G", "reversal", "live",    "B", -0.97, -0.97, -0.97, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2024-07-11", "特种陶瓷 H", "reversal", "live",    "C", -0.95, -0.95, -0.95, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2024-08-15", "医疗耗材 I", "reversal", "live",    "B", -0.98, -0.98, -0.98, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2024-08-27", "光伏组件 J", "reversal", "skipped", null, 0,    -0.90, -0.90, 0,    0,    0,    "hard_mine",   null,          0,     0,     "中报现金流恶化+解禁"],
+      ["2024-09-24", "金融科技 K", "reversal", "live",    "A",  7.40,  7.40,  2.85, 1.85, 1.50, 1.20, null,          null,         -0.07, -1.10, "同日多信号触发资金等比降 R (0.85R)"],
+      ["2024-09-26", "芯片设备 L", "platform", "live",    "A",  6.15,  7.10,  2.45, 1.55, 1.25, 0.90, null,          "early_trim", -0.06,  0,     "巨量天地板震荡主观减仓 50%，对照原规则持有少赚 0.95R"],
+      ["2024-09-27", "跨境支付 M", "platform", "missed",  null, 0,     4.10,  4.10, 0,    0,    0,    null,          null,          0,     0,     "次日一字高开 +6.8% 超限价"],
+      ["2024-09-30", "量子通信 N", "relay",    "skipped", null, 0,     1.90,  1.90, 0,    0,    0,    "crowded_pick",null,          0,     0,     "单日 6 信号放弃末位"],
+      ["2024-11-06", "机器减速 O", "relay",    "live",    "A",  3.60,  3.60,  1.65, 0.95, 0.60, 0.40, null,          null,         -0.03,  0,     ""],
+      ["2024-11-22", "复合集流 P", "platform", "live",    "C", -0.96, -0.96, -0.96, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2024-12-10", "智能仓储 Q", "platform", "live",    "B", -0.91, -0.91, -0.91, 0,    0,    0,    null,          null,          0,     0,     ""],
+
+      /* 2025（慢牛上行年：3/6/9 月三段节奏主升） */
+      ["2025-01-16", "精密传动 A", "platform", "live",    "B", -0.94, -0.94, -0.94, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2025-03-05", "端侧芯片 B", "platform", "live",    "A",  4.45,  4.45,  1.95, 1.15, 0.80, 0.55, null,          null,         -0.04,  0,     ""],
+      ["2025-03-19", "人形丝杠 C", "relay",    "live",    "A",  3.90,  3.90,  1.75, 1.05, 0.65, 0.45, null,          null,         -0.03,  0,     ""],
+      ["2025-04-08", "医疗电镜 D", "platform", "skipped", null, 0,    -0.55, -0.55, 0,    0,    0,    "messy_chart", null,          0,     0,     "缩量假突破影线杂乱"],
+      ["2025-04-22", "军工雷达 E", "platform", "live",    "B",  1.35,  1.35,  0.90, 0.45, 0,    0,    null,          null,         -0.02,  0,     ""],
+      ["2025-06-11", "固态电解 F", "platform", "live",    "A",  4.75,  4.75,  2.05, 1.25, 0.85, 0.60, null,          null,         -0.04,  0,     ""],
+      ["2025-06-25", "高频覆铜 G", "relay",    "missed",  null, 0,     1.85,  1.85, 0,    0,    0,    null,          null,          0,     0,     "次日高开 +2.9% 超限价"],
+      ["2025-07-15", "工业激光 H", "platform", "live",    "B",  1.50,  1.50,  1.00, 0.50, 0,    0,    null,          null,         -0.02,  0,     ""],
+      ["2025-07-29", "轨交信号 I", "platform", "live",    "C", -0.97, -0.97, -0.97, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2025-09-09", "算力液冷 J", "relay",    "live",    "A",  5.30,  5.30,  2.25, 1.35, 1.00, 0.70, null,          null,         -0.05, -0.60, "同日 3 信号触发资金等比降 R (0.88R)"],
+      ["2025-09-22", "核电阀门 K", "platform", "live",    "B",  2.65,  2.10,  1.50, 0.75, 0.40, 0,    null,          "early_trim", -0.02,  0,     "加速乖离+巨阴主观减仓，对照原规则持有保住 +0.55R"],
+      ["2025-10-14", "航海声呐 L", "platform", "skipped", null, 0,     1.10,  1.10, 0,    0,    0,    "bg_pressure", null,          0,     0,     "前期大平台套牢重压"],
+      ["2025-11-05", "精密光学 M", "platform", "live",    "B", -0.95, -0.95, -0.95, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2025-12-03", "电力电子 N", "reversal", "live",    "B",  1.95,  1.95,  1.25, 0.70, 0,    0,    null,          null,         -0.02,  0,     ""],
+
+      /* 2026（稳健复利年：5 月/10 月主升 + 11 月退潮休战保护回撤） */
+      ["2026-01-14", "工业电源 A", "platform", "live",    "B",  1.45,  1.45,  0.95, 0.50, 0,    0,    null,          null,         -0.02,  0,     ""],
+      ["2026-02-11", "机器视觉 B", "relay",    "live",    "A",  3.45,  3.45,  1.60, 0.90, 0.55, 0.40, null,          null,         -0.03,  0,     ""],
+      ["2026-03-06", "半导材料 C", "platform", "live",    "C", -0.96, -0.96, -0.96, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2026-03-19", "消费模组 D", "platform", "skipped", null, 0,    -0.85, -0.85, 0,    0,    0,    "messy_chart", null,          0,     0,     "反复假破上影密集"],
+      ["2026-05-12", "光通信缆 E", "platform", "live",    "A",  5.40,  5.40,  2.25, 1.40, 1.00, 0.75, null,          null,         -0.05,  0,     ""],
+      ["2026-05-26", "智能焊机 F", "relay",    "skipped", null, 0,     1.40,  1.40, 0,    0,    0,    "crowded_pick",null,          0,     0,     "单日 3 信号放弃末位"],
+      ["2026-06-16", "高端紧固 G", "platform", "live",    "B",  2.20,  1.80,  1.30, 0.90, 0,    0,    null,          "skip_add",   -0.02,  0,     "大阴洗盘次日主观放弃第 2 次加仓，保住实盈 +0.40R"],
+      ["2026-08-18", "航空复材 H", "platform", "live",    "B", -0.94, -0.94, -0.94, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2026-09-10", "伺服驱动 I", "platform", "missed",  null, 0,     2.15,  2.15, 0,    0,    0,    null,          null,          0,     0,     "次日高开 +3.1% 超限价"],
+      ["2026-10-15", "精密减速 J", "relay",    "live",    "A",  4.65,  4.65,  2.00, 1.20, 0.85, 0.60, null,          null,         -0.04,  0,     ""],
+      ["2026-10-27", "特种电机 K", "platform", "live",    "B", -0.92, -0.92, -0.92, 0,    0,    0,    null,          null,          0,     0,     ""],
+      ["2026-12-01", "光学传感 L", "reversal", "live",    "B",  1.80,  1.80,  1.15, 0.65, 0,    0,    null,          null,         -0.02,  0,     ""]
+    ];
+    return raw.map((x, idx) => {
+      const ym = x[0].slice(0, 7);
+      const adds = (x[10] !== 0 ? 3 : x[9] !== 0 ? 2 : x[8] !== 0 ? 1 : 0);
+      return {
+        id: "BT-" + String(idx + 1).padStart(2, "0"),
+        date: x[0],
+        ym: ym,
+        macro: BRK_MACRO_BY_YM[ym] || "channel",
+        name: x[1],
+        sub: x[2],
+        status: x[3], // live | skipped | missed
+        grade: x[4],
+        r: x[5],
+        mechR: x[6],
+        baseR: x[7],
+        add1R: x[8],
+        add2R: x[9],
+        add3R: x[10],
+        adds: adds,
+        skipTag: x[11],
+        holdAct: x[12], // null | early_trim | skip_add
+        slipR: x[13],
+        cashScaleR: x[14],
+        note: x[15]
+      };
+    });
+  })();
+
   const OV_MAJOR_EVENTS = [
     { ym: "2022-10", tag: "低位加仓", detail: "熊市低估区完成策略 A 分批建仓" },
     { ym: "2024-02", tag: "风控降仓", detail: "年初急跌触发动态仓位防守，反转期迅速回补" },
@@ -455,6 +609,10 @@
     let regimeFilter = "all"; // all | bought | unbought | whipsaw
     let ruleSub = "risk";
     let divBuySub = "buys"; // buys | tracks
+    let brkSubFilter = "all"; // all | platform | relay | reversal
+    let brkRefMode = "addon"; // addon (实盈加仓增厚带 vs 纯底仓) | shadow (机器影子基准)
+    let brkDiagLayer = "env"; // env | rule | exec | judge
+    let brkJudgeSub = "open"; // open (开仓把关·影子证伪) | hold (持仓干预·减仓/弃加仓)
     let expanded = false;
     let mode = opts.mode || "normal";
     let viewMode = opts.viewMode || "example";
@@ -1449,8 +1607,990 @@
       );
     }
 
-    function renderPlanned(d) {
-      return '<div class="ev-planned"><div class="ev-planned-head"><span class="ev-pill-verdict ev-pill-verdict--ok">' + escapeHtml(d.verdict) + '</span><span class="ev-planned-title">' + escapeHtml(d.title) + '</span></div><div class="ev-planned-sub">' + escapeHtml(d.sub) + '</div><div class="ev-planned-cols"><div class="ev-planned-box ev-planned-box--hero"><h4>' + escapeHtml(d.heroTitle) + '</h4><ul class="ev-planned-list">' + d.heroItems.map((it) => "<li>" + it + "</li>").join("") + '</ul></div><div class="ev-planned-box"><h4>' + escapeHtml(d.diagTitle) + '</h4><ul class="ev-planned-list">' + d.diagItems.map((it) => "<li>" + it + "</li>").join("") + "</ul></div></div></div>";
+    /* ===== 策略 B · 趋势突破 v1.1（MAX_ADD=3）独立评估视图（R 倍数主线 + 单笔脉冲 + 4 层对称归因） ===== */
+    function fmtR(v, digits) {
+      const d = digits != null ? digits : 1;
+      const n = Number(v) || 0;
+      if (Math.abs(n) < 0.005) return "0." + "0".repeat(d) + "R";
+      return (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(d) + "R";
+    }
+
+    function calcBreakoutStats(list, field) {
+      const n = list.length;
+      if (!n) {
+        return { n: 0, totalR: 0, expR: 0, ex3R: 0, wr: 0, payoff: 0, pf: 0, mddR: 0, maxConsecLoss: 0, avgWin: 0, avgLoss: 0, bigCnt: 0, bigShare: 0, wins: 0, losses: 0 };
+      }
+      const vals = list.map((t) => Number(t[field]) || 0);
+      const totalR = vals.reduce((s, v) => s + v, 0);
+      const wins = vals.filter((v) => v > 0);
+      const losses = vals.filter((v) => v < 0);
+      const grossWin = wins.reduce((s, v) => s + v, 0);
+      const grossLoss = Math.abs(losses.reduce((s, v) => s + v, 0));
+      const avgWin = wins.length ? grossWin / wins.length : 0;
+      const avgLoss = losses.length ? grossLoss / losses.length : 0;
+      const payoff = avgLoss > 0 ? avgWin / avgLoss : (avgWin > 0 ? 9.9 : 0);
+      const pf = grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? 9.9 : 0);
+      const wr = (wins.length / n) * 100;
+      const expR = totalR / n;
+
+      // 剔除前 3 笔最大盈利后的期望 ex3（检验去掉极值后是否依然正期望）
+      const sortedDesc = vals.slice().sort((a, b) => b - a);
+      const ex3Arr = sortedDesc.length > 3 ? sortedDesc.slice(3) : [];
+      const ex3R = ex3Arr.length ? ex3Arr.reduce((s, v) => s + v, 0) / ex3Arr.length : expR;
+
+      let cum = 0, peak = 0, mddR = 0, consec = 0, maxConsecLoss = 0;
+      for (let i = 0; i < vals.length; i++) {
+        const v = vals[i];
+        cum += v;
+        if (cum > peak) peak = cum;
+        const dd = peak - cum;
+        if (dd > mddR) mddR = dd;
+        if (v < 0) {
+          consec++;
+          if (consec > maxConsecLoss) maxConsecLoss = consec;
+        } else {
+          consec = 0;
+        }
+      }
+      const bigWins = vals.filter((v) => v >= 3.0);
+      const bigSum = bigWins.reduce((s, v) => s + v, 0);
+      const bigShare = grossWin > 0 ? (bigSum / grossWin) * 100 : 0;
+
+      return {
+        n, totalR, expR, ex3R, wr, payoff, pf, mddR, maxConsecLoss,
+        avgWin, avgLoss, bigCnt: bigWins.length, bigShare,
+        wins: wins.length, losses: losses.length
+      };
+    }
+
+    function getBreakoutSlice(startDate, endDate, subFilter) {
+      const sDate = startDate || "2022-01-04";
+      const eDate = endDate || "2026-12-01";
+      const allInWindow = BRK_TRADES.filter((t) => t.date >= sDate && t.date <= eDate);
+      const filtered = subFilter && subFilter !== "all"
+        ? allInWindow.filter((t) => t.sub === subFilter)
+        : allInWindow;
+      const live = filtered.filter((t) => t.status === "live");
+      const skipped = filtered.filter((t) => t.status === "skipped");
+      const missed = filtered.filter((t) => t.status === "missed");
+
+      const liveStats = calcBreakoutStats(live, "r");
+      const shadowStats = calcBreakoutStats(filtered, "mechR");
+      const skippedStats = calcBreakoutStats(skipped, "mechR");
+
+      // 构建同时间轴双线（按 filtered 信号推进，记录实盘累计 R / 纯底仓无加仓 R / 机器影子基准 R / 水下回撤 R）
+      let cumLive = 0, cumBase = 0, cumShadow = 0, peakLive = 0;
+      const timeline = filtered.map((t) => {
+        if (t.status === "live") {
+          cumLive = Number((cumLive + t.r).toFixed(2));
+          cumBase = Number((cumBase + t.baseR).toFixed(2));
+        }
+        cumShadow = Number((cumShadow + t.mechR).toFixed(2));
+        if (cumLive > peakLive) peakLive = cumLive;
+        const ddLive = Number((cumLive - peakLive).toFixed(2));
+        return Object.assign({}, t, { cumLive, cumBase, cumShadow, ddLive });
+      });
+
+      const sYm = sDate.slice(0, 7);
+      const eYm = eDate.slice(0, 7);
+      const winMonths = OV_MONTHS.filter((m) => m.ym >= sYm && m.ym <= eYm).map((m) => ({
+        ym: m.ym,
+        macro: BRK_MACRO_BY_YM[m.ym] || "channel"
+      }));
+
+      return {
+        sDate, eDate, subFilter: subFilter || "all",
+        allInWindow, filtered, live, skipped, missed,
+        liveStats, shadowStats, skippedStats,
+        timeline, winMonths
+      };
+    }
+
+    function buildBreakoutDistCard(sl) {
+      const live = sl.live;
+      const st = sl.liveStats;
+      const defs = [
+        { id: "breach", lbl: "≤ −1.1R 穿仓",    test: (r) => r < -1.1,                 color: "#a62f36", hot: false },
+        { id: "stop",   lbl: "−1.1 ~ 0R 止损",  test: (r) => r >= -1.1 && r < 0,       color: "#3e5c6e", hot: false },
+        { id: "small",  lbl: "0 ~ +1R 微盈",    test: (r) => r >= 0 && r < 1,          color: "#c8b496", hot: false },
+        { id: "mid",    lbl: "+1 ~ +3R 波段",   test: (r) => r >= 1 && r < 3,          color: "#b07c3e", hot: false },
+        { id: "run",    lbl: "+3 ~ +5R 主升",   test: (r) => r >= 3 && r < 5,          color: "#a63a47", hot: true  },
+        { id: "home",   lbl: "≥ +5R 大肉",      test: (r) => r >= 5,                   color: "#7c1f2b", hot: true  }
+      ];
+      const bins = defs.map((d) => {
+        const items = live.filter((t) => d.test(t.r));
+        const sumR = items.reduce((s, t) => s + t.r, 0);
+        return Object.assign({}, d, { cnt: items.length, sumR });
+      });
+      const maxCnt = Math.max(1, ...bins.map((b) => b.cnt));
+      const breachCnt = bins[0].cnt;
+
+      const addSumBase = live.reduce((s, t) => s + t.baseR, 0);
+      const addSum1 = live.reduce((s, t) => s + t.add1R, 0);
+      const addSum2 = live.reduce((s, t) => s + t.add2R, 0);
+      const addSum3 = live.reduce((s, t) => s + t.add3R, 0);
+      const addTotal = addSum1 + addSum2 + addSum3;
+      const posDen = Math.max(0.1, Math.max(0, addSumBase) + Math.max(0, addSum1) + Math.max(0, addSum2) + Math.max(0, addSum3));
+      const pBase = Math.max(0, Math.round((Math.max(0, addSumBase) / posDen) * 100));
+      const p1 = Math.max(0, Math.round((Math.max(0, addSum1) / posDen) * 100));
+      const p2 = Math.max(0, Math.round((Math.max(0, addSum2) / posDen) * 100));
+      const p3 = Math.max(0, 100 - pBase - p1 - p2);
+      const addShare = st.totalR > 0 ? Math.round((addTotal / st.totalR) * 100) : 0;
+
+      return (
+        '<aside class="ev-brk-dist-card" data-role="brk-dist-card">' +
+          '<div class="ev-brk-dist-head">' +
+            '<span class="ev-brk-dist-title">单笔 R 分布 · 非对称右尾</span>' +
+            '<span class="ev-brk-dist-pill">≥3R 占盈 ' + st.bigShare.toFixed(0) + "%</span>" +
+          "</div>" +
+          '<div class="ev-brk-asym-strip">' +
+            '<div class="ev-brk-asym-box"><span>左尾均亏（止损墙）</span><strong class="ev-neg">' + fmtR(-st.avgLoss, 2) + (breachCnt === 0 ? ' <em style="font-style:normal;font-size:10px;color:var(--success);font-weight:600;">0穿仓</em>' : "") + "</strong></div>" +
+            '<div class="ev-brk-asym-box"><span>右尾大肉（≥3R）</span><strong class="ev-pos">' + st.bigCnt + ' 笔 · ' + (live.length ? Math.round((st.bigCnt / live.length) * 100) : 0) + "%</strong></div>" +
+          "</div>" +
+          '<div class="ev-brk-bins">' +
+            bins.map((b) => {
+              const pct = b.cnt ? Math.max(6, Math.round((b.cnt / maxCnt) * 100)) : 0;
+              const valHtml = b.id === "breach" && b.cnt === 0
+                ? '<span style="color:var(--success);font-weight:600;">0 笔 · 守住底线</span>'
+                : '<strong>' + b.cnt + ' 笔</strong> · <strong class="' + (b.sumR >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtR(b.sumR, 1) + "</strong>";
+              return (
+                '<div class="ev-brk-bin-row">' +
+                  '<div class="ev-brk-bin-top">' +
+                    '<span class="ev-brk-bin-lbl' + (b.hot ? " is-hot" : "") + '">' + b.lbl + "</span>" +
+                    '<span class="ev-brk-bin-val">' + valHtml + "</span>" +
+                  "</div>" +
+                  '<div class="ev-brk-bin-track"><div class="ev-brk-bin-fill" style="width:' + pct + "%;background:" + b.color + ';"></div></div>' +
+                "</div>"
+              );
+            }).join("") +
+          "</div>" +
+          '<div class="ev-brk-dist-foot">' +
+            '<div class="ev-brk-foot-row"><span>v1.1 实盈加仓增厚</span><strong>' + fmtR(addTotal, 1) + "（占总 R " + addShare + "%）</strong></div>" +
+            '<div class="ev-brk-stack-bar" title="底仓 ' + pBase + '% / 1加 ' + p1 + '% / 2加 ' + p2 + '% / 3加 ' + p3 + '%">' +
+              '<span class="ev-brk-stack-seg--base" style="width:' + pBase + '%;"></span>' +
+              '<span class="ev-brk-stack-seg--add1" style="width:' + p1 + '%;"></span>' +
+              '<span class="ev-brk-stack-seg--add2" style="width:' + p2 + '%;"></span>' +
+              '<span class="ev-brk-stack-seg--add3" style="width:' + p3 + '%;"></span>' +
+            "</div>" +
+            '<div class="ev-brk-foot-sub"><span>底仓 ' + fmtR(addSumBase, 1) + "</span><span>1加 " + fmtR(addSum1, 1) + " · 2加 " + fmtR(addSum2, 1) + " · 3加 " + fmtR(addSum3, 1) + "</span></div>" +
+          "</div>" +
+        "</aside>"
+      );
+    }
+
+    function buildBreakoutDualStage(sl, gS, gE, gIsZoomed) {
+      const W = 760, H = 406;
+      const padL = 44, padR = 66, pw = W - padL - padR;
+      const topT = 26, topB = 248, topH = topB - topT;
+      const botT = 276, botB = 378, botH = botB - botT;
+
+      const pts = sl.timeline;
+      const n = pts.length;
+      const isAddonRef = brkRefMode === "addon";
+      const refValOf = (p) => (isAddonRef ? p.cumBase : p.cumShadow);
+      const tStartMs = new Date(sl.sDate + "T00:00:00Z").getTime();
+      const tEndMs = Math.max(tStartMs + 86400000, new Date(sl.eDate + "T00:00:00Z").getTime());
+      const xOfDate = (dateStr) => {
+        const ms = new Date(dateStr + "T00:00:00Z").getTime();
+        const frac = Math.max(0, Math.min(1, (ms - tStartMs) / (tEndMs - tStartMs)));
+        return padL + frac * pw;
+      };
+
+      // 顶沿 4px 宏观环境状态丝带（干净克制，不糊满背景）
+      const months = sl.winMonths;
+      let macroStripSvg = "";
+      if (months.length) {
+        const bandW = pw / months.length;
+        months.forEach((m, i) => {
+          const bx = padL + i * bandW;
+          const fill = m.macro === "ebbing" ? "#5c7a8c" : m.macro === "freezing" ? "#c99b52" : "#e5e7eb";
+          const op = m.macro === "channel" ? "0.45" : "0.72";
+          macroStripSvg += '<rect x="' + bx.toFixed(1) + '" y="10" width="' + Math.max(1, bandW - 0.5).toFixed(1) + '" height="4" rx="1" fill="' + fill + '" opacity="' + op + '" />';
+        });
+      }
+
+      // 上轨 Y 轴刻度（包容实盘累计 R 与对比基准线）
+      let maxTop = 6, minTop = -2;
+      pts.forEach((p) => {
+        const rv = refValOf(p);
+        if (p.cumLive > maxTop) maxTop = p.cumLive;
+        if (rv > maxTop) maxTop = rv;
+        if (p.cumLive < minTop) minTop = p.cumLive;
+        if (rv < minTop) minTop = rv;
+      });
+      const yTopMax = Math.ceil((maxTop + 4) / 10) * 10;
+      const yTopMin = Math.floor((minTop - 1) / 5) * 5;
+      const yTopSpan = Math.max(10, yTopMax - yTopMin);
+      const yTop = (v) => topB - ((v - yTopMin) / yTopSpan) * topH;
+
+      const topTicks = [yTopMin, 0, Math.round(yTopMax * 0.5), yTopMax]
+        .filter((v, idx, arr) => arr.indexOf(v) === idx)
+        .sort((a, b) => a - b);
+      const topGridSvg = topTicks.map((v) => {
+        const y = yTop(v);
+        const isZero = v === 0;
+        return (
+          '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + (isZero ? "rgba(100,116,139,0.45)" : "#eef0f4") + '" stroke-width="' + (isZero ? "1.05" : "1") + '"' + (isZero ? "" : ' stroke-dasharray="3 3"') + " />" +
+          '<text x="' + (padL - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.6" fill="' + (isZero ? "var(--text-secondary)" : "var(--chart-axis)") + '">' + (v > 0 ? "+" + v : v) + "R</text>"
+        );
+      }).join("");
+
+      // 真实阶梯路径（水平潜伏 → 平仓跃升，原汁原味还原趋势突破节奏）
+      function buildStepCoords(valueFn) {
+        const arr = [{ x: padL, y: yTop(0), v: 0 }];
+        let prevY = yTop(0), prevV = 0;
+        pts.forEach((p) => {
+          const cx = xOfDate(p.date);
+          const cy = yTop(valueFn(p));
+          arr.push({ x: cx, y: prevY, v: prevV });
+          arr.push({ x: cx, y: cy, v: valueFn(p) });
+          prevY = cy;
+          prevV = valueFn(p);
+        });
+        arr.push({ x: W - padR, y: prevY, v: prevV });
+        return arr;
+      }
+
+      const liveStep = buildStepCoords((p) => p.cumLive);
+      const refStep = buildStepCoords(refValOf);
+      const livePoly = liveStep.map((p) => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ");
+      const refPoly = refStep.map((p) => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ");
+
+      // 实盈加仓增厚带（liveStep 与 baseStep 之间的暖金填充）或 影子模式下的极淡面积
+      const bandPoly = isAddonRef
+        ? livePoly + " " + refStep.slice().reverse().map((p) => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ")
+        : livePoly + " " + (W - padR).toFixed(1) + "," + yTop(0).toFixed(1) + " " + padL.toFixed(1) + "," + yTop(0).toFixed(1);
+
+      const lastLive = n ? pts[n - 1].cumLive : 0;
+      const lastRef = n ? refValOf(pts[n - 1]) : 0;
+
+      // 每年年度净 R 小胶囊（自动防重叠）
+      const byYr = {};
+      pts.forEach((p) => {
+        const yr = p.date.slice(0, 4);
+        if (!byYr[yr]) byYr[yr] = { yr, sumR: 0, lastP: p };
+        if (p.status === "live") byYr[yr].sumR += p.r;
+        byYr[yr].lastP = p;
+      });
+      const yrList = Object.values(byYr);
+      let yrBadgesSvg = "";
+      let lastBadgeX = -999;
+      if (yrList.length >= 2) {
+        yrList.forEach((yObj) => {
+          const cx = xOfDate(yObj.lastP.date);
+          if (cx - lastBadgeX < 74 || cx > W - padR - 44 || cx < padL + 26) return;
+          lastBadgeX = cx;
+          const cy = Math.max(topT + 14, yTop(yObj.lastP.cumLive) - 14);
+          const lbl = yObj.yr.slice(2) + "年 " + fmtR(yObj.sumR, 0);
+          const bw = lbl.length * 6.2 + 12;
+          yrBadgesSvg +=
+            '<g><rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (cy - 8).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="15" rx="7.5" fill="#ffffff" stroke="rgba(140,45,56,0.34)" stroke-width="0.9" />' +
+            '<text x="' + cx.toFixed(1) + '" y="' + (cy + 3).toFixed(1) + '" text-anchor="middle" font-size="9.1" font-weight="600" fill="#8c2d38">' + lbl + "</text></g>";
+        });
+      }
+
+      // 标出区间内最大 2 笔 ≥5R 阶梯跃升星标
+      const monsterStars = sl.live
+        .filter((t) => t.r >= 5.0)
+        .slice()
+        .sort((a, b) => b.r - a.r)
+        .slice(0, 2);
+      let starsSvg = "";
+      monsterStars.forEach((m) => {
+        const pt = pts.find((p) => p.id === m.id);
+        if (!pt) return;
+        const cx = xOfDate(pt.date);
+        const cy = yTop(pt.cumLive);
+        starsSvg +=
+          '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4.2" fill="#8c2d38" stroke="#ffffff" stroke-width="1.6" />' +
+          '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="7.5" fill="rgba(140,45,56,0.14)" />';
+      });
+
+      // 右端收口数值胶囊（自动防碰撞）
+      const endX = W - padR + 5;
+      let yPillL = Math.max(topT + 10, Math.min(topB - 10, yTop(lastLive)));
+      let yPillR = Math.max(topT + 10, Math.min(topB - 10, yTop(lastRef)));
+      if (Math.abs(yPillL - yPillR) < 20) {
+        if (lastLive >= lastRef) {
+          yPillL = Math.max(topT + 10, yPillL - 10);
+          yPillR = Math.min(topB - 10, yPillL + 20);
+        } else {
+          yPillR = Math.max(topT + 10, yPillR - 10);
+          yPillL = Math.min(topB - 10, yPillR + 20);
+        }
+      }
+      const endPillsSvg =
+        '<g><rect x="' + endX + '" y="' + (yPillR - 8.5).toFixed(1) + '" width="58" height="17" rx="4" fill="#fbf5ea" stroke="#b07c3e" stroke-width="0.9" />' +
+          '<text x="' + (endX + 29) + '" y="' + (yPillR + 3.3).toFixed(1) + '" text-anchor="middle" font-size="9.4" font-weight="600" fill="#8c5d28">' + fmtR(lastRef, 1) + "</text></g>" +
+        '<g><rect x="' + endX + '" y="' + (yPillL - 8.5).toFixed(1) + '" width="58" height="17" rx="4" fill="#8c2d38" />' +
+          '<text x="' + (endX + 29) + '" y="' + (yPillL + 3.3).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="600" fill="#ffffff">' + fmtR(lastLive, 1) + "</text></g>";
+
+      // 下轨：水下 R 回撤深坑（阶梯面积图 + 最深回撤标注）
+      const mddAbs = Math.max(2.0, sl.liveStats.mddR);
+      const ddFloor = Math.ceil(mddAbs + 1);
+      const yDdZero = botT + 10;
+      const yDd = (negV) => yDdZero + (Math.min(ddFloor, Math.abs(negV)) / ddFloor) * (botB - yDdZero - 10);
+
+      const ddStep = [{ x: padL, y: yDdZero }];
+      let prevDdY = yDdZero;
+      let troughPt = null;
+      pts.forEach((p) => {
+        const cx = xOfDate(p.date);
+        const cy = yDd(p.ddLive);
+        ddStep.push({ x: cx, y: prevDdY });
+        ddStep.push({ x: cx, y: cy });
+        prevDdY = cy;
+        if (!troughPt || p.ddLive < troughPt.ddLive) troughPt = p;
+      });
+      ddStep.push({ x: W - padR, y: prevDdY });
+      const ddLinePoly = ddStep.map((p) => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ");
+      const ddAreaPoly = padL.toFixed(1) + "," + yDdZero.toFixed(1) + " " + ddLinePoly + " " + (W - padR).toFixed(1) + "," + yDdZero.toFixed(1);
+
+      const midDd = Math.round(ddFloor / 2);
+      const botGridSvg =
+        '<line x1="' + padL + '" y1="' + yDdZero.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yDdZero.toFixed(1) + '" stroke="rgba(100,116,139,0.5)" stroke-width="1" />' +
+        '<text x="' + (padL - 8) + '" y="' + (yDdZero + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.4" font-weight="600" fill="var(--text-secondary)">0R</text>' +
+        '<line x1="' + padL + '" y1="' + yDd(-midDd).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yDd(-midDd).toFixed(1) + '" stroke="#e8ecf2" stroke-width="1" stroke-dasharray="3 3" />' +
+        '<text x="' + (padL - 8) + '" y="' + (yDd(-midDd) + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.2" fill="var(--chart-axis)">−' + midDd + "R</text>" +
+        '<line x1="' + padL + '" y1="' + yDd(-ddFloor).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yDd(-ddFloor).toFixed(1) + '" stroke="#e8ecf2" stroke-width="1" stroke-dasharray="3 3" />' +
+        '<text x="' + (padL - 8) + '" y="' + (yDd(-ddFloor) + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.2" fill="var(--mkt-down)">−' + ddFloor + "R</text>";
+
+      let troughSvg = "";
+      if (troughPt && troughPt.ddLive < -0.5) {
+        const tx = xOfDate(troughPt.date);
+        const ty = yDd(troughPt.ddLive);
+        const anchor = tx > W - padR - 130 ? "end" : "start";
+        const lx = anchor === "end" ? tx - 7 : tx + 7;
+        troughSvg =
+          '<circle cx="' + tx.toFixed(1) + '" cy="' + ty.toFixed(1) + '" r="3.5" fill="#3e5c6e" stroke="#ffffff" stroke-width="1.3" />' +
+          '<text x="' + lx.toFixed(1) + '" y="' + Math.min(botB - 3, ty + 3).toFixed(1) + '" text-anchor="' + anchor + '" font-size="9.5" font-weight="600" fill="#3e5c6e">最深 ' + fmtR(troughPt.ddLive, 1) + " · 最长连亏 " + sl.liveStats.maxConsecLoss + " 笔</text>";
+      }
+
+      // X 轴标签
+      const xAxisSvg = [];
+      const xTicks = 5;
+      for (let k = 0; k <= xTicks; k++) {
+        const ms = tStartMs + ((tEndMs - tStartMs) * k) / xTicks;
+        const dObj = new Date(ms);
+        const lbl = dObj.getUTCFullYear() + "-" + String(dObj.getUTCMonth() + 1).padStart(2, "0");
+        const tx = padL + (pw * k) / xTicks;
+        xAxisSvg.push('<text x="' + tx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (k === 0 ? "start" : k === xTicks ? "end" : "middle") + '" font-size="10" fill="var(--chart-axis)">' + lbl + "</text>");
+      }
+
+      const selX1 = padL + (gS / OV_MAX) * pw;
+      const selX2 = padL + (gE / OV_MAX) * pw;
+      const selW = Math.max(16, selX2 - selX1);
+      const winFill = gIsZoomed ? "rgba(140, 45, 56, 0.20)" : "rgba(148, 163, 184, 0.30)";
+      const winStroke = gIsZoomed ? "#8c2d38" : "#94a3b8";
+
+      const subSegHtml =
+        '<div class="ev-seg" role="group" aria-label="子策略切换">' +
+          ["all", "platform", "relay", "reversal"].map((k) =>
+            '<button type="button" class="ev-seg-btn" data-brk-sub="' + k + '" aria-pressed="' + (brkSubFilter === k) + '">' + BRK_SUB_META[k].short + "</button>"
+          ).join("") +
+        "</div>";
+
+      const refToggleHtml =
+        '<button type="button" class="ev-chip-toggle" data-brk-ref="' + (isAddonRef ? "shadow" : "addon") + '" aria-pressed="' + (!isAddonRef) + '">' +
+          (isAddonRef ? "对照：纯底仓（含加仓带）" : "对照：机器影子基准") +
+        "</button>";
+
+      const legendHtml =
+        '<span class="ev-leg-item"><span class="ev-leg-line"></span>实盘阶梯 R</span>' +
+        (isAddonRef
+          ? '<span class="ev-leg-item"><span style="display:inline-block;width:12px;height:8px;border-radius:2px;background:rgba(176,124,62,0.22);border-bottom:1.5px dashed #9a6e32;"></span>加仓增厚带 vs 底仓</span>'
+          : '<span class="ev-leg-item"><span class="ev-leg-line ev-leg-line--shadow"></span>机器影子基准</span>') +
+        '<span class="ev-leg-item"><span style="display:inline-block;width:10px;height:4px;border-radius:2px;background:#5c7a8c;"></span>退潮 / <span style="display:inline-block;width:10px;height:4px;border-radius:2px;background:#c99b52;"></span>冰点</span>';
+
+      const leftChartHtml =
+        '<div class="ev-chart-shell" data-chart="brk-dual" data-brk-count="' + sl.live.length + '" data-brk-ref-mode="' + brkRefMode + '">' +
+          '<div class="ev-chart-top">' +
+            '<div class="ev-legend">' + legendHtml + "</div>" +
+            '<div class="ev-chart-controls">' +
+              refToggleHtml +
+              subSegHtml +
+            "</div>" +
+          "</div>" +
+          '<div class="ev-svg-wrap" data-role="brk-svg-wrap">' +
+            '<svg class="ev-svg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="策略 B 阶梯 R 曲线与水下回撤深坑">' +
+              "<defs>" +
+                '<linearGradient id="evBrkAddonBand" x1="0" y1="0" x2="0" y2="1">' +
+                  '<stop offset="0%" stop-color="#c48a3a" stop-opacity="0.26" />' +
+                  '<stop offset="100%" stop-color="#c48a3a" stop-opacity="0.06" />' +
+                "</linearGradient>" +
+                '<linearGradient id="evBrkShadowArea" x1="0" y1="0" x2="0" y2="1">' +
+                  '<stop offset="0%" stop-color="#8c2d38" stop-opacity="0.14" />' +
+                  '<stop offset="100%" stop-color="#8c2d38" stop-opacity="0.01" />' +
+                "</linearGradient>" +
+                '<linearGradient id="evBrkDdGrad" x1="0" y1="0" x2="0" y2="1">' +
+                  '<stop offset="0%" stop-color="#3e5c6e" stop-opacity="0.06" />' +
+                  '<stop offset="100%" stop-color="#3e5c6e" stop-opacity="0.28" />' +
+                "</linearGradient>" +
+              "</defs>" +
+              macroStripSvg +
+              topGridSvg +
+              '<polygon points="' + bandPoly + '" fill="' + (isAddonRef ? "url(#evBrkAddonBand)" : "url(#evBrkShadowArea)") + '" />' +
+              '<polyline fill="none" stroke="#9a6e32" stroke-width="1.45" stroke-dasharray="4 3" points="' + refPoly + '" />' +
+              '<polyline fill="none" stroke="#8c2d38" stroke-width="2.2" points="' + livePoly + '" />' +
+              starsSvg +
+              yrBadgesSvg +
+              endPillsSvg +
+              '<text x="' + padL + '" y="' + (botT - 8) + '" font-size="10.2" font-weight="600" fill="var(--text-muted)">水下 R 回撤深坑（检验连亏耐受度 · 策略 B 实盘）</text>' +
+              '<rect class="ev-dd-trough" x="' + padL + '" y="' + botT + '" width="' + pw + '" height="' + botH + '" rx="4" fill="#f7f8fa" stroke="#e6e9ef" stroke-width="0.9" />' +
+              botGridSvg +
+              '<polygon points="' + ddAreaPoly + '" fill="url(#evBrkDdGrad)" />' +
+              '<polyline fill="none" stroke="#3e5c6e" stroke-width="1.5" points="' + ddLinePoly + '" />' +
+              troughSvg +
+              '<line data-role="brk-xhair" x1="0" y1="' + topT + '" x2="0" y2="' + botB + '" stroke="var(--gray-400)" stroke-width="1" stroke-dasharray="3 2" visibility="hidden" />' +
+              '<circle data-role="brk-dot-l" cx="0" cy="0" r="3.8" fill="#8c2d38" stroke="#fff" stroke-width="1.5" visibility="hidden" />' +
+              '<circle data-role="brk-dot-s" cx="0" cy="0" r="3.2" fill="#9a6e32" stroke="#fff" stroke-width="1.3" visibility="hidden" />' +
+              '<circle data-role="brk-dot-d" cx="0" cy="0" r="3.2" fill="#3e5c6e" stroke="#fff" stroke-width="1.3" visibility="hidden" />' +
+              xAxisSvg.join("") +
+              '<rect data-role="brk-hit" x="' + padL + '" y="' + topT + '" width="' + pw + '" height="' + (botB - topT) + '" fill="transparent" style="cursor:' + (gIsZoomed ? "grab" : "crosshair") + ';" />' +
+            "</svg>" +
+            '<div class="ev-tooltip" data-role="brk-tip"></div>' +
+          "</div>" +
+          '<div class="ev-brush-wrap" data-brk-brush>' +
+            '<svg class="ev-brush-svg" viewBox="0 0 ' + W + ' 16" preserveAspectRatio="xMidYMid meet" role="region" aria-label="策略 B 时间轴拖动与缩放条">' +
+              '<rect data-brush-part="track" x="' + padL + '" y="5" width="' + pw + '" height="6" rx="3" fill="#e4e4e7" style="cursor:pointer;"/>' +
+              '<rect data-brush-part="move" x="' + selX1.toFixed(1) + '" y="5" width="' + selW.toFixed(1) + '" height="6" rx="3" fill="' + winFill + '" stroke="' + winStroke + '" stroke-width="1" style="cursor:grab;"/>' +
+              '<rect data-brush-part="left" x="' + (selX1 - 4).toFixed(1) + '" y="2" width="8" height="12" rx="3" fill="#ffffff" stroke="' + winStroke + '" stroke-width="1.3" style="cursor:ew-resize;"/>' +
+              '<rect data-brush-part="right" x="' + (selX1 + selW - 4).toFixed(1) + '" y="2" width="8" height="12" rx="3" fill="#ffffff" stroke="' + winStroke + '" stroke-width="1.3" style="cursor:ew-resize;"/>' +
+            "</svg>" +
+          "</div>" +
+        "</div>";
+
+      return {
+        html: '<div class="ev-twin-row">' + leftChartHtml + buildBreakoutDistCard(sl) + "</div>",
+        meta: { W, padL, pw, pts, xOfDate, yTop, yDd, isAddonRef, isZoomed: gIsZoomed }
+      };
+    }
+
+    function renderBreakoutDiag(sl) {
+      const live = sl.live;
+      const skipped = sl.skipped;
+      const missed = sl.missed;
+      const ls = sl.liveStats;
+      const sks = sl.skippedStats;
+
+      // ① 市场环境（外部 β）：沪深 300 宏观阶段分布 + 三子策略分拆
+      const mCnt = { channel: 0, freezing: 0, ebbing: 0 };
+      sl.winMonths.forEach((m) => { mCnt[m.macro] = (mCnt[m.macro] || 0) + 1; });
+      const totalM = Math.max(1, sl.winMonths.length);
+      const chanPct = Math.round((mCnt.channel / totalM) * 100);
+      const quietPct = Math.round(((mCnt.freezing + mCnt.ebbing) / totalM) * 100);
+
+      // ② 规则本身（策略 α）：左尾止损 −1R、右尾 ex3、v1.1 MAX_ADD=3 分阶贡献
+      const avgLossNeg = -ls.avgLoss;
+      const lossOk = ls.avgLoss <= 1.05;
+      const addSumBase = live.reduce((s, t) => s + t.baseR, 0);
+      const addSum1 = live.reduce((s, t) => s + t.add1R, 0);
+      const addSum2 = live.reduce((s, t) => s + t.add2R, 0);
+      const addSum3 = live.reduce((s, t) => s + t.add3R, 0);
+      const addTotal = addSum1 + addSum2 + addSum3;
+      const addPct = ls.totalR > 0 ? Math.round((addTotal / ls.totalR) * 100) : 0;
+
+      // ③ 执行摩擦（纯客观落地损耗）：+2% 限价踏空 + 资金不足等比降 R + 实盘滑点费用
+      const scaledTrades = live.filter((t) => (t.cashScaleR || 0) < 0);
+      const cashScaleTotalR = scaledTrades.reduce((s, t) => s + (t.cashScaleR || 0), 0);
+      const slipTotalR = live.reduce((s, t) => s + (t.slipR || 0), 0);
+      const missedTotalR = missed.reduce((s, t) => s + (t.mechR || 0), 0);
+      const frictionTotalR = cashScaleTotalR + slipTotalR;
+
+      // ④ 主观判断（人的 Alpha）：开仓把关（影子账本 + A/B/C 分级） + 持仓干预（提前减仓 & 主观弃加仓 vs 原策略持仓规则）
+      const alphaExp = ls.expR - sks.expR;
+      const gradeMap = { A: [], B: [], C: [] };
+      live.forEach((t) => { if (gradeMap[t.grade]) gradeMap[t.grade].push(t); });
+      const gA = calcBreakoutStats(gradeMap.A, "r");
+      const gB = calcBreakoutStats(gradeMap.B, "r");
+      const gC = calcBreakoutStats(gradeMap.C, "r");
+      const gradeMonotonic = gA.expR >= gB.expR && gB.expR >= gC.expR;
+
+      const earlyTrades = live.filter((t) => t.holdAct === "early_trim");
+      const skipAddTrades = live.filter((t) => t.holdAct === "skip_add");
+      const earlyDeltaR = earlyTrades.reduce((s, t) => s + (t.r - t.mechR), 0);
+      const skipAddDeltaR = skipAddTrades.reduce((s, t) => s + (t.r - t.mechR), 0);
+      const holdJudgeNetR = earlyDeltaR + skipAddDeltaR;
+
+      const layers = [
+        {
+          id: "env",
+          step: "① 市场环境",
+          tag: { label: chanPct >= 50 ? "顺风通道" : "逆风蛰伏", cls: chanPct >= 50 ? "ok" : "info" },
+          val: "通道 " + chanPct + "%",
+          valCls: "ev-gold",
+          desc: "冰点/退潮占 " + quietPct + "% · 区分大盘静默 vs 失效"
+        },
+        {
+          id: "rule",
+          step: "② 规则本身",
+          tag: { label: lossOk && ls.ex3R > 0 ? "结构健康" : "规则待查", cls: lossOk && ls.ex3R > 0 ? "ok" : "warn" },
+          val: "均亏 " + fmtR(avgLossNeg, 2),
+          valCls: lossOk ? "ev-pos" : "ev-neg",
+          desc: "ex3 " + fmtR(ls.ex3R, 2) + " · v1.1 加仓贡献 +" + addTotal.toFixed(1) + "R"
+        },
+        {
+          id: "exec",
+          step: "③ 执行摩擦",
+          tag: { label: Math.abs(frictionTotalR) <= 5 ? "摩擦受控" : "资金偏紧", cls: "info" },
+          val: fmtR(frictionTotalR, 2),
+          valCls: "ev-neg",
+          desc: "+2% 踏空 " + missed.length + " 笔 · 资金降 R " + scaledTrades.length + " 笔"
+        },
+        {
+          id: "judge",
+          step: "④ 主观判断",
+          tag: { label: alphaExp >= 0 && holdJudgeNetR >= -0.5 ? "整体增厚" : "局部误杀", cls: alphaExp >= 0 && holdJudgeNetR >= -0.5 ? "ok" : "warn" },
+          val: fmtR(alphaExp, 2) + "/笔",
+          valCls: alphaExp >= 0 ? "ev-pos" : "ev-neg",
+          desc: "开仓影子差 " + fmtR(alphaExp, 2) + " · 持仓干预 " + fmtR(holdJudgeNetR, 2)
+        }
+      ];
+
+      let evHead = "";
+      let evBody = "";
+
+      if (brkDiagLayer === "env") {
+        const subKeys = ["platform", "relay", "reversal"];
+        const allLive = sl.allInWindow.filter((t) => t.status === "live");
+        const subRows = subKeys.map((k) => {
+          const sLive = allLive.filter((t) => t.sub === k);
+          const sAll = sl.allInWindow.filter((t) => t.sub === k);
+          const st = calcBreakoutStats(sLive, "r");
+          return {
+            name: BRK_SUB_META[k].label,
+            gate: k === "relay" ? "仅通道期开放" : "通道 + 冰点开放",
+            nLive: sLive.length,
+            nSkip: sAll.filter((t) => t.status === "skipped").length,
+            wr: st.wr.toFixed(1) + "%",
+            expR: st.expR,
+            ex3R: st.ex3R,
+            totalR: st.totalR,
+            mddR: st.mddR
+          };
+        });
+        const totSt = calcBreakoutStats(allLive, "r");
+
+        const envCards = [
+          { k: "沪深 300 宏观阶段分布", ctrl: "冰点 " + mCnt.freezing + " 月 · 退潮 " + mCnt.ebbing + " 月", treat: "通道 " + mCnt.channel + " / " + totalM + " 月", delta: chanPct + "% 顺风", cls: "ev-gold" },
+          { k: "退潮静默期纪律护城河", ctrl: "退潮期强行休战", treat: "0 笔误开仓", delta: "避开假突破", cls: "ev-pos" },
+          { k: "三合一实盘 vs 机器影子", ctrl: "机器基准 " + fmtR(sl.shadowStats.totalR, 1), treat: "实盘 " + fmtR(ls.totalR, 1), delta: "PF " + ls.pf.toFixed(2), cls: "ev-pos" }
+        ];
+
+        evHead = "<strong>① 市场环境与三子策略分拆（天时 β · 先排除大盘逆风休战再谈策略修改）</strong><span>区间 " + sl.sDate + " ～ " + sl.eDate + "</span>";
+        evBody =
+          '<div class="ev-rule-cards">' +
+            envCards.map((c) =>
+              '<div class="ev-rule-card"><div class="ev-rule-card-top"><span>' + c.k + '</span><strong class="' + c.cls + '">' + c.delta + '</strong></div><div class="ev-rule-card-val"><span class="ev-muted">' + c.ctrl + "</span><span>→ <strong>" + c.treat + "</strong></span></div></div>"
+            ).join("") +
+          "</div>" +
+          '<table class="ev-table ev-table--fixed">' +
+            '<colgroup><col style="width:14%;"><col style="width:18%;"><col style="width:11%;"><col style="width:10%;"><col style="width:11%;"><col style="width:12%;"><col style="width:12%;"><col style="width:12%;"></colgroup>' +
+            '<thead><tr><th>子策略</th><th>宏观放行规则</th><th class="ev-num">实盘 / 放弃</th><th class="ev-num">胜率</th><th class="ev-num">单笔期望</th><th class="ev-num">去前三 ex3</th><th class="ev-num">累计净 R</th><th class="ev-num">最大回撤</th></tr></thead><tbody>' +
+            subRows.map((r) =>
+              "<tr><td><strong>" + r.name + '</strong></td><td class="ev-muted">' + r.gate + '</td><td class="ev-num">' + r.nLive + " / " + r.nSkip + '</td><td class="ev-num">' + r.wr +
+              '</td><td class="ev-num ' + (r.expR >= 0 ? "ev-pos" : "ev-neg") + '"><strong>' + fmtR(r.expR, 2) + "</strong></td>" +
+              '<td class="ev-num ' + (r.ex3R >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtR(r.ex3R, 2) + "</td>" +
+              '<td class="ev-num ' + (r.totalR >= 0 ? "ev-pos" : "ev-neg") + '"><strong>' + fmtR(r.totalR, 1) + "</strong></td>" +
+              '<td class="ev-num ev-neg">−' + r.mddR.toFixed(1) + "R</td></tr>"
+            ).join("") +
+            '<tr><td><strong>三合一合计</strong></td><td class="ev-muted">v1.1 统一最多加 3 次</td><td class="ev-num"><strong>' + allLive.length + " / " + sl.allInWindow.filter((t) => t.status === "skipped").length + '</strong></td><td class="ev-num"><strong>' + totSt.wr.toFixed(1) + '%</strong></td><td class="ev-num ev-pos"><strong>' + fmtR(totSt.expR, 2) + '</strong></td><td class="ev-num ev-pos"><strong>' + fmtR(totSt.ex3R, 2) + '</strong></td><td class="ev-num ev-pos"><strong>' + fmtR(totSt.totalR, 1) + '</strong></td><td class="ev-num ev-neg"><strong>−' + totSt.mddR.toFixed(1) + "R</strong></td></tr>" +
+          "</tbody></table>";
+      } else if (brkDiagLayer === "rule") {
+        const ruleCards = [
+          {
+            k: "左尾止损护栏（红线 ≥ −1.05R）",
+            ctrl: "亏损 " + ls.losses + " 笔 · 0 穿仓",
+            treat: "均亏 " + fmtR(avgLossNeg, 2),
+            delta: lossOk ? "止损墙守住" : "止损穿仓",
+            cls: lossOk ? "ev-pos" : "ev-neg"
+          },
+          {
+            k: "右尾结构 & 剔除前三 ex3",
+            ctrl: "≥3R 共 " + ls.bigCnt + " 笔（占总盈 " + ls.bigShare.toFixed(0) + "%）",
+            treat: "ex3 " + fmtR(ls.ex3R, 2),
+            delta: ls.ex3R > 0 ? "非偶然暴击" : "过度依赖极值",
+            cls: ls.ex3R > 0 ? "ev-pos" : "ev-neg"
+          },
+          {
+            k: "v1.1 实盈加仓上限（MAX_ADD=3）",
+            ctrl: "单笔在险锁死 ≤ 1R",
+            treat: "加仓增厚 +" + addTotal.toFixed(1) + "R（" + addPct + "%）",
+            delta: "≤3 次合规",
+            cls: "ev-gold"
+          }
+        ];
+
+        const baseCnt = live.length;
+        const a1Cnt = live.filter((t) => t.adds >= 1).length;
+        const a2Cnt = live.filter((t) => t.adds >= 2).length;
+        const a3Cnt = live.filter((t) => t.adds >= 3).length;
+        const safeDen = Math.max(0.1, Math.abs(ls.totalR));
+        const stepRows = [
+          { step: "底仓（首次开仓）",   cnt: baseCnt, avg: baseCnt ? addSumBase / baseCnt : 0, sum: addSumBase, share: Math.round((addSumBase / safeDen) * 100) + "%", note: "控制左尾 −1R，捕捉趋势启动" },
+          { step: "第 1 次实盈加仓",    cnt: a1Cnt,   avg: a1Cnt ? addSum1 / a1Cnt : 0,        sum: addSum1,    share: Math.round((addSum1 / safeDen) * 100) + "%",    note: "实盈覆盖新增止损后首次放大利润" },
+          { step: "第 2 次实盈加仓",    cnt: a2Cnt,   avg: a2Cnt ? addSum2 / a2Cnt : 0,        sum: addSum2,    share: Math.round((addSum2 / safeDen) * 100) + "%",    note: "主升中段顺势加码，不放大净风险" },
+          { step: "第 3 次加仓（封顶）", cnt: a3Cnt,   avg: a3Cnt ? addSum3 / a3Cnt : 0,        sum: addSum3,    share: Math.round((addSum3 / safeDen) * 100) + "%",    note: "v1.1 上限封顶，避免高位过重回撤" }
+        ];
+
+        evHead = "<strong>② 规则本身审计（武器 α · 检验左尾 −1R / 右尾 ex3 / MAX_ADD=3 分阶贡献）</strong><span>盈亏因子 PF " + ls.pf.toFixed(2) + "</span>";
+        evBody =
+          '<div class="ev-rule-cards">' +
+            ruleCards.map((c) =>
+              '<div class="ev-rule-card"><div class="ev-rule-card-top"><span>' + c.k + '</span><strong class="' + c.cls + '">' + c.delta + '</strong></div><div class="ev-rule-card-val"><span class="ev-muted">' + c.ctrl + "</span><span>→ <strong>" + c.treat + "</strong></span></div></div>"
+            ).join("") +
+          "</div>" +
+          '<table class="ev-table ev-table--fixed">' +
+            '<colgroup><col style="width:20%;"><col style="width:12%;"><col style="width:13%;"><col style="width:14%;"><col style="width:11%;"><col style="width:30%;"></colgroup>' +
+            '<thead><tr><th>仓位层级</th><th class="ev-num">触发笔数</th><th class="ev-num">单次均献</th><th class="ev-num">累计贡献 R</th><th class="ev-num">占比</th><th>风控角色说明</th></tr></thead><tbody>' +
+            stepRows.map((r) =>
+              "<tr><td><strong>" + r.step + '</strong></td><td class="ev-num">' + r.cnt + ' 笔</td><td class="ev-num ' + (r.avg >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtR(r.avg, 2) +
+              '</td><td class="ev-num ' + (r.sum >= 0 ? "ev-pos" : "ev-neg") + '"><strong>' + fmtR(r.sum, 1) + '</strong></td><td class="ev-num">' + r.share + '</td><td class="ev-muted">' + r.note + "</td></tr>"
+            ).join("") +
+            '<tr><td><strong>合计（实盘平仓）</strong></td><td class="ev-num"><strong>' + baseCnt + ' 笔</strong></td><td class="ev-num ev-pos"><strong>' + fmtR(ls.expR, 2) + '</strong></td><td class="ev-num ev-pos"><strong>' + fmtR(ls.totalR, 1) + '</strong></td><td class="ev-num"><strong>100%</strong></td><td class="ev-muted">与顶栏累计净 R 严格一致</td></tr>' +
+          "</tbody></table>";
+      } else if (brkDiagLayer === "exec") {
+        const execCards = [
+          {
+            k: "次日 +2% 限价踏空",
+            ctrl: "严格不追高开 > +2%",
+            treat: "踏空 " + missed.length + " 笔（影子 " + fmtR(missedTotalR, 1) + "）",
+            delta: "纪律成本",
+            cls: "ev-gold"
+          },
+          {
+            k: "资金不足等比降 R 损耗",
+            ctrl: "单日多信号现金约束",
+            treat: scaledTrades.length + " 笔缩放 · 少拿 " + fmtR(cashScaleTotalR, 2),
+            delta: scaledTrades.length <= 4 ? "资金充裕" : "留意体量",
+            cls: "ev-gold"
+          },
+          {
+            k: "挂单滑点与费用损耗",
+            ctrl: live.length + " 笔实盘交割单",
+            treat: "累计 " + fmtR(slipTotalR, 2) + "（约 " + (live.length ? (slipTotalR / live.length).toFixed(2) : "0.00") + "R/笔）",
+            delta: "摩擦极低",
+            cls: "ev-pos"
+          }
+        ];
+
+        const execLogRows = missed.map((t) => ({
+          date: t.date,
+          kind: "+2% 踏空",
+          cls: "gold",
+          name: t.name + " (" + BRK_SUB_META[t.sub].short + ")",
+          ruleRes: fmtR(t.mechR, 2),
+          liveRes: "未成交",
+          delta: -t.mechR,
+          note: t.note || "次日高开超 +2% 限价撤单"
+        })).concat(scaledTrades.map((t) => ({
+          date: t.date,
+          kind: "资金降 R",
+          cls: "flat",
+          name: t.name + " (" + BRK_SUB_META[t.sub].short + ")",
+          ruleRes: fmtR(t.r - t.cashScaleR, 2),
+          liveRes: fmtR(t.r, 2),
+          delta: t.cashScaleR,
+          note: t.note || "同日多信号现金约束等比降 R"
+        }))).sort((a, b) => (a.date < b.date ? 1 : -1));
+
+        evHead = "<strong>③ 客观执行摩擦审计（落地损耗 · 仅统计 +2% 限价踏空 / 资金降 R / 滑点，不含主观干预）</strong><span>共 " + execLogRows.length + " 条记录</span>";
+        evBody =
+          '<div class="ev-rule-cards">' +
+            execCards.map((c) =>
+              '<div class="ev-rule-card"><div class="ev-rule-card-top"><span>' + c.k + '</span><strong class="' + c.cls + '">' + c.delta + '</strong></div><div class="ev-rule-card-val"><span class="ev-muted">' + c.ctrl + "</span><span>→ <strong>" + c.treat + "</strong></span></div></div>"
+            ).join("") +
+          "</div>" +
+          (!execLogRows.length
+            ? '<div class="ev-empty" style="padding:24px 0;">当前区间内无踏空或资金降 R 记录。</div>'
+            : '<table class="ev-table ev-table--fixed">' +
+                '<colgroup><col style="width:11%;"><col style="width:11%;"><col style="width:16%;"><col style="width:11%;"><col style="width:11%;"><col style="width:11%;"><col style="width:29%;"></colgroup>' +
+                '<thead><tr><th>日期</th><th>摩擦类型</th><th>标的</th><th class="ev-num">满 R 规则</th><th class="ev-num">实盘落地</th><th class="ev-num">摩擦损耗</th><th>客观原因</th></tr></thead><tbody>' +
+                execLogRows.map((r) =>
+                  "<tr><td>" + r.date + '</td><td><span class="ev-regime-tag ev-regime-tag--' + r.cls + '">' + r.kind + "</span></td><td><strong>" + escapeHtml(r.name) + '</strong></td><td class="ev-num ev-muted">' + r.ruleRes +
+                  '</td><td class="ev-num"><strong>' + r.liveRes + '</strong></td><td class="ev-num ev-neg"><strong>' + fmtR(r.delta, 2) + '</strong></td><td class="ev-muted">' + escapeHtml(r.note) + "</td></tr>"
+                ).join("") +
+              "</tbody></table>");
+      } else {
+        /* ④ 主观判断（人的 Alpha）：切签 1 开仓把关（影子证伪 + A/B/C 分级） | 切签 2 持仓干预（提前减仓 + 主观弃加仓 vs 原策略持仓规则） */
+        const holdAll = earlyTrades.concat(skipAddTrades).sort((a, b) => (a.date < b.date ? 1 : -1));
+        evHead =
+          '<div style="display:flex;align-items:center;gap:8px;"><strong>④ 主观判断证伪（人的 Alpha · 对照原策略规则，量化开仓与持仓干预）</strong></div>' +
+          '<div class="ev-seg" role="group" aria-label="主观判断切签">' +
+            '<button type="button" class="ev-seg-btn" data-brk-judge-sub="open" aria-pressed="' + (brkJudgeSub === "open") + '">开仓把关 (' + skipped.length + ")</button>" +
+            '<button type="button" class="ev-seg-btn" data-brk-judge-sub="hold" aria-pressed="' + (brkJudgeSub === "hold") + '">持仓干预 (' + holdAll.length + ")</button>" +
+          "</div>";
+
+        if (brkJudgeSub === "hold") {
+          const holdCards = [
+            {
+              k: "异常 K 线提前减仓",
+              ctrl: "触发 " + earlyTrades.length + " 笔 · 对照原策略持仓规则",
+              treat: "净差 " + fmtR(earlyDeltaR, 2),
+              delta: earlyDeltaR >= 0 ? "锁定利润" : "轻微早卖",
+              cls: earlyDeltaR >= 0 ? "ev-pos" : "ev-neg"
+            },
+            {
+              k: "大阳 / 大阴次日主观弃加仓",
+              ctrl: "跳过 " + skipAddTrades.length + " 笔加仓 · 对照按规则加仓",
+              treat: "净差 " + fmtR(skipAddDeltaR, 2),
+              delta: skipAddDeltaR >= 0 ? "有效避坑" : "错失加速",
+              cls: skipAddDeltaR >= 0 ? "ev-pos" : "ev-neg"
+            },
+            {
+              k: "持仓主观干预合计净效应",
+              ctrl: "提前减仓 + 主观弃加仓共 " + holdAll.length + " 笔",
+              treat: "总净差 " + fmtR(holdJudgeNetR, 2),
+              delta: holdJudgeNetR >= 0 ? "持仓增厚" : "偏向机械持有",
+              cls: holdJudgeNetR >= 0 ? "ev-pos" : "ev-neg"
+            }
+          ];
+
+          evBody =
+            '<div class="ev-rule-cards">' +
+              holdCards.map((c) =>
+                '<div class="ev-rule-card"><div class="ev-rule-card-top"><span>' + c.k + '</span><strong class="' + c.cls + '">' + c.delta + '</strong></div><div class="ev-rule-card-val"><span class="ev-muted">' + c.ctrl + "</span><span>→ <strong>" + c.treat + "</strong></span></div></div>"
+              ).join("") +
+            "</div>" +
+            (!holdAll.length
+              ? '<div class="ev-empty" style="padding:24px 0;">当前区间内无提前减仓或主观弃加仓记录。</div>'
+              : '<table class="ev-table ev-table--fixed">' +
+                  '<colgroup><col style="width:11%;"><col style="width:12%;"><col style="width:15%;"><col style="width:12%;"><col style="width:11%;"><col style="width:10%;"><col style="width:29%;"></colgroup>' +
+                  '<thead><tr><th>日期</th><th>干预类型</th><th>标的</th><th class="ev-num">原策略规则</th><th class="ev-num">实盘结果</th><th class="ev-num">主观净差</th><th>异常 K 线与复盘备注</th></tr></thead><tbody>' +
+                  holdAll.map((t) => {
+                    const isTrim = t.holdAct === "early_trim";
+                    const delta = t.r - t.mechR;
+                    return (
+                      "<tr><td>" + t.date + '</td><td><span class="ev-regime-tag ev-regime-tag--' + (isTrim ? "up" : "gold") + '">' + (isTrim ? "提前减仓" : "主观弃加仓") + "</span></td>" +
+                      "<td><strong>" + escapeHtml(t.name) + "</strong> (" + BRK_SUB_META[t.sub].short + ")</td>" +
+                      '<td class="ev-num ev-muted">' + fmtR(t.mechR, 2) + "</td>" +
+                      '<td class="ev-num"><strong>' + fmtR(t.r, 2) + "</strong></td>" +
+                      '<td class="ev-num ' + (delta >= 0 ? "ev-pos" : "ev-neg") + '"><strong>' + fmtR(delta, 2) + "</strong></td>" +
+                      '<td class="ev-muted">' + escapeHtml(t.note) + "</td></tr>"
+                    );
+                  }).join("") +
+                "</tbody></table>");
+        } else {
+          const tagKeys = ["hard_mine", "messy_chart", "bg_pressure", "crowded_pick"];
+          const tagRows = tagKeys.map((tk) => {
+            const list = skipped.filter((t) => t.skipTag === tk);
+            const st = calcBreakoutStats(list, "mechR");
+            let verdict = "样本较少", cls = "flat";
+            if (list.length > 0) {
+              if (st.expR <= 0.1) { verdict = "有效避坑"; cls = "gold"; }
+              else if (st.expR < ls.expR * 0.75) { verdict = "中性观察"; cls = "flat"; }
+              else { verdict = "疑似误杀·改降R"; cls = "up"; }
+            }
+            return {
+              label: BRK_SKIP_TAG_META[tk].label,
+              desc: BRK_SKIP_TAG_META[tk].desc,
+              n: list.length,
+              wr: list.length ? st.wr.toFixed(1) + "%" : "—",
+              expR: list.length ? fmtR(st.expR, 2) : "—",
+              expNum: st.expR,
+              totalR: list.length ? fmtR(st.totalR, 1) : "—",
+              verdict, cls
+            };
+          });
+
+          const shadowCards = [
+            {
+              k: "实盘 vs 主观放弃期望",
+              ctrl: "放弃影子 " + fmtR(sks.expR, 2) + "（" + skipped.length + " 笔）",
+              treat: "实盘 " + fmtR(ls.expR, 2) + "（" + live.length + " 笔）",
+              delta: "把关差 " + fmtR(alphaExp, 2),
+              cls: alphaExp >= 0 ? "ev-pos" : "ev-neg"
+            },
+            {
+              k: "A / B / C 评级单调性",
+              ctrl: "B " + fmtR(gB.expR, 2) + " · C " + fmtR(gC.expR, 2),
+              treat: "A 级 " + fmtR(gA.expR, 2) + "（" + gA.n + " 笔）",
+              delta: gradeMonotonic ? "单调有效" : "评级待校准",
+              cls: gradeMonotonic ? "ev-pos" : "ev-neg"
+            },
+            {
+              k: "开仓把关行动结论",
+              ctrl: "硬雷/杂乱均负期望",
+              treat: "拥挤择优易放走主线",
+              delta: "优先一键降 R",
+              cls: "ev-gold"
+            }
+          ];
+
+          evBody =
+            '<div class="ev-rule-cards">' +
+              shadowCards.map((c) =>
+                '<div class="ev-rule-card"><div class="ev-rule-card-top"><span>' + c.k + '</span><strong class="' + c.cls + '">' + c.delta + '</strong></div><div class="ev-rule-card-val"><span class="ev-muted">' + c.ctrl + "</span><span>→ <strong>" + c.treat + "</strong></span></div></div>"
+              ).join("") +
+            "</div>" +
+            '<table class="ev-table ev-table--fixed">' +
+              '<colgroup><col style="width:13%;"><col style="width:31%;"><col style="width:10%;"><col style="width:11%;"><col style="width:11%;"><col style="width:10%;"><col style="width:14%;"></colgroup>' +
+              '<thead><tr><th>放弃标签</th><th>系统设置释义（把关标准）</th><th class="ev-num">放弃笔数</th><th class="ev-num">影子胜率</th><th class="ev-num">影子期望</th><th class="ev-num">影子总 R</th><th>证伪结论</th></tr></thead><tbody>' +
+              tagRows.map((r) =>
+                "<tr><td><strong>" + r.label + '</strong></td><td class="ev-muted">' + r.desc + '</td><td class="ev-num">' + r.n + '</td><td class="ev-num">' + r.wr +
+                '</td><td class="ev-num ' + (r.n && r.expNum <= 0.1 ? "ev-pos" : r.n && r.expNum > 1.0 ? "ev-neg" : "") + '"><strong>' + r.expR + "</strong></td>" +
+                '<td class="ev-num">' + r.totalR + '</td><td><span class="ev-regime-tag ev-regime-tag--' + r.cls + '">' + r.verdict + "</span></td></tr>"
+              ).join("") +
+            "</tbody></table>";
+        }
+      }
+
+      return (
+        '<div class="ev-diag-grid">' +
+          layers.map((l) =>
+            '<button type="button" class="ev-diag-card" data-brk-diag="' + l.id + '" aria-selected="' + (brkDiagLayer === l.id) + '">' +
+              '<div class="ev-diag-top"><span class="ev-diag-step">' + l.step + '</span><span class="ev-diag-tag ev-diag-tag--' + l.tag.cls + '">' + l.tag.label + "</span></div>" +
+              '<div class="ev-diag-val ' + l.valCls + '">' + l.val + "</div>" +
+              '<div class="ev-diag-desc">' + l.desc + "</div>" +
+            "</button>"
+          ).join("") +
+        "</div>" +
+        '<div class="ev-evidence"><div class="ev-evidence-bar">' + evHead + '</div><div class="ev-evidence-body">' + evBody + "</div></div>"
+      );
+    }
+
+    function renderBreakoutEval(isWarn, startDate, endDate, gS, gE, gIsZoomed) {
+      const sl = getBreakoutSlice(startDate, endDate, brkSubFilter);
+      const st = sl.liveStats;
+      const healthy = !isWarn && st.expR > 0.2 && st.pf >= 1.4;
+
+      const verdictHtml =
+        '<div class="ev-verdict-bar"><div class="ev-verdict-left">' +
+          '<span class="ev-pill-verdict ' + (healthy ? "ev-pill-verdict--ok" : "ev-pill-verdict--warn") + '">' + (healthy ? "策略有效" : "留意：期望与连亏") + "</span>" +
+          '<div class="ev-hero-metrics">' +
+            '<span class="ev-hm">累计净 R <strong class="' + (st.totalR >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtR(st.totalR, 1) + "</strong></span>" +
+            '<span class="ev-hm ev-hm--sub">单笔期望 <strong class="' + (st.expR >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtR(st.expR, 2) + '</strong> <span style="font-size:11px;color:var(--text-muted);">(ex3 ' + fmtR(st.ex3R, 2) + ")</span></span>" +
+            '<span class="ev-hm ev-hm--sub">胜率 / 盈亏比 <strong>' + st.wr.toFixed(1) + "% / " + st.payoff.toFixed(1) + "</strong></span>" +
+            '<span class="ev-hm ev-hm--sub">最大回撤 <strong class="ev-neg">−' + st.mddR.toFixed(1) + "R</strong> · 连亏 " + st.maxConsecLoss + "</span>" +
+            '<span class="ev-hm ev-hm--sub">盈亏因子 PF <strong class="ev-gold">' + st.pf.toFixed(2) + "</strong></span>" +
+          "</div>" +
+        '</div><div class="ev-verdict-right">' +
+          '<div class="ev-view-tabs" role="tablist">' +
+            '<button type="button" class="ev-view-tab" role="tab" data-view="main" aria-selected="' + (activeView === "main") + '">R 曲线 &amp; 盈亏分布</button>' +
+            '<button type="button" class="ev-view-tab" role="tab" data-view="diag" aria-selected="' + (activeView === "diag") + '">失效归因诊断</button>' +
+          "</div>" +
+        "</div></div>";
+
+      if (activeView === "diag") {
+        return { html: verdictHtml + '<div class="ev-stage">' + renderBreakoutDiag(sl) + "</div>", meta: null };
+      }
+      const chart = buildBreakoutDualStage(sl, gS, gE, gIsZoomed);
+      return { html: verdictHtml + '<div class="ev-stage">' + chart.html + "</div>", meta: chart.meta };
+    }
+
+    function bindBreakoutInteractions(meta) {
+      if (!meta) return;
+      const shell = root.querySelector('.ev-chart-shell[data-chart="brk-dual"]');
+      if (!shell) return;
+      const svg = shell.querySelector(".ev-svg");
+      const hit = shell.querySelector('[data-role="brk-hit"]');
+      const tip = shell.querySelector('[data-role="brk-tip"]');
+      const xhair = shell.querySelector('[data-role="brk-xhair"]');
+      const dotL = shell.querySelector('[data-role="brk-dot-l"]');
+      const dotS = shell.querySelector('[data-role="brk-dot-s"]');
+      const dotD = shell.querySelector('[data-role="brk-dot-d"]');
+      const { W, padL, pw, pts, xOfDate, yTop, yDd, isAddonRef, isZoomed } = meta;
+
+      function svgXFromClient(clientX, targetSvg) {
+        const s = targetSvg || svg;
+        const ctm = s.getScreenCTM();
+        if (ctm) { const pt = s.createSVGPoint(); pt.x = clientX; pt.y = 0; return pt.matrixTransform(ctm.inverse()).x; }
+        const r = s.getBoundingClientRect();
+        return ((clientX - r.left) / r.width) * W;
+      }
+
+      if (hit && svg && tip) {
+        hit.addEventListener("mousemove", (e) => {
+          if (!pts.length) return;
+          const rect = svg.getBoundingClientRect();
+          const relX = svgXFromClient(e.clientX, svg);
+          let best = pts[0], bestDist = Infinity;
+          for (let i = 0; i < pts.length; i++) {
+            const dist = Math.abs(xOfDate(pts[i].date) - relX);
+            if (dist < bestDist) { bestDist = dist; best = pts[i]; }
+          }
+          const cx = xOfDate(best.date);
+          const refVal = isAddonRef ? best.cumBase : best.cumShadow;
+          if (xhair) { xhair.setAttribute("x1", cx.toFixed(1)); xhair.setAttribute("x2", cx.toFixed(1)); xhair.setAttribute("visibility", "visible"); }
+          if (dotL)  { dotL.setAttribute("cx", cx.toFixed(1)); dotL.setAttribute("cy", yTop(best.cumLive).toFixed(1)); dotL.setAttribute("visibility", "visible"); }
+          if (dotS)  { dotS.setAttribute("cx", cx.toFixed(1)); dotS.setAttribute("cy", yTop(refVal).toFixed(1)); dotS.setAttribute("visibility", "visible"); }
+          if (dotD)  { dotD.setAttribute("cx", cx.toFixed(1)); dotD.setAttribute("cy", yDd(best.ddLive).toFixed(1)); dotD.setAttribute("visibility", "visible"); }
+
+          const statusTxt = best.status === "live"
+            ? ("实盘 " + best.grade + " 级 · 加仓 " + best.adds + "/3")
+            : best.status === "skipped"
+              ? ("主观放弃 · " + (BRK_SKIP_TAG_META[best.skipTag] ? BRK_SKIP_TAG_META[best.skipTag].label : "影子"))
+              : "次日高开 > +2% 踏空";
+          const singleRHtml = best.status === "live"
+            ? '<strong class="' + (best.r >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtR(best.r, 2) + (best.adds > 0 ? "（底 " + fmtR(best.baseR, 1) + " / 加 " + fmtR(best.r - best.baseR, 1) + "）" : "") + "</strong>"
+            : '<strong class="ev-gold">影子 ' + fmtR(best.mechR, 2) + "</strong>";
+
+          tip.innerHTML =
+            '<div class="ev-tt-date">' + best.date + " · " + escapeHtml(best.name) + "（" + BRK_SUB_META[best.sub].short + "）</div>" +
+            '<div class="ev-tt-row"><span>状态</span><strong>' + statusTxt + "</strong></div>" +
+            '<div class="ev-tt-row"><span>宏观环境</span><span>' + (BRK_MACRO_LABEL[best.macro] || "通道") + "</span></div>" +
+            '<div class="ev-tt-row"><span>单笔结果</span>' + singleRHtml + "</div>" +
+            '<div class="ev-tt-row"><span>实盘累计 R</span><strong style="color:#8c2d38;">' + fmtR(best.cumLive, 1) + "</strong></div>" +
+            '<div class="ev-tt-row"><span>' + (isAddonRef ? "纯底仓累计 R" : "机器影子基准") + '</span><strong class="ev-gold">' + fmtR(refVal, 1) + "</strong></div>" +
+            '<div class="ev-tt-row"><span>当前水下回撤</span><strong class="ev-neg">' + fmtR(best.ddLive, 1) + "</strong></div>" +
+            (best.note ? '<div class="ev-tt-row" style="margin-top:3px;padding-top:3px;border-top:1px solid var(--border);color:var(--text-muted);"><span>' + escapeHtml(best.note) + "</span></div>" : "");
+
+          const pxX = (cx / W) * rect.width;
+          tip.style.left = (pxX > rect.width * 0.56) ? Math.max(8, pxX - 252) + "px" : Math.min(rect.width - 246, pxX + 14) + "px";
+          tip.style.right = "";
+          tip.classList.add("is-show");
+        });
+
+        hit.addEventListener("mouseleave", () => {
+          tip.classList.remove("is-show");
+          if (xhair) xhair.setAttribute("visibility", "hidden");
+          if (dotL) dotL.setAttribute("visibility", "hidden");
+          if (dotS) dotS.setAttribute("visibility", "hidden");
+          if (dotD) dotD.setAttribute("visibility", "hidden");
+        });
+
+        hit.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          const relX = svgXFromClient(e.clientX, svg);
+          const anchor = Math.max(0, Math.min(1, (relX - padL) / pw));
+          const factor = e.deltaY < 0 ? 0.80 : 1.24;
+          const curSpan = ovEnd - ovStart;
+          const nextSpan = Math.max(OV_MIN_SPAN, Math.min(OV_MAX, curSpan * factor));
+          const center = ovStart + curSpan * anchor;
+          const [ns, ne] = clampOvViewport(center - nextSpan * anchor, center + nextSpan * (1 - anchor));
+          if (Math.abs(ns - ovStart) > 0.2 || Math.abs(ne - ovEnd) > 0.2) { ovStart = ns; ovEnd = ne; render(); }
+        }, { passive: false });
+
+        hit.addEventListener("mousedown", (e) => {
+          if (!isZoomed) return;
+          e.preventDefault();
+          const r = svg.getBoundingClientRect();
+          ovDrag = { kind: "pan", startX: e.clientX, s0: ovStart, e0: ovEnd, trackW: r.width * (pw / W) };
+        });
+
+        hit.addEventListener("dblclick", () => {
+          if (ovStart !== 0 || ovEnd !== OV_MAX) { ovStart = 0; ovEnd = OV_MAX; render(); }
+        });
+      }
+
+      const brushWrap = shell.querySelector("[data-brk-brush]");
+      const brushSvg = brushWrap ? brushWrap.querySelector("svg") : null;
+      if (brushWrap && brushSvg) {
+        brushWrap.addEventListener("mousedown", (e) => {
+          const part = e.target && e.target.getAttribute("data-brush-part");
+          const rect = brushSvg.getBoundingClientRect();
+          const plotPx = rect.width * (pw / W);
+          if (part === "track" || !part) {
+            const relX = svgXFromClient(e.clientX, brushSvg);
+            const frac = Math.max(0, Math.min(1, (relX - padL) / pw));
+            const span = ovEnd - ovStart;
+            const [ns, ne] = clampOvViewport(frac * OV_MAX - span / 2, frac * OV_MAX + span / 2);
+            ovStart = ns; ovEnd = ne; render(); return;
+          }
+          e.preventDefault();
+          ovDrag = { kind: "brush-" + part, startX: e.clientX, s0: ovStart, e0: ovEnd, trackW: plotPx };
+        });
+      }
     }
 
     /* 策略 C · 永续红利独立评估视图（60 个月高频时间序列 · 单画布上下共轴双轨 + 6px 极简滑轨 + 4 层对称归因） */
@@ -2177,7 +3317,6 @@
       root.dataset.viewMode = viewMode;
       root.classList.remove("is-expanded");
 
-      const isPlanned = scope === "breakout";
       const isWarn = mode === "fail";
       const gS = Math.max(0, Math.min(OV_MAX - 1, Math.round(ovStart)));
       const gE = Math.max(gS + 1, Math.min(OV_MAX, Math.round(ovEnd)));
@@ -2200,7 +3339,7 @@
           '<div class="ev-tabs" role="tablist">' +
             '<button type="button" class="ev-tab" role="tab" data-scope="all" aria-selected="' + (scope === "all") + '">全盘总览</button>' +
             '<button type="button" class="ev-tab" role="tab" data-scope="rotation" aria-selected="' + (scope === "rotation") + '">策略 A · 周期轮动</button>' +
-            '<button type="button" class="ev-tab" role="tab" data-scope="breakout" aria-selected="' + (scope === "breakout") + '">策略 B · 趋势突破 <span class="ev-tab-tag">规划</span></button>' +
+            '<button type="button" class="ev-tab" role="tab" data-scope="breakout" aria-selected="' + (scope === "breakout") + '">策略 B · 趋势突破</button>' +
             '<button type="button" class="ev-tab" role="tab" data-scope="dividend" aria-selected="' + (scope === "dividend") + '">策略 C · 永续红利</button>' +
           "</div>" +
           '<div class="ev-head-right">' + headRightHtml + "</div>" +
@@ -2212,9 +3351,11 @@
         return;
       }
 
-      if (isPlanned) {
-        root.innerHTML = '<div class="ev-card">' + headHtml + renderPlanned(DATA[scope]) + "</div>";
+      if (scope === "breakout") {
+        const brkRes = renderBreakoutEval(isWarn, gStartDate, gEndDate, gS, gE, gIsZoomed);
+        root.innerHTML = '<div class="ev-card">' + headHtml + brkRes.html + "</div>";
         bindEvents();
+        if (activeView === "main") bindBreakoutInteractions(brkRes.meta);
         return;
       }
 
@@ -2305,6 +3446,10 @@
       root.querySelectorAll("[data-diag]").forEach((btn) => { btn.addEventListener("click", () => { diagLayer = btn.dataset.diag; render(); }); });
       root.querySelectorAll("[data-regime-filter]").forEach((btn) => { btn.addEventListener("click", () => { regimeFilter = btn.dataset.regimeFilter; render(); }); });
       root.querySelectorAll("[data-div-diag]").forEach((btn) => { btn.addEventListener("click", () => { divDiagLayer = btn.dataset.divDiag; render(); }); });
+      root.querySelectorAll("[data-brk-diag]").forEach((btn) => { btn.addEventListener("click", () => { brkDiagLayer = btn.dataset.brkDiag; render(); }); });
+      root.querySelectorAll("[data-brk-sub]").forEach((btn) => { btn.addEventListener("click", () => { brkSubFilter = btn.dataset.brkSub; render(); }); });
+      root.querySelectorAll("[data-brk-ref]").forEach((btn) => { btn.addEventListener("click", () => { brkRefMode = btn.dataset.brkRef; render(); }); });
+      root.querySelectorAll("[data-brk-judge-sub]").forEach((btn) => { btn.addEventListener("click", () => { brkJudgeSub = btn.dataset.brkJudgeSub; render(); }); });
       root.querySelectorAll("[data-div-buy-sub]").forEach((btn) => { btn.addEventListener("click", () => { divBuySub = btn.dataset.divBuySub; render(); }); });
       root.querySelectorAll("[data-rule-sub]").forEach((btn) => { btn.addEventListener("click", () => { ruleSub = btn.dataset.ruleSub; render(); }); });
       const dS = root.querySelector("[data-eval-start]"), dE = root.querySelector("[data-eval-end]");
