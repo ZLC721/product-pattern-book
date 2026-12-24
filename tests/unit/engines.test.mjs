@@ -43,7 +43,8 @@ const MODS = loadBrowserModules([
   "patterns/breakout/breakout-engine.js",
   "patterns/dividend/dividend-engine.js",
   "patterns/detail/real-etf-data.js",
-  "patterns/detail/trend-engine.js"
+  "patterns/detail/trend-engine.js",
+  "patterns/analytics/06-strategy-eval/module.js"
 ]);
 
 test("portfolioStore: 外部结余 60/25/15 切分入账与整批红冲守恒", () => {
@@ -692,4 +693,43 @@ test("breakoutEngine: 策略 B v1.0 宏观门控、统一×1.02限价、评级�
   assert.equal(undoForLedger.reversedTradeId, trId);
   assert.equal(pf.reverseBreakoutTrade(trId), true);
   assert.ok(pf.getTrades("breakout").some((t) => t.reversalOf === trId));
+});
+
+test("strategyEvalHub.math: 份额法 TWR 净值几何年化与口袋 XIRR 双轨不变量（含高低位追投背离与短周期防失真）", () => {
+  const { calcTwrAnnualized, calcXirr, simulateUnitizedBook } = MODS.strategyEvalHub.math;
+
+  // 1. 无中途现金流时，XIRR 与 TWR 几何年化严格一致（误差 < 0.01%）
+  const twr2y = calcTwrAnnualized(1.0, 1.21, "2024-01-01", "2026-01-01");
+  assert.equal(twr2y.isAnnualized, true);
+  const xirr2y = calcXirr([
+    { date: "2024-01-01", amount: -100000 },
+    { date: "2026-01-01", amount: 121000 }
+  ]);
+  assert.ok(Math.abs(xirr2y - twr2y.annPct) < 0.01, `无中途现金流时 XIRR (${xirr2y}) 应严格等于 TWR 年化 (${twr2y.annPct})`);
+
+  // 2. 短周期防失真：TWR < 310 天不强行年化；XIRR < 90 天返回 null
+  const shortTwr = calcTwrAnnualized(1.0, 1.05, "2026-01-01", "2026-06-01");
+  assert.equal(shortTwr.isAnnualized, false);
+  assert.ok(Math.abs(shortTwr.annPct - 5.0) < 0.001);
+  assert.equal(calcXirr([{ date: "2026-01-01", amount: -100000 }, { date: "2026-03-01", amount: 105000 }]), null);
+
+  // 3. 高位重仓追投导致「份额净值仍盈利但口袋实际亏钱（TWR > 0 且 XIRR < 0）」的经典背离校验
+  const peakNav = [
+    { date: "2024-01-01", nav: 1.00 },
+    { date: "2025-01-01", nav: 1.50 },
+    { date: "2026-01-01", nav: 1.35 }
+  ];
+  const badTiming = simulateUnitizedBook(peakNav, 100000, [{ date: "2025-01-01", amount: 1000000 }]);
+  assert.ok(badTiming.twr.annPct > 15, "份额净值两年 +35%，TWR 年化应显著为正");
+  assert.ok(badTiming.endEquity < badTiming.netExternal, "高位追投 100 万后回撤 -10%，真实口袋应为净亏损");
+  assert.ok(badTiming.xirrPct < 0, `高位追投场景口袋 XIRR (${badTiming.xirrPct}) 必须为负`);
+
+  // 4. 低位抄底加仓则「口袋 XIRR > TWR 净值年化」
+  const troughNav = [
+    { date: "2024-01-01", nav: 1.00 },
+    { date: "2025-01-01", nav: 0.80 },
+    { date: "2026-01-01", nav: 1.20 }
+  ];
+  const goodTiming = simulateUnitizedBook(troughNav, 100000, [{ date: "2025-01-01", amount: 300000 }]);
+  assert.ok(goodTiming.xirrPct > goodTiming.twr.annPct + 10, "低位大额加仓应显著推高口袋 XIRR 超过 TWR 年化");
 });

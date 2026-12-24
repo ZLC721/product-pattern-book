@@ -224,6 +224,25 @@ async function main() {
       `);
       assert.equal(res.pill, "待处理 8 条");
       assert.equal(res.badge, "8");
+
+      // 同步校验工作台北极星（成立以来资金年化 XIRR）与「三大策略」核心态势浮框口径
+      const coCheck = await cdp.evalJs(`
+        const ov = document.getElementById('wb-slot-overview');
+        const txt = ov.textContent;
+        ov.querySelector('[data-role="open-tracks"]').click();
+        const modal = document.querySelector('#app-main-host .co-modal-backdrop:not([hidden]) .co-modal');
+        const mTxt = modal ? modal.textContent : '';
+        if (modal) modal.querySelector('[data-role="modal-close"]').click();
+        return { txt, mTxt };
+      `);
+      assert.match(coCheck.txt, /总账户资金年化 \(XIRR\)/);
+      assert.match(coCheck.txt, /今年\(TWR\)/);
+      assert.match(coCheck.txt, /净值年化/);
+      assert.match(coCheck.txt, /三大策略/);
+      assert.match(coCheck.mTxt, /三大策略核心态势/);
+      assert.match(coCheck.mTxt, /净值年化\(TWR\)/);
+      assert.match(coCheck.mTxt, /累计净 R/);
+      assert.match(coCheck.mTxt, /预期年息 \/ 净投入 YoC/);
     });
 
     await step("工作台弹窗（勋章荣誉墙 / 未来计划）居中于工作台画布而非整页视口", async () => {
@@ -512,9 +531,36 @@ async function main() {
       `);
       assert.ok(tabs >= 2);
 
-      // 切回策略 A → 失效归因诊断 → ① 市场环境：验证「趋势延续性（防电风扇）」+ 全池 12 标的 + 快筛 0px 列漂移
+      // 验证「全盘总览」净值年化(TWR) 与 资金年化(XIRR) 双轨指标且结论条 0 溢出/0 换行
+      await cdp.evalJs(`document.querySelector('#an-slot-eval .ev-tab[data-scope="all"]').click();`);
+      await sleep(80);
+      const ovBar = await cdp.evalJs(`
+        const bar = document.querySelector('#an-slot-eval .ev-verdict-bar');
+        return {
+          txt: bar.textContent,
+          h: Math.round(bar.getBoundingClientRect().height),
+          overflow: bar.scrollWidth - bar.clientWidth
+        };
+      `);
+      assert.match(ovBar.txt, /净值年化\(TWR\)/);
+      assert.match(ovBar.txt, /资金年化\(XIRR\) [+\-−]\d+\.\d%/);
+      assert.ok(ovBar.h <= 48 && ovBar.overflow <= 2, `全盘总览结论栏溢出或换行: ${JSON.stringify(ovBar)}`);
+
+      // 切回策略 A：校验净值年化(TWR) + 卡玛 + 资金年化(XIRR) 并列零溢出，再切至「失效归因诊断 → ① 市场环境」
       await cdp.evalJs(`document.querySelector('#an-slot-eval .ev-tab[data-scope="rotation"]').click();`);
       await sleep(80);
+      const rotBar = await cdp.evalJs(`
+        const bar = document.querySelector('#an-slot-eval .ev-verdict-bar');
+        return {
+          txt: bar.textContent,
+          h: Math.round(bar.getBoundingClientRect().height),
+          overflow: bar.scrollWidth - bar.clientWidth
+        };
+      `);
+      assert.match(rotBar.txt, /净值年化\(TWR\)/);
+      assert.match(rotBar.txt, /资金年化\(XIRR\) [+\-−]\d+\.\d%/);
+      assert.ok(rotBar.h <= 48 && rotBar.overflow <= 2, `策略 A 结论栏溢出或换行: ${JSON.stringify(rotBar)}`);
+
       await cdp.evalJs(`document.querySelector('#an-slot-eval [data-view="diag"]').click();`);
       await sleep(80);
       const reg0 = await cdp.evalJs(`

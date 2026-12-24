@@ -18,6 +18,148 @@
       .replace(/"/g, "&quot;");
   }
 
+  /* ===== 0. 份额法净值（TWR）与资金加权年化（XIRR）纯计算引擎 ===== */
+  function parseIsoDateMs(d) {
+    return new Date(String(d) + "T00:00:00Z").getTime();
+  }
+
+  /* 份额法单位净值几何年化（TWR CAGR）：用于评估策略本身能力、卡玛比率及与基准对比 */
+  function calcTwrAnnualized(startNav, endNav, startDate, endDate) {
+    const sNav = Number(startNav);
+    const eNav = Number(endNav);
+    if (!(sNav > 0) || !(eNav > 0)) return { cumPct: 0, annPct: 0, isAnnualized: false, days: 0 };
+    const ratio = eNav / sNav;
+    const cumPct = (ratio - 1) * 100;
+    const days = Math.max(1, (parseIsoDateMs(endDate) - parseIsoDateMs(startDate)) / 86400000);
+    const isAnnualized = days >= 310; /* 满约 0.85 年方年化，防短周期失真 */
+    const annPct = isAnnualized ? (Math.pow(Math.max(1e-6, ratio), 365 / days) - 1) * 100 : cumPct;
+    return { cumPct, annPct, isAnnualized, days };
+  }
+
+  /* 资金加权年化收益率（XIRR / MWR）：求解 Σ CF_i / (1+r)^((d_i - d_0)/365) = 0；区间 < 90 天返回 null */
+  function calcXirr(cashflows) {
+    if (!Array.isArray(cashflows) || cashflows.length < 2) return null;
+    const items = cashflows
+      .filter((c) => c && c.date && Number.isFinite(Number(c.amount)) && Math.abs(Number(c.amount)) > 1e-9)
+      .map((c) => ({ t: parseIsoDateMs(c.date), amt: Number(c.amount) }))
+      .sort((a, b) => a.t - b.t);
+    if (items.length < 2) return null;
+    const hasNeg = items.some((x) => x.amt < 0);
+    const hasPos = items.some((x) => x.amt > 0);
+    if (!hasNeg || !hasPos) return null;
+
+    const t0 = items[0].t;
+    const totalDays = (items[items.length - 1].t - t0) / 86400000;
+    if (totalDays < 90) return null;
+
+    const yrs = items.map((x) => (x.t - t0) / (365 * 86400000));
+    function npv(r) {
+      let s = 0;
+      const base = 1 + r;
+      if (base <= 0) return Number.NaN;
+      for (let i = 0; i < items.length; i++) s += items[i].amt / Math.pow(base, yrs[i]);
+      return s;
+    }
+    function dnpv(r) {
+      let s = 0;
+      const base = 1 + r;
+      if (base <= 0) return Number.NaN;
+      for (let i = 0; i < items.length; i++) {
+        if (yrs[i] > 0) s -= (yrs[i] * items[i].amt) / Math.pow(base, yrs[i] + 1);
+      }
+      return s;
+    }
+
+    /* 先用牛顿迭代快速收敛 */
+    let r = 0.1;
+    for (let k = 0; k < 60; k++) {
+      const f = npv(r);
+      if (!Number.isFinite(f)) break;
+      if (Math.abs(f) < 1e-7) return r * 100;
+      const df = dnpv(r);
+      if (!Number.isFinite(df) || Math.abs(df) < 1e-12) break;
+      const next = r - f / df;
+      if (!Number.isFinite(next) || next <= -0.99 || next > 20) break;
+      if (Math.abs(next - r) < 1e-9) return next * 100;
+      r = next;
+    }
+
+    /* 兜底：分段扫描 + 稳定二分求解 */
+    const grid = [-0.95, -0.75, -0.5, -0.25, -0.1, 0, 0.05, 0.15, 0.3, 0.6, 1.0, 2.0, 5.0, 10.0];
+    let lo = null, hi = null;
+    for (let i = 0; i < grid.length - 1; i++) {
+      const f1 = npv(grid[i]), f2 = npv(grid[i + 1]);
+      if (Math.abs(f1) < 1e-7) return grid[i] * 100;
+      if (f1 * f2 < 0) { lo = grid[i]; hi = grid[i + 1]; break; }
+    }
+    if (lo === null) return null;
+    let fLo = npv(lo);
+    for (let k = 0; k < 80; k++) {
+      const mid = (lo + hi) / 2;
+      const fMid = npv(mid);
+      if (Math.abs(fMid) < 1e-7 || (hi - lo) < 1e-9) return mid * 100;
+      if (fLo * fMid <= 0) { hi = mid; } else { lo = mid; fLo = fMid; }
+    }
+    return ((lo + hi) / 2) * 100;
+  }
+
+  /* 份额法账本模拟器：外部注入 ΔC 按当日单位净值申购份额 ΔU = ΔC / NAV_t（净值零跳变），并同步输出真实口袋 XIRR */
+  function simulateUnitizedBook(navPoints, initialCash, deposits) {
+    if (!Array.isArray(navPoints) || navPoints.length < 2) {
+      return { startEquity: 0, endEquity: 0, netExternal: 0, units: 0, xirrPct: null, twr: { cumPct: 0, annPct: 0, isAnnualized: false, days: 0 } };
+    }
+    const first = navPoints[0];
+    const last = navPoints[navPoints.length - 1];
+    const startNav = Number(first.nav);
+    const endNav = Number(last.nav);
+    const c0 = Math.max(1, Number(initialCash) || 100000);
+    let units = c0 / startNav;
+    let netExternal = c0;
+    const cashflows = [{ date: first.date, amount: -c0 }];
+
+    const sortedDeps = (deposits || [])
+      .filter((d) => d && d.date > first.date && d.date < last.date && Number(d.amount) !== 0)
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+
+    let ptr = 0;
+    sortedDeps.forEach((dep) => {
+      while (ptr + 1 < navPoints.length && navPoints[ptr + 1].date <= dep.date) ptr += 1;
+      const navAtDep = Number(navPoints[ptr].nav);
+      const amt = Number(dep.amount);
+      /* 申购/赎回份额：ΔU = ΔC / NAV_t，严格保持注入瞬间 NAV_after === NAV_before */
+      units += amt / navAtDep;
+      netExternal += amt;
+      cashflows.push({ date: dep.date, amount: -amt });
+    });
+
+    const endEquity = units * endNav;
+    cashflows.push({ date: last.date, amount: endEquity });
+    return {
+      startEquity: c0,
+      endEquity,
+      netExternal,
+      units,
+      xirrPct: calcXirr(cashflows),
+      twr: calcTwrAnnualized(startNav, endNav, first.date, last.date)
+    };
+  }
+
+  /* 脱敏不定期外部注入节奏（模拟工资结余 + 年终奖不定时注入，验证 TWR 净值零跳变与口袋 XIRR 对照） */
+  const OV_EXTERNAL_DEPOSITS = [
+    { date: "2022-06-15", amount: 18000 },
+    { date: "2022-10-20", amount: 26000 },
+    { date: "2023-01-18", amount: 30000 },
+    { date: "2023-07-12", amount: 15000 },
+    { date: "2023-12-15", amount: 22000 },
+    { date: "2024-02-08", amount: 32000 },
+    { date: "2024-08-20", amount: 20000 },
+    { date: "2025-01-16", amount: 35000 },
+    { date: "2025-06-18", amount: 18000 },
+    { date: "2025-12-12", amount: 25000 },
+    { date: "2026-04-16", amount: 24000 },
+    { date: "2026-09-10", amount: 20000 }
+  ];
+
   /* 分别按策略 A（周期轮动：稳健趋势 + 下行防守走平）与策略 B（趋势突破：小亏磨底 + 主线陡峭爆发）的真实性格模拟 5 年独立月度收益率与贡献 */
   const OV_MONTHS = [
     /* 2022（熊市防御年：A 靠风控/空仓防守小盈；B 多数时间磨底小亏，仅 6 月/11 月主线反弹爆发） */
@@ -683,10 +825,17 @@
       const visMonths = OV_MONTHS.filter((m) => m.ym >= startYm && m.ym <= endYm);
       const posMonths = visMonths.filter((m) => (ovFilter === "a" ? m.retA : ovFilter === "b" ? m.retB : m.total) > 0).length;
 
+      const navSeries = sub.map((r) => ({ date: r.date, nav: navOfRow(r) }));
+      const sim = simulateUnitizedBook(navSeries, 120000, OV_EXTERNAL_DEPOSITS);
+
       return {
         s, e, startDate: sub[0].date, endDate: sub[sub.length - 1].date,
         totalVal, benchVal, alphaVal, maxDd,
         cA, cB,
+        twrAnnVal: sim.twr.annPct,
+        isTwrAnn: sim.twr.isAnnualized,
+        xirrVal: sim.xirrPct,
+        endNav: navOfRow(sub[sub.length - 1]),
         posMonths, totalMonths: visMonths.length
       };
     }
@@ -1023,9 +1172,11 @@
             const row = sl.sub[idx];
             const evHit = showEvents ? OV_MAJOR_EVENTS.find((ev) => ev.ym === row.ym) : null;
             const fmCur = filterMeta();
+            const unitNav = navOfRow(row);
             tt.innerHTML =
               '<div class="ev-tt-date">' + row.date + "</div>" +
-              '<div class="ev-tt-row"><span>' + fmCur.label + '</span><strong class="' + (sl.live[idx] >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(sl.live[idx]) + "</strong></div>" +
+              '<div class="ev-tt-row"><span>' + fmCur.label + ' (TWR)</span><strong class="' + (sl.live[idx] >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(sl.live[idx]) + "</strong></div>" +
+              '<div class="ev-tt-row"><span>份额单位净值</span><strong>' + unitNav.toFixed(4) + "</strong></div>" +
               '<div class="ev-tt-row"><span>沪深 300</span><span>' + fmtPct(sl.bench[idx]) + "</span></div>" +
               '<div class="ev-tt-row"><span>超额 α</span><strong class="' + (alpha >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(alpha) + "</strong></div>" +
               (evHit ? '<div class="ev-tt-row" style="margin-top:3px;padding-top:3px;border-top:1px solid var(--border);color:var(--success);"><span>● ' + evHit.tag + "：" + evHit.detail + "</span></div>" : "");
@@ -1208,16 +1359,17 @@
       const benchVal = bench[bench.length - 1];
       const alphaVal = totalVal - benchVal;
 
-      const msDiff = Math.max(86400000 * 30, new Date(sub[sub.length - 1].date + "T00:00:00").getTime() - new Date(sub[0].date + "T00:00:00").getTime());
-      const years = msDiff / (365.25 * 86400000);
-      const cagrVal = years >= 0.85 ? ((Math.pow(Math.max(0.1, 1 + totalVal / 100), 1 / years) - 1) * 100) : totalVal;
+      const navSeriesA = sub.map((r) => ({ date: r.date, nav: r.navA }));
+      const simA = simulateUnitizedBook(navSeriesA, 84000, OV_EXTERNAL_DEPOSITS.map((d) => ({ date: d.date, amount: d.amount * 0.7 })));
+      const cagrVal = simA.twr.annPct;
       const calmar = Math.abs(minDd) > 0.1 ? (cagrVal / Math.abs(minDd)).toFixed(2) : "—";
 
       return {
         s, e, sub, live, shadow, bench, ddLive, ddBench,
         startDate: sub[0].date, endDate: sub[sub.length - 1].date,
         totalVal, shadowVal, benchVal, alphaVal,
-        cagrVal, isCagr: years >= 0.85,
+        cagrVal, isCagr: simA.twr.isAnnualized,
+        xirrVal: simA.xirrPct,
         ddMin: { val: minDd, idx: minDdIdx, date: sub[minDdIdx].date },
         calmar,
         isZoomed: s > 0 || e < OV_MAX
@@ -1410,7 +1562,8 @@
           const trCol = trHit ? (trHit.kind === "buy" ? "#8c2d38" : trHit.kind === "sell" ? "#3e5c6e" : "#9a6e32") : "";
           tt.innerHTML =
             '<div class="ev-tt-date">' + row.date + "</div>" +
-            '<div class="ev-tt-row"><span>策略 A 实盘</span><strong class="' + (c.live[idx] >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(c.live[idx]) + "</strong></div>" +
+            '<div class="ev-tt-row"><span>策略 A 实盘 (TWR)</span><strong class="' + (c.live[idx] >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(c.live[idx]) + "</strong></div>" +
+            '<div class="ev-tt-row"><span>份额单位净值</span><strong>' + row.navA.toFixed(4) + "</strong></div>" +
             '<div class="ev-tt-row"><span>纸面规则</span><strong class="ev-gold">' + fmtPct(c.shadow[idx]) + "</strong></div>" +
             '<div class="ev-tt-row"><span>沪深 300</span><span>' + fmtPct(c.bench[idx]) + "</span></div>" +
             '<div class="ev-tt-row"><span>超额 α</span><strong class="' + (alpha >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(alpha) + "</strong></div>" +
@@ -3373,15 +3526,21 @@
         const latestDiv = OV_DIVIDENDS[OV_DIVIDENDS.length - 1];
 
         const fmHead = filterMeta();
+        const ovTwrLbl = marked ? marked.label : (fs.isTwrAnn ? "净值年化(TWR)" : "净值区间(TWR)");
+        const ovTwrVal = marked ? fs.totalVal : fs.twrAnnVal;
+        const ovTwrTip = fmHead.label + "份额法单位净值（当前净值 " + fs.endNav.toFixed(4) + "，区间累计 " + fmtPct(fs.totalVal) + "，剥离不定期外部入金影响）";
+        const ovXirrDisp = fs.xirrVal === null ? "—" : fmtPct(fs.xirrVal);
+        const ovXirrCls = fs.xirrVal === null ? "" : (fs.xirrVal >= 0 ? "ev-pos" : "ev-neg");
         const verdictHtml =
           '<div class="ev-verdict-bar">' +
             '<div class="ev-verdict-left">' +
               '<span class="ev-pill-verdict ' + (isWarn ? "ev-pill-verdict--warn" : "ev-pill-verdict--ok") + '">' + (isWarn ? "警惕：观察回撤" : "系统有效") + "</span>" +
               '<div class="ev-hero-metrics">' +
-                '<span class="ev-hm">' + (marked ? marked.label : fmHead.short) + ' <strong class="' + (fs.totalVal >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(fs.totalVal) + "</strong></span>" +
-                '<span class="ev-hm ev-hm--sub">超额 α <strong class="' + (fs.alphaVal >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(fs.alphaVal) + "</strong></span>" +
+                '<span class="ev-hm" title="' + escapeHtml(ovTwrTip) + '">' + ovTwrLbl + ' <strong class="' + (ovTwrVal >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(ovTwrVal) + "</strong></span>" +
+                '<span class="ev-hm ev-hm--sub" title="按不定期外部入金日期求解的资金加权年化收益率（XIRR），衡量实际投入资金的复利年化；区间不足 90 天显示 —">资金年化(XIRR) <strong class="' + ovXirrCls + '">' + ovXirrDisp + "</strong></span>" +
+                '<span class="ev-hm ev-hm--sub" title="份额法净值区间收益 − 沪深 300 同期收益">超额 α <strong class="' + (fs.alphaVal >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(fs.alphaVal) + "</strong></span>" +
                 '<span class="ev-hm ev-hm--sub">最大回撤 <strong class="ev-neg">' + fmtDd(fs.maxDd) + "</strong></span>" +
-                '<span class="ev-hm ev-hm--sub">正收益 <strong>' + fs.posMonths + " / " + fs.totalMonths + " 月</strong></span>" +
+                '<span class="ev-hm ev-hm--sub">正收益 <strong>' + fs.posMonths + "/" + fs.totalMonths + "月</strong></span>" +
                 '<span class="ev-sep"></span>' +
                 '<span class="ev-hm ev-hm--sub">永续收息 <strong class="ev-gold">¥' + latestDiv.actual.toFixed(2) + "万</strong> / ¥" + latestDiv.expected.toFixed(2) + "万</span>" +
               "</div>" +
@@ -3408,15 +3567,18 @@
 
       /* 策略 A */
       const c = computeRotaSlice();
+      const rotaXirrDisp = c.xirrVal === null ? "—" : fmtPct(c.xirrVal);
+      const rotaXirrCls = c.xirrVal === null ? "" : (c.xirrVal >= 0 ? "ev-pos" : "ev-neg");
       const verdictHtml =
         '<div class="ev-verdict-bar"><div class="ev-verdict-left">' +
           '<span class="ev-pill-verdict ' + (isWarn ? "ev-pill-verdict--warn" : "ev-pill-verdict--ok") + '">' + (isWarn ? "警惕：规则 α 走弱" : "策略有效") + "</span>" +
           '<div class="ev-hero-metrics">' +
-            '<span class="ev-hm">' + (c.isCagr ? "年化" : "区间") + ' <strong class="' + (c.cagrVal >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(c.cagrVal) + "</strong></span>" +
+            '<span class="ev-hm" title="份额法单位净值几何年化（TWR CAGR），剥离不定期入金时机，与卡玛比率及沪深 300 同口径">' + (c.isCagr ? "净值年化(TWR)" : "净值区间(TWR)") + ' <strong class="' + (c.cagrVal >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(c.cagrVal) + "</strong></span>" +
             '<span class="ev-hm">最大回撤 <strong class="ev-neg">' + fmtDd(c.ddMin.val) + "</strong></span>" +
-            '<span class="ev-hm ev-hm--sub">卡玛 <strong>' + c.calmar + "</strong></span>" +
-            '<span class="ev-hm ev-hm--sub">超额 α <strong class="' + (c.alphaVal >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(c.alphaVal) + "</strong></span>" +
+            '<span class="ev-hm ev-hm--sub" title="净值年化 (TWR) ÷ |最大回撤|">卡玛 <strong>' + c.calmar + "</strong></span>" +
+            '<span class="ev-hm ev-hm--sub" title="份额法净值区间收益 − 沪深 300 同期收益">超额 α <strong class="' + (c.alphaVal >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtPct(c.alphaVal) + "</strong></span>" +
             '<span class="ev-hm ev-hm--sub">纸面 <strong class="ev-gold">' + fmtPct(c.shadowVal) + "</strong></span>" +
+            '<span class="ev-hm ev-hm--sub" title="含不定期外部入金时点的资金加权年化收益率（XIRR），仅作资金复利对照，不用于对标基准">资金年化(XIRR) <strong class="' + rotaXirrCls + '">' + rotaXirrDisp + "</strong></span>" +
           "</div>" +
         '</div><div class="ev-verdict-right">' +
           '<div class="ev-view-tabs" role="tablist">' +
@@ -3501,5 +3663,8 @@
     };
   }
 
-  window.PPBModules.strategyEvalHub = { mount };
+  window.PPBModules.strategyEvalHub = {
+    mount,
+    math: { calcTwrAnnualized, calcXirr, simulateUnitizedBook }
+  };
 })();
