@@ -2186,17 +2186,25 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  padding: 4px 7px;
+  gap: 3px;
+  padding: 4px 6px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface-tint);
   font-size: var(--fs-xs);
   color: var(--text-secondary);
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.fm-st-brk-gcell span {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .fm-st-brk-gcell input {
-  width: 38px;
+  width: 32px;
+  min-width: 0;
   border: none;
   background: transparent;
   color: var(--text-primary);

@@ -319,6 +319,7 @@
       margin: 0;
       font-size: 15px;
       font-weight: 600;
+      white-space: nowrap;
     }
 
     .module-card__body {
@@ -402,7 +403,7 @@
         </div>
       </div>
       <p class="hero__subtitle">
-        非专业人士的产品设计模式库 v1.0。覆盖工作台全站 6 类页面范式 + 全局壳层 + 白板/暖瓷色彩模式，沉淀「普适设计逻辑 + 组件着色规范 + 零构建单一事实源 Demo」。
+        双层定位的零构建产品模式库 v1.0：上层沉淀适用于高专注决策工作台的「00～06 通用页面范式 + 8 条设计公理 + 双模式视觉」；下层以「个人多策略投资驾驶舱（A/B/C 全闭环 · 严格脱敏）」作为端到端旗舰实战参考全案。
       </p>
       <div class="switcher" role="group" aria-label="双模式视觉切换" style="align-items:center;">
         <span style="font-size:12px;color:var(--text-muted);margin-right:4px;">视觉模式</span>
@@ -454,9 +455,9 @@
           <div>
             <div class="module-card__head">
               <h3 class="module-card__title">03 集合列表</h3>
-              <span class="badge badge--success">已齐备 · 观察池 × 持仓 × 三联台账</span>
+              <span class="badge badge--success">观察池 / 持仓 / 台账</span>
             </div>
-            <p class="module-card__body">通用观察池（4 视图 × 首列冻结宽表 × 搜选入池/撤销），外加「当前持仓」（派生只读双粒度 + 现金停泊）与「资金台账」（三账本资金流向与分配调度台 + 成交/分红不可变红冲），与 05 月度决策双向闭环。</p>
+            <p class="module-card__body">通用观察池（4 视图 × 首列冻结宽表 × 搜选入池/撤销），外加「当前持仓」（全盘 / A / B-R视图 / C-收息双粒度）与「资金台账」（三账本 60/25/15 切分、高水位分流、双单向阀与不可变红冲）。</p>
           </div>
           <div class="module-card__foot"><span>一组对象 · List</span><a href="./patterns/list/demo.html">打开集合列表总装 →</a></div>
         </article>
@@ -492,6 +493,48 @@
         </article>
       </div>
       <p class="section__desc">冷启动、无数据、数据过期、操作结果是横切边界态，嵌在每一类页面里，不单开导航。</p>
+    </section>
+
+    <section class="section" aria-labelledby="flagship-title">
+      <div class="section__head">
+        <div>
+          <h2 id="flagship-title">旗舰实战全案 · 个人多策略投资驾驶舱（严格脱敏）</h2>
+          <p class="section__desc">将上述 00～06 通用范式打穿为一个真实复杂业务闭环：三账本独立核算、双单向阀、TWR × XIRR 双轨评估与顶栏「今日挂单」抄单一页纸。</p>
+        </div>
+        <a class="btn btn--primary" href="./app.html">进入全站驾驶舱试玩 →</a>
+      </div>
+      <div class="module-grid">
+        <article class="module-card">
+          <div>
+            <div class="module-card__head">
+              <h3 class="module-card__title">策略 A · 周期轮动</h3>
+              <span class="badge badge--success">趋势划分 + 月度决策</span>
+            </div>
+            <p class="module-card__body">25 只低相关赛道 ETF 无级缩放波段划分、两阶段锁单配额执行、−10% 移动风控止损与份额净值（TWR）归因诊断。</p>
+          </div>
+          <div class="module-card__foot"><span>Detail + Decision + Eval</span><a href="./app.html">在驾驶舱体验 →</a></div>
+        </article>
+        <article class="module-card">
+          <div>
+            <div class="module-card__head">
+              <h3 class="module-card__title">策略 B · 趋势突破</h3>
+              <span class="badge badge--success">开仓审图 + 持仓管理</span>
+            </div>
+            <p class="module-card__body">180～250 根 K 线审图、A/B/C 评级定仓与超现金一键降 R；60 根暖金实盈带大浮窗、暂不加仓 / 提前减仓与双轨阶梯 R 曲线归因。</p>
+          </div>
+          <div class="module-card__foot"><span>Breakout Desk + R Eval</span><a href="./app.html">在驾驶舱体验 →</a></div>
+        </article>
+        <article class="module-card">
+          <div>
+            <div class="module-card__head">
+              <h3 class="module-card__title">策略 C · 永续红利</h3>
+              <span class="badge badge--success">今日监测 + 年度目标池</span>
+            </div>
+            <p class="module-card__body">L1～L4 四层量化漏斗、10Y 国债利差排序买单、停泊债变现提醒、年度除名只进不出回流，以及 60 个月收息滚雪球引擎。</p>
+          </div>
+          <div class="module-card__foot"><span>Dividend Funnel + YoC</span><a href="./app.html">在驾驶舱体验 →</a></div>
+        </article>
+      </div>
     </section>
 
     <section class="section" aria-labelledby="workbench-title">

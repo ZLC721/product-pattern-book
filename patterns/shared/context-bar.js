@@ -67,9 +67,14 @@
     }
     let tagHtml = "";
     if (o.showTag !== false) {
+      const defaultTag = backContext.returnRoute === "holdings"
+        ? "来自当前持仓"
+        : backContext.returnRoute === "ledger"
+          ? "来自资金台账"
+          : "来自工作台待办";
       const tagText = backDone
-        ? (o.doneTagText || "✓ 待办已核销 · 点击左侧返航")
-        : (o.tagText || "来自工作台待办");
+        ? (backContext.doneTagText || o.doneTagText || "✓ 待办已核销 · 点击左侧返航")
+        : (backContext.tagText || o.tagText || defaultTag);
       if (tagText) {
         tagHtml = '<span class="ppb-ctx-tag' + (backDone ? " ppb-ctx-tag--done" : "") + '">' + escapeHtml(tagText) + "</span>";
       }

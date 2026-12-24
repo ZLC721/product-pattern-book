@@ -1210,13 +1210,13 @@
         '<div class="brk-exec-sec">' +
           '<table class="brk-table brk-table--fixed brk-hold-unified" data-role="brk-hold-table">' +
             "<colgroup>" +
-              '<col style="width:236px;">' +
+              '<col style="width:188px;">' +
               "<col>" +
-              '<col style="width:124px;">' +
-              '<col style="width:72px;">' +
-              '<col style="width:96px;">' +
-              '<col style="width:176px;">' +
-              '<col style="width:184px;">' +
+              '<col style="width:112px;">' +
+              '<col style="width:66px;">' +
+              '<col style="width:92px;">' +
+              '<col style="width:162px;">' +
+              '<col style="width:172px;">' +
             "</colgroup>" +
             "<thead><tr>" +
               "<th>标的</th>" +
@@ -1276,11 +1276,11 @@
             "</div>" +
             '<table class="brk-table brk-table--fixed" data-role="open-buy-table">' +
               "<colgroup>" +
-                '<col style="width:236px;">' +
+                '<col style="width:188px;">' +
                 "<col>" +
-                '<col style="width:96px;">' +
-                '<col style="width:176px;">' +
-                '<col style="width:184px;">' +
+                '<col style="width:92px;">' +
+                '<col style="width:162px;">' +
+                '<col style="width:172px;">' +
               "</colgroup>" +
               "<thead><tr>" +
                 "<th>标的</th>" +

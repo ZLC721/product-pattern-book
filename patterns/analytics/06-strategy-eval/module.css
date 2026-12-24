@@ -280,6 +280,18 @@
   flex-shrink: 0;
 }
 
+.ev-verdict-bar--brk {
+  gap: 8px;
+  padding: 0 12px;
+}
+.ev-verdict-bar--brk .ev-verdict-left { gap: 10px; }
+.ev-verdict-bar--brk .ev-hero-metrics { gap: 9px; }
+.ev-verdict-bar--brk .ev-hm { gap: 3px; font-size: 11px; }
+.ev-verdict-bar--brk .ev-hm strong { font-size: 14px; }
+.ev-verdict-bar--brk .ev-hm--sub strong { font-size: 12px; }
+  flex-shrink: 0;
+}
+
 .ev-view-tabs {
   display: inline-flex;
   align-items: center;

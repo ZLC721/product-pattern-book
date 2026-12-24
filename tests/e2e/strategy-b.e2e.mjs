@@ -692,15 +692,21 @@ async function main() {
       await cdp.evalJs(`document.querySelector('#pf-slot-holdings tr[data-brk-jump]').click();`);
       await sleep(100);
       const jumped = await cdp.evalJs(`
+        const ctxBar = document.querySelector('#brk-slot-desk [data-role="context-bar"]');
+        const col2W = Math.round((document.querySelector('#brk-slot-desk [data-role="brk-hold-table"] thead th:nth-child(2)')?.getBoundingClientRect().width) || 0);
         return {
           deskVisible: !document.getElementById('page-brk-desk').hidden,
           holdTabActive: document.querySelector('#brk-slot-desk [data-brk-tab="holdings"]')?.getAttribute('aria-selected'),
-          backTxt: document.querySelector('#brk-slot-desk .ppb-ctx-back')?.textContent.trim() || ''
+          backTxt: document.querySelector('#brk-slot-desk .ppb-ctx-back')?.textContent.trim() || '',
+          ctxFullTxt: ctxBar ? ctxBar.textContent : '',
+          col2W
         };
       `);
       assert.equal(jumped.deskVisible, true, "点击策略 B 持仓行应直达策略 B 作业台");
       assert.equal(jumped.holdTabActive, "true", "应直接落在持仓管理页签");
       assert.match(jumped.backTxt, /返回当前持仓/);
+      assert.match(jumped.ctxFullTxt, /来自当前持仓/, "从当前持仓跳策略 B 返航条右侧来源应显示「来自当前持仓」");
+      assert.ok(jumped.col2W >= 120, `策略 B 持仓管理第 2 列（持仓/事项）宽度应足够避免截断: ${jumped.col2W}px`);
 
       await cdp.evalJs(`document.querySelector('#brk-slot-desk .ppb-ctx-back').click();`);
       await sleep(90);
@@ -825,13 +831,20 @@ async function main() {
       const mainState = await cdp.evalJs(`
         const host = document.getElementById('an-slot-eval');
         const tab = host.querySelector('.ev-tab[data-scope="breakout"]');
-        const verdictTxt = host.querySelector('.ev-verdict-bar')?.textContent || '';
+        const bar = host.querySelector('.ev-verdict-bar');
+        const verdictTxt = bar?.textContent || '';
+        const verdictOverflow = bar ? (bar.scrollWidth - bar.clientWidth) : 99;
+        const leftBox = bar?.querySelector('.ev-verdict-left')?.getBoundingClientRect();
+        const rightBox = bar?.querySelector('.ev-verdict-right')?.getBoundingClientRect();
+        const gapLR = (leftBox && rightBox) ? Math.round(rightBox.left - leftBox.right) : 0;
         const shell = host.querySelector('.ev-chart-shell[data-chart="brk-dual"]');
         const distCard = host.querySelector('[data-role="brk-dist-card"]');
         const pageH = Math.round(document.getElementById('page-analytics').getBoundingClientRect().height);
         return {
           hasPlannedTag: Boolean(tab && tab.querySelector('.ev-tab-tag')),
           verdictTxt,
+          verdictOverflow,
+          gapLR,
           hasShell: Boolean(shell),
           refMode: shell ? shell.getAttribute('data-brk-ref-mode') : '',
           distTxt: distCard ? distCard.textContent : '',
@@ -851,6 +864,7 @@ async function main() {
       assert.match(mainState.verdictTxt, /最大回撤/);
       assert.match(mainState.verdictTxt, /盈亏因子 PF/);
       assert.doesNotMatch(mainState.verdictTxt, /SQN/, "策略 B 顶栏应按约定移除 SQN");
+      assert.ok(mainState.verdictOverflow <= 2 && mainState.gapLR >= 0, `策略 B 评估顶栏 KPI 不得溢出或撞上右侧切签: overflow=${mainState.verdictOverflow}, gap=${mainState.gapLR}`);
       assert.ok(mainState.pageH <= 630, `策略 B 评估主图不应撑高 628px 基线: ${mainState.pageH}px`);
 
       // 切换对照线（纯底仓加仓带 <-> 机器影子基准）

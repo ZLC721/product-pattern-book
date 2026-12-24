@@ -6,7 +6,10 @@
   "scripts": {
     "lint": "eslint \"patterns/**/*.js\" \"app.html\" \"index.html\"",
     "test:unit": "node --test tests/unit/engines.test.mjs",
-    "test:e2e": "node tests/e2e/strategy-a.e2e.mjs",
+    "test:e2e:a": "node tests/e2e/strategy-a.e2e.mjs",
+    "test:e2e:b": "node tests/e2e/strategy-b.e2e.mjs",
+    "test:e2e:c": "node tests/e2e/strategy-c.e2e.mjs",
+    "test:e2e": "node tests/e2e/strategy-a.e2e.mjs && node tests/e2e/strategy-b.e2e.mjs && node tests/e2e/strategy-c.e2e.mjs",
     "test": "node tests/run-all.mjs"
   },
   "devDependencies": {

@@ -44,10 +44,10 @@
             "</button>" +
           "</div>" +
           '<div class="co-hero-row">' +
-            '<span data-role="ns-val" class="co-val co-val--xl">+12.4%</span>' +
+            '<span data-role="ns-val" class="co-val co-val--xl">+10.6%</span>' +
             '<div class="co-pills">' +
-              '<span data-role="ns-mom" class="co-pill co-pill--trend co-pill--up" title="年初至今全盘（A+B+C）份额法单位净值累计收益（TWR YTD）"><span class="co-ic" aria-hidden="true">▲</span><span>今年(TWR) +16.8%</span></span>' +
-              '<span data-role="ns-yoy" class="co-pill co-pill--trend co-pill--up" title="成立以来全盘份额法净值几何年化（TWR CAGR）；与左侧资金年化(XIRR)对照可检验加钱节奏"><span class="co-ic" aria-hidden="true">▲</span><span>净值年化 +11.8%</span></span>' +
+              '<span data-role="ns-mom" class="co-pill co-pill--trend co-pill--up" title="年初至今全盘（A+B+C）份额法单位净值累计收益（TWR YTD）"><span class="co-ic" aria-hidden="true">▲</span><span>今年(TWR) +16.3%</span></span>' +
+              '<span data-role="ns-yoy" class="co-pill co-pill--trend co-pill--up" title="成立以来全盘份额法净值几何年化（TWR CAGR）；与左侧资金年化(XIRR)对照可检验加钱节奏"><span class="co-ic" aria-hidden="true">▲</span><span>净值年化 +8.6%</span></span>' +
             "</div>" +
           "</div>" +
           '<div class="co-aux-wrap">' +
@@ -114,7 +114,7 @@
             "</div>" +
             '<div class="co-track-kv">' +
               '<span class="co-track-kv__label">净值年化(TWR) / 今年</span>' +
-              '<span class="co-track-kv__val">+11.8% · 今年 +14.6%</span>' +
+              '<span class="co-track-kv__val">+8.5% · 今年 +14.6%</span>' +
             "</div>" +
             '<div class="co-track-kv">' +
               '<span class="co-track-kv__label">仓位</span>' +
@@ -122,7 +122,7 @@
             "</div>" +
             '<div class="co-track-kv">' +
               '<span class="co-track-kv__label">最大回撤（历史 / 年 / 月）</span>' +
-              '<span class="co-track-kv__val">−12.1% / −7.8% / −2.4%</span>' +
+              '<span class="co-track-kv__val">−3.6% / −2.4% / −1.0%</span>' +
             "</div>" +
           "</div>" +
           '<div data-role="row-b" class="co-track-row" data-alert="none">' +
@@ -132,15 +132,15 @@
             "</div>" +
             '<div class="co-track-kv">' +
               '<span class="co-track-kv__label">累计净 R / 今年</span>' +
-              '<span data-role="rowb-perf" class="co-track-kv__val">+48.6R · 今年 +11.4R</span>' +
+              '<span data-role="rowb-perf" class="co-track-kv__val">+83.8R · 今年 +15.8R</span>' +
             "</div>" +
             '<div class="co-track-kv">' +
               '<span class="co-track-kv__label">仓位</span>' +
-              '<span data-role="rowb-pos" class="co-track-kv__val">54%</span>' +
+              '<span data-role="rowb-pos" class="co-track-kv__val">70%</span>' +
             "</div>" +
             '<div class="co-track-kv">' +
               '<span class="co-track-kv__label">最大回撤（历史 / 年 / 月）</span>' +
-              '<span data-role="rowb-dd" class="co-track-kv__val">−10.2R / −5.4R / −2.1R</span>' +
+              '<span data-role="rowb-dd" class="co-track-kv__val">−2.9R / −1.9R / −0.9R</span>' +
             "</div>" +
           "</div>" +
           '<div class="co-track-row" data-alert="none">' +
@@ -182,9 +182,9 @@
       const isAbs = currentViewMode === "abstract";
 
       q("ns-name").textContent = isAbs ? "唯一北极星指标（综合结果型）" : "总账户资金年化 (XIRR)";
-      q("ns-val").textContent = isAbs ? (w ? "结果值 ↓" : "结果主值") : (w ? "+11.2%" : "+12.4%");
-      setTrendPill(q("ns-mom"), isAbs ? "当年走势" : "今年(TWR)", isAbs ? (w ? "回落" : "正向") : (w ? "+12.1%" : "+16.8%"), w ? "down" : "up");
-      setTrendPill(q("ns-yoy"), isAbs ? "策略年化" : "净值年化", isAbs ? "正向" : (w ? "+10.9%" : "+11.8%"), "up");
+      q("ns-val").textContent = isAbs ? (w ? "结果值 ↓" : "结果主值") : (w ? "+9.4%" : "+10.6%");
+      setTrendPill(q("ns-mom"), isAbs ? "当年走势" : "今年(TWR)", isAbs ? (w ? "回落" : "正向") : (w ? "+12.1%" : "+16.3%"), w ? "down" : "up");
+      setTrendPill(q("ns-yoy"), isAbs ? "策略年化" : "净值年化", isAbs ? "正向" : (w ? "+7.9%" : "+8.6%"), "up");
 
       setAuxPill(
         q("aux-pos"),
@@ -199,7 +199,7 @@
         w,
         isAbs
           ? (w ? "防线复合胶囊 · 近红线预警" : "防线复合胶囊 · 史/年/月（纯灰阶）")
-          : (w ? "最大回撤 · 史 −11.4% / 年 −7.4% / 月 −4.8%" : "最大回撤 · 史 −11.4% / 年 −6.2% / 月 −3.2%"),
+          : (w ? "最大回撤 · 史 −5.5% / 年 −4.8% / 月 −3.8%" : "最大回撤 · 史 −5.5% / 年 −3.2% / 月 −1.6%"),
         w
       );
 
@@ -216,10 +216,10 @@
 
       mq("row-b").setAttribute("data-alert", w ? "warn" : "none");
       mq("rowb-dot").setAttribute("data-state", w ? "warn" : "ok");
-      mq("rowb-perf").textContent = w ? "+42.4R · 今年 +6.2R" : "+48.6R · 今年 +11.4R";
+      mq("rowb-perf").textContent = w ? "+74.2R · 今年 +6.2R" : "+83.8R · 今年 +15.8R";
       mq("rowb-perf").className = w ? "co-track-kv__val co-track-kv__val--warn" : "co-track-kv__val";
-      mq("rowb-pos").textContent = w ? "64%" : "54%";
-      mq("rowb-dd").textContent = w ? "−10.2R / −8.8R / −5.8R（近线）" : "−10.2R / −5.4R / −2.1R";
+      mq("rowb-pos").textContent = w ? "70%" : "70%";
+      mq("rowb-dd").textContent = w ? "−6.8R / −5.4R / −3.2R（近线）" : "−2.9R / −1.9R / −0.9R";
       mq("rowb-dd").className = w ? "co-track-kv__val co-track-kv__val--warn" : "co-track-kv__val";
     }
 

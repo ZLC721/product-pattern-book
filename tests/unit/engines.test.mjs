@@ -106,6 +106,20 @@ test("portfolioStore: 月度买入回写与撤销回滚现金与持仓精确还�
   store.reverseDecisionBuys(ids);
   assert.equal(store.getSummary("rotation").liquidCash, cashBefore);
   assert.equal(store.getHoldingsByLot("rotation", { showParking: false }).length, lotsBefore);
+
+  // [P0 回归防线] 活期现金小于实付总额（例如外部当期分入尚未落袋活期）时，锁单再撤销也必须严格现金守恒，绝不凭空造钱
+  const lowStore = MODS.portfolioStore.createStore();
+  const lowCashBefore = lowStore.getSummary("rotation").liquidCash; // 初始 2000 < 16556
+  assert.ok(lowCashBefore < 16556);
+  const lowIds = lowStore.recordDecisionBuys("2026-12-01", [
+    {
+      id: "516310", name: "银行", code: "516310.SH", track: "金融地产",
+      included: true, lotShares: 10000, entryPrice: 1.655, paidAmt: 16550, buyFee: 6.00, rowOutlay: 16556.00
+    }
+  ], "低活期锁单守恒回归");
+  assert.equal(lowStore.getSummary("rotation").liquidCash, 0);
+  lowStore.reverseDecisionBuys(lowIds);
+  assert.equal(lowStore.getSummary("rotation").liquidCash, lowCashBefore, "低活期锁单后撤销必须精确还原原活期，严禁凭空多出资金");
 });
 
 test("portfolioStore: 日终同步后挂起止损标的反弹仍保持 breachedRisk 与 stickyRebounded", () => {

@@ -259,8 +259,17 @@ async function main() {
         };
       `);
       assert.ok(wallBox.dx <= 2 && wallBox.dy <= 2 && wallBox.inside, `勋章墙未居中于工作台: ${JSON.stringify(wallBox)}`);
-      await cdp.evalJs(`document.querySelector('#app-main-host .ps-modal-backdrop:not([hidden]) [data-role="modal-close"]').click();`);
-      await sleep(80);
+      // [P1 回归防线] 全屏态弹窗打开时按 Esc 应优先关弹窗而不退全屏
+      await cdp.evalJs(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));`);
+      await sleep(90);
+      const escCheck = await cdp.evalJs(`
+        return {
+          modalHidden: document.querySelector('#app-main-host .ps-modal-backdrop')?.hidden === true,
+          shellLive: document.querySelector('button[data-shell="live"]')?.getAttribute('aria-pressed') === 'true'
+        };
+      `);
+      assert.equal(escCheck.modalHidden, true, "按 Esc 应关闭顶层勋章墙弹窗");
+      assert.equal(escCheck.shellLive, true, "全屏态有弹窗时按 Esc 严禁同时退出全屏");
 
       // 2. 打开未来计划弹窗
       await cdp.evalJs(`document.querySelector('#wb-node-routine [data-role="open-plan-sub"]').click();`);

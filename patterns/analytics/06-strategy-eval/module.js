@@ -1976,9 +1976,10 @@
       const yTopSpan = Math.max(10, yTopMax - yTopMin);
       const yTop = (v) => topB - ((v - yTopMin) / yTopSpan) * topH;
 
-      const topTicks = [yTopMin, 0, Math.round(yTopMax * 0.5), yTopMax]
+      const rawTopTicks = [yTopMin, 0, Math.round(yTopMax * 0.5), yTopMax]
         .filter((v, idx, arr) => arr.indexOf(v) === idx)
         .sort((a, b) => a - b);
+      const topTicks = rawTopTicks.filter((v) => !(v < 0 && Math.abs(yTop(0) - yTop(v)) < 16));
       const topGridSvg = topTicks.map((v) => {
         const y = yTop(v);
         const isZero = v === 0;
@@ -2549,15 +2550,15 @@
           const shadowCards = [
             {
               k: "实盘 vs 主观放弃期望",
-              ctrl: "放弃影子 " + fmtR(sks.expR, 2) + "（" + skipped.length + " 笔）",
-              treat: "实盘 " + fmtR(ls.expR, 2) + "（" + live.length + " 笔）",
+              ctrl: "放弃 " + fmtR(sks.expR, 2) + "(" + skipped.length + "笔)",
+              treat: "实盘 " + fmtR(ls.expR, 2) + "(" + live.length + "笔)",
               delta: "把关差 " + fmtR(alphaExp, 2),
               cls: alphaExp >= 0 ? "ev-pos" : "ev-neg"
             },
             {
               k: "A / B / C 评级单调性",
               ctrl: "B " + fmtR(gB.expR, 2) + " · C " + fmtR(gC.expR, 2),
-              treat: "A 级 " + fmtR(gA.expR, 2) + "（" + gA.n + " 笔）",
+              treat: "A级 " + fmtR(gA.expR, 2) + "(" + gA.n + "笔)",
               delta: gradeMonotonic ? "单调有效" : "评级待校准",
               cls: gradeMonotonic ? "ev-pos" : "ev-neg"
             },
@@ -2608,13 +2609,13 @@
       const healthy = !isWarn && st.expR > 0.2 && st.pf >= 1.4;
 
       const verdictHtml =
-        '<div class="ev-verdict-bar"><div class="ev-verdict-left">' +
+        '<div class="ev-verdict-bar ev-verdict-bar--brk"><div class="ev-verdict-left">' +
           '<span class="ev-pill-verdict ' + (healthy ? "ev-pill-verdict--ok" : "ev-pill-verdict--warn") + '">' + (healthy ? "策略有效" : "留意：期望与连亏") + "</span>" +
           '<div class="ev-hero-metrics">' +
             '<span class="ev-hm">累计净 R <strong class="' + (st.totalR >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtR(st.totalR, 1) + "</strong></span>" +
-            '<span class="ev-hm ev-hm--sub">单笔期望 <strong class="' + (st.expR >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtR(st.expR, 2) + '</strong> <span style="font-size:11px;color:var(--text-muted);">(ex3 ' + fmtR(st.ex3R, 2) + ")</span></span>" +
-            '<span class="ev-hm ev-hm--sub">胜率 / 盈亏比 <strong>' + st.wr.toFixed(1) + "% / " + st.payoff.toFixed(1) + "</strong></span>" +
-            '<span class="ev-hm ev-hm--sub">最大回撤 <strong class="ev-neg">−' + st.mddR.toFixed(1) + "R</strong> · 连亏 " + st.maxConsecLoss + "</span>" +
+            '<span class="ev-hm ev-hm--sub">单笔期望 <strong class="' + (st.expR >= 0 ? "ev-pos" : "ev-neg") + '">' + fmtR(st.expR, 2) + '</strong><span style="font-size:10.5px;color:var(--text-muted);">(ex3 ' + fmtR(st.ex3R, 2) + ")</span></span>" +
+            '<span class="ev-hm ev-hm--sub">胜率 / 盈亏比 <strong>' + st.wr.toFixed(1) + "%/" + st.payoff.toFixed(1) + "</strong></span>" +
+            '<span class="ev-hm ev-hm--sub">最大回撤 <strong class="ev-neg">−' + st.mddR.toFixed(1) + "R</strong>·连亏" + st.maxConsecLoss + "</span>" +
             '<span class="ev-hm ev-hm--sub">盈亏因子 PF <strong class="ev-gold">' + st.pf.toFixed(2) + "</strong></span>" +
           "</div>" +
         '</div><div class="ev-verdict-right">' +

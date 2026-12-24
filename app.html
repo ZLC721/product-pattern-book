@@ -12,11 +12,6 @@
   <link rel="stylesheet" href="./patterns/workbench/03-trigger-todo/module.css" />
   <link rel="stylesheet" href="./patterns/workbench/04-routine-todo/module.css" />
   <link rel="stylesheet" href="./patterns/workbench/05-quick-access/module.css" />
-  <link rel="stylesheet" href="./patterns/analytics/01-scope-bar/module.css" />
-  <link rel="stylesheet" href="./patterns/analytics/02-logic-spine/module.css" />
-  <link rel="stylesheet" href="./patterns/analytics/03-entity-slice/module.css" />
-  <link rel="stylesheet" href="./patterns/analytics/04-time-trajectory/module.css" />
-  <link rel="stylesheet" href="./patterns/analytics/05-control-compare/module.css" />
   <link rel="stylesheet" href="./patterns/analytics/06-strategy-eval/module.css" />
   <link rel="stylesheet" href="./patterns/list/01-view-bar/module.css" />
   <link rel="stylesheet" href="./patterns/list/02-collection-stage/module.css" />
@@ -1491,15 +1486,16 @@
           <tr><th>页面 / 外环</th><th>接入状态</th><th>已装载模块（PPBModules）</th><th>跨页真联动</th></tr>
         </thead>
         <tbody>
-          <tr><td>外环 · 顶层准则 &amp; 底层 AI Agent</td><td><strong>已接入（全局常驻）</strong></td><td><code>.cockpit-motto</code> + <code>06-ai-copilot</code></td><td>切页不刷新；连续记录跨页纪要；报告一键回写《决策复盘》</td></tr>
-          <tr><td>01 工作台</td><td><strong>已接入（全功能）</strong></td><td><code>01 状态</code> / <code>02 态势</code> / <code>03 触发</code> / <code>04 定期</code> / <code>05 快捷</code></td><td>点 02「进入指标体系页 ↗」与 05「策略 A 归因」直接切至真实 02 分析洞察</td></tr>
-          <tr><td>02 分析洞察</td><td><strong>已接入（全功能）</strong></td><td><code>01 口径壳</code> / <code>02 逻辑骨架</code> / <code>03 横向切</code> / <code>04 纵向拉</code> / <code>05 对照比</code></td><td>默认收起二级分析保 708px 等高；纵向拉全宽自适应 + 加高附图槽；证据直跳复盘</td></tr>
-          <tr><td>03 当前持仓（全局资产 · 派生只读）</td><td><strong>已接入（全功能）</strong></td><td><code>portfolio-store</code> + <code>04-holdings-view</code></td><td>按独立批次（风控视角）/ 按标的汇总（仓位视角）双粒度切换 + [现金停泊] 债券标贴；只读抽屉直通 04 看图、05 卖出/减仓与资金台账</td></tr>
-          <tr><td>03 资金台账（全局资产 · 资金总账中枢）</td><td><strong>已接入（全功能）</strong></td><td><code>portfolio-store</code> + <code>05-ledger-view</code></td><td>默认首屏「资金流向与分配」调度台（外部切分 / 高水位盈利分流 / 双单向阀），统一跨账本分水并同步 05；另含成交台账 / 股息分红与整批红冲</td></tr>
-          <tr><td>03 集合列表（通用观察池范式）</td><td><strong>已接入（⌘K 可达）</strong></td><td><code>01 视图筛选栏</code> / <code>02 多视图舞台</code> / <code>03 快速预览抽屉</code></td><td>表格/看板/卡片/时间轴 4 视图 + 宽表首列冻结；两步搜选入池；软移出 5 秒撤销；抽屉直钻 04 并返回保活</td></tr>
-          <tr><td>04 对象详情（策略 A · 趋势划分）</td><td><strong>已接入（全功能）</strong></td><td><code>trend-engine</code> + <code>00 对象池</code> / <code>01 单行顶栏</code> / <code>02 趋势主图</code> / <code>04 内滚明细</code></td><td>固定 628px Master-Detail（不自动缩导航、工作台内放大）；单标固定单一标准口径；全量二维避让顶底数字；波段点击零回弹联动</td></tr>
-          <tr><td>05 决策工作（策略 A · 月度决策）</td><td><strong>已接入（全功能）</strong></td><td><code>decision-engine</code> + <code>01 预算带</code> / <code>02 预警带</code> / <code>03 配额执行单</code></td><td>资金预算核算 + 弹性收折风控带 + 10 列配额执行单；手填新增资金/成交价毫秒重算；点标的直跳 04 看图并原路保活返回；回写消解微标</td></tr>
-          <tr><td>06 系统设置（录入与配置）</td><td><strong>已接入（全站 6 类范式闭环）</strong></td><td><code>01-settings-hub</code>（左目录 + 右分段配置 + 吸底版本审计）</td><td>改三账本比例实时联动资金台账；维护 25 只 ETF 固定口径实时驱动趋势图；管理周期待办实时同步工作台；纯 API 配置行情源与 AI Key</td></tr>
+          <tr><td>外环 · 顶层准则 / 今日挂单 / 底层 AI</td><td><strong>已接入（全局常驻）</strong></td><td><code>.cockpit-motto</code> + <code>execution-sheet</code> + <code>06-ai-copilot</code></td><td>切页不刷新；顶栏「今日挂单」纯只读聚合 A/B/C 抄单清单；纪要连续记录</td></tr>
+          <tr><td>01 工作台</td><td><strong>已接入（全功能）</strong></td><td><code>01 状态</code> / <code>02 态势（资金年化 XIRR）</code> / <code>03 触发</code> / <code>04 定期</code> / <code>05 快捷</code></td><td>全站待办微标同源联动；「三大策略」弹窗直达策略评估；待办跳转与返航自动核销</td></tr>
+          <tr><td>02 策略评估（分析洞察）</td><td><strong>已接入（全功能）</strong></td><td><code>06-strategy-eval</code>（全盘总览 / A / B / C 四页签）</td><td>TWR 净值年化 × XIRR 资金年化双轨对照；策略 B 双轨阶梯 R 曲线；策略 C 60 月收息引擎；4 层 MECE 归因</td></tr>
+          <tr><td>策略 A · 趋势划分 &amp; 月度决策</td><td><strong>已接入（全功能）</strong></td><td><code>trend-engine</code> + <code>00～04 详情</code> / <code>decision-engine</code> + <code>01～03 决策</code></td><td>25 只 ETF 定高 628px 无级缩放趋势图；两阶段锁单冻结预算配额、补建仓与台账红冲守恒</td></tr>
+          <tr><td>策略 B · 趋势突破（开仓审图 / 持仓管理）</td><td><strong>已接入（全功能）</strong></td><td><code>breakout-engine</code> + <code>real-case-bars</code> + <code>01-breakout-desk</code></td><td>180～250 根 K 线审图、A/B/C 评级与超现金一键降 R；60 根暖金实盈带大浮窗、暂不加仓/提前减仓与手填费回写</td></tr>
+          <tr><td>策略 C · 永续红利（今日监测 / 年度目标池）</td><td><strong>已接入（全功能）</strong></td><td><code>dividend-engine</code> + <code>01-funnel-view</code></td><td>L1～L4 四层量化漏斗、10Y 国债利差排序买单、停泊债变现提醒与年度除名资金单向回流</td></tr>
+          <tr><td>03 当前持仓（全局资产 · 派生只读）</td><td><strong>已接入（全功能）</strong></td><td><code>portfolio-store</code> + <code>04-holdings-view</code></td><td>全盘 / A / B（R 视图直达持仓管理并返航）/ C（预期年息与年度体检）双粒度只读持仓视图</td></tr>
+          <tr><td>03 资金台账（全局资产 · 资金总账中枢）</td><td><strong>已接入（全功能）</strong></td><td><code>portfolio-store</code> + <code>05-ledger-view</code></td><td>60/25/15 外部切分、季/年末高水位分流与双单向阀硬拦截；成交 / 股息分红不可变红冲账本</td></tr>
+          <tr><td>03 集合列表（通用观察池范式）</td><td><strong>已接入（⌘K 可达）</strong></td><td><code>01 视图筛选栏</code> / <code>02 多视图舞台</code> / <code>03 快速预览抽屉</code></td><td>表格/看板/卡片/时间轴 4 视图 + 宽表首列冻结；两步搜选入池；软移出 5 秒撤销</td></tr>
+          <tr><td>06 系统设置（录入与配置）</td><td><strong>已接入（全站 6 类范式闭环）</strong></td><td><code>01-settings-hub</code>（全局 / 策略 A / B / C / 版本日志）</td><td>全系统参数单一事实源：改三账本比例、A 对象池、B 1R/宏观门控/主观标签、C 漏斗门槛均实时生效并留痕</td></tr>
         </tbody>
       </table>
     </section>
@@ -1600,11 +1596,6 @@
   <script src="./patterns/workbench/03-trigger-todo/module.js"></script>
   <script src="./patterns/workbench/04-routine-todo/module.js"></script>
   <script src="./patterns/workbench/05-quick-access/module.js"></script>
-  <script src="./patterns/analytics/01-scope-bar/module.js"></script>
-  <script src="./patterns/analytics/02-logic-spine/module.js"></script>
-  <script src="./patterns/analytics/03-entity-slice/module.js"></script>
-  <script src="./patterns/analytics/04-time-trajectory/module.js"></script>
-  <script src="./patterns/analytics/05-control-compare/module.js"></script>
   <script src="./patterns/analytics/06-strategy-eval/module.js"></script>
   <script src="./patterns/list/01-view-bar/module.js"></script>
   <script src="./patterns/list/02-collection-stage/module.js"></script>
@@ -3626,6 +3617,7 @@
             backContext: {
               labelExample: "← 返回当前持仓",
               labelAbstract: "← 返回 03 派生持仓",
+              tagText: "来自当前持仓",
               returnRoute: "holdings",
               returnScope: retScope || "breakout"
             }
@@ -4879,6 +4871,21 @@
       })();
       cmdInput.addEventListener("input", () => renderCmd(cmdInput.value));
       cmdMask.addEventListener("click", (e) => { if (e.target === cmdMask) cmdMask.hidden = true; });
+      let escHadOpenModal = false;
+      function hasAnyVisibleModal() {
+        if (!syncMask.hidden || !cmdMask.hidden) return true;
+        return Array.from(document.querySelectorAll('[role="dialog"], .brk-kmodal-mask, .es-mask, .co-modal-backdrop, .ps-modal-backdrop, .rt-modal-backdrop, .pf-lg-modal-mask, .fm-st-modal-mask'))
+          .some((el) => {
+            if (el.hidden) return false;
+            if (el.parentElement && el.parentElement.hidden) return false;
+            return el.offsetParent !== null || window.getComputedStyle(el).display !== "none";
+          });
+      }
+      /* 捕获阶段先记录按下 Esc 瞬间是否存在顶层弹窗，避免子组件先关弹窗后冒泡阶段误退全屏 */
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") escHadOpenModal = hasAnyVisibleModal();
+      }, true);
+
       document.addEventListener("keydown", (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
@@ -4886,9 +4893,7 @@
         } else if (e.key === "Escape") {
           if (!syncMask.hidden) { closeSyncModal(); return; }
           if (!cmdMask.hidden) { cmdMask.hidden = true; return; }
-          const anyModalOpen = Array.from(document.querySelectorAll('[role="dialog"]'))
-            .some((el) => el.parentElement && !el.parentElement.hidden && el.parentElement !== cmdMask);
-          if (!anyModalOpen && currentShell === "live") applyShell("framed");
+          if (!escHadOpenModal && !hasAnyVisibleModal() && currentShell === "live") applyShell("framed");
         }
       });
 

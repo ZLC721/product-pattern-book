@@ -1196,10 +1196,13 @@
       const active = (rows || []).filter((r) => r.included && r.lotShares > 0);
       if (!active.length) return [];
       const date = execDate || "2026-12-01";
-      let totalOutlay = 0;
+      const totalOutlay = active.reduce((s, r) => s + Number(r.rowOutlay || r.paidAmt || 0), 0);
       const createdTradeIds = [];
-      active.forEach((r) => {
-        totalOutlay += Number(r.rowOutlay || r.paidAmt || 0);
+      const prevCash = Number(state.cashByStrategy.rotation || 0);
+      const actualDeducted = totalOutlay > 0 ? Math.min(prevCash, Number(totalOutlay.toFixed(2))) : 0;
+      let remDeduct = actualDeducted;
+      active.forEach((r, idx) => {
+        const outlay = Number(r.rowOutlay || r.paidAmt || 0);
         const lotId = date.slice(0, 7) + "-" + r.name;
         const exist = state.lots.find((l) => l.lotId === lotId && l.strategyId === "rotation");
         if (exist) {
@@ -1226,6 +1229,10 @@
         createdTradeIds.push(tid);
         const devNote = r.isDeviated && r.deviationLabel ? ("[" + r.deviationLabel + "] ") : "";
         const baseNote = note ? ("05 月度决策回写 · " + note) : "05 月度决策回写买入";
+        const partDeduct = idx === active.length - 1
+          ? Number(remDeduct.toFixed(2))
+          : Number(Math.min(remDeduct, totalOutlay > 0 ? (actualDeducted * (outlay / totalOutlay)) : 0).toFixed(2));
+        remDeduct = Math.max(0, Number((remDeduct - partDeduct).toFixed(2)));
         state.trades.unshift({
           id: tid,
           date,
@@ -1239,6 +1246,7 @@
           grossAmt: Number(r.paidAmt.toFixed(2)),
           fee: Number(r.buyFee.toFixed(2)),
           netCashflow: Number((-r.rowOutlay).toFixed(2)),
+          cashDeducted: partDeduct,
           realizedPnl: null,
           deviationTag: r.isDeviated ? (r.deviationTag || null) : null,
           deviationLabel: r.isDeviated ? (r.deviationLabel || null) : null,
@@ -1247,8 +1255,8 @@
           reversalOf: null
         });
       });
-      if (totalOutlay > 0) {
-        state.cashByStrategy.rotation = Math.max(0, Number(((state.cashByStrategy.rotation || 0) - totalOutlay).toFixed(2)));
+      if (actualDeducted > 0) {
+        state.cashByStrategy.rotation = Math.max(0, Number((prevCash - actualDeducted).toFixed(2)));
       }
       emit();
       return createdTradeIds;
@@ -1261,7 +1269,7 @@
       const remaining = [];
       state.trades.forEach((t) => {
         if (idSet.has(t.id) && !t.reversed) {
-          refund += Math.abs(Number(t.netCashflow) || 0);
+          refund += (typeof t.cashDeducted === "number") ? t.cashDeducted : Math.abs(Number(t.netCashflow) || 0);
           const lot = state.lots.find((l) => l.lotId === t.lotId && l.strategyId === t.strategyId);
           if (lot) {
             lot.shares = Math.max(0, lot.shares - t.shares);
